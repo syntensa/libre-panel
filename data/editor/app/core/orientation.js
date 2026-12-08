@@ -1,7 +1,9 @@
 // How the panel is mounted (config.toml's device.orientation): on its side ("landscape"), on
 // end ("portrait"), or "" as each theme is made. Each theme shows in its version for it:
 // "lumen-vertical" is Lumen for a bar on end. Lists show a theme once, by the name it is
-// chosen by; the panel, its pictures and Design show the version for the panel.
+// chosen by; the panel, its pictures and Design show the version for the panel. device.rotate
+// turns the picture on top of that, clockwise: a quarter turn on a panel that is not square puts
+// it across the panel, so it stands the other way (pictureWay) and shows in its version for that.
 
 import { loadSettings } from "./settings.js";
 import { store, useStore } from "./state.js";
@@ -33,6 +35,35 @@ export const useMounted = () => {
   return mounted();
 };
 
+/** The way the picture of a panel set up as `device` ([device] or a [[panels]] table) stands
+ * (config.toml's DeviceConfig.picture_way): how it is mounted, the other way round where its
+ * rotate turns it a quarter on a panel that is not square (`model`: its catalog entry, where
+ * known; "" counts as on its side there). */
+export function pictureWayOf(device, model) {
+  const way = device?.orientation || "";
+  const across = (device?.rotate || 0) % 180 === 90 && Boolean(model) && model.native_width !== model.native_height;
+  if (!across) return way;
+  return way === "portrait" ? "landscape" : "portrait";
+}
+
+/** The way the picture of the panel the app is about stands: as it is mounted, across it where
+ * it is turned a quarter (its model as set, else as the running app found it). */
+export function pictureWay(state = store.get()) {
+  mounted(); // (config.toml asked for, where it has not been read)
+  const device = targetTable(state) || state.settings?.config?.device;
+  const id = device?.model && device.model !== "auto" ? device.model : targetStatus(state)?.model;
+  const model = (state.specs?.models || []).find((item) => item.id === id) || null;
+  return pictureWayOf(device, model);
+}
+
+export const usePictureWay = () => {
+  useStore((s) => {
+    const device = targetTable(s) || s.settings?.config?.device;
+    return `${device?.orientation}|${device?.rotate}|${device?.model}|${targetStatus(s)?.model}|${(s.specs?.models || []).length}`;
+  });
+  return pictureWay();
+};
+
 const known = (themes, id) => themes.some((item) => item.id === id);
 
 /** Every theme installed: those the lists show and their versions. */
@@ -59,8 +90,9 @@ export const panelSize = () => targetStatus()?.size || null;
 
 /** The version of a theme the panel shows: its version for the panel's size ("lumen-1920x720"
  * on the 12.3"), else "lumen-vertical" for "lumen" on a bar on end, and the other way round,
- * where that version is installed; else the theme itself (as theme.model.theme_for). */
-export function versionFor(id, themes = installed(), way = mounted(), size = panelSize()) {
+ * where that version is installed; else the theme itself (as theme.model.theme_for). The way is
+ * the picture's: across the panel where it is turned a quarter. */
+export function versionFor(id, themes = installed(), way = pictureWay(), size = panelSize()) {
   const version = plainVersion(id, themes, way, size);
   // while a companion runs beside it the panel shows the pair version ("lumen-pair-1920x720"):
   // Design edits, and the pictures show, what the panel shows

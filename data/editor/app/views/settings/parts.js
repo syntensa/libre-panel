@@ -5,8 +5,16 @@ import { t } from "../../core/i18n.js";
 import { restartPanel } from "../../core/settings.js";
 import { useStore } from "../../core/state.js";
 import { html, useEffect, useRef, useState } from "../../lib/preact.js";
+import { Segmented } from "../../ui/controls.js";
 import { Icon } from "../../ui/icons.js";
 import { toast } from "../../ui/toast.js";
+
+/** How far a panel's picture is turned, clockwise (config.toml's rotate): the four steps, on
+ * every panel. */
+export function TurnChoice({ value, onChange }) {
+  const steps = [0, 90, 180, 270].map((degrees) => ({ value: degrees, label: `${degrees}°` }));
+  return html`<${Segmented} label=${t("Picture turned")} value=${value || 0} options=${steps} onChange=${onChange} />`;
+}
 
 /** Put a text on the clipboard and say so; where that is not allowed, say how to. */
 export async function copyText(text) {

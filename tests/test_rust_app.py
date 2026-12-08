@@ -295,6 +295,38 @@ def test_it_follows_config_toml(tmp_path: Path) -> None:
         assert frame.mode == "RGB" and frame.width > frame.height
 
 
+@draws
+def test_a_quarter_turn_draws_a_bars_picture_across_it_in_its_version_for_that_way(
+    tmp_path: Path,
+) -> None:
+    """`rotate = 90` or 270 on a 9.2" bar mounted on its side puts the picture across it:
+    drawn 480 x 1920 in Lumen's version for a bar on end, as `orientation = "portrait"` draws
+    it, and 1920 x 480 again where the bar stands on end (the PNG file that stands in for the
+    panel shows the picture upright: only a panel gets it turned). Half a turn, and a quarter
+    on the square TX360, keep the picture's size and theme."""
+    for model, orientation, rotate, theme, size in (
+        ("turing-9.2-usb", "landscape", 0, "lumen", (1920, 480)),
+        ("turing-9.2-usb", "landscape", 90, "lumen-vertical", (480, 1920)),
+        ("turing-9.2-usb", "landscape", 180, "lumen", (1920, 480)),
+        ("turing-9.2-usb", "", 270, "lumen-vertical", (480, 1920)),
+        ("turing-9.2-usb", "portrait", 90, "lumen", (1920, 480)),
+        ("jonsbo-tx360", "", 0, "lumen-480x480", (480, 480)),
+        ("jonsbo-tx360", "", 90, "lumen-480x480", (480, 480)),
+    ):
+        (tmp_path / "config.toml").write_text(
+            f'theme = "lumen"\n[device]\nmodel = "{model}"\ndriver = "virtual"\n'
+            f'output = "panel.png"\norientation = "{orientation}"\nrotate = {rotate}\n'
+            "[sensors]\nproviders = []\n",
+            encoding="utf-8",
+        )
+        done = _run(tmp_path, "run", "--demo", "--frames", "2")
+        what = (model, orientation, rotate)
+        assert done.returncode == 0, (what, done.stderr)
+        assert f"libre-panel: theme {theme}\n" in done.stderr, (what, done.stderr)
+        with Image.open(tmp_path / "panel.png") as frame:
+            assert frame.size == size, what
+
+
 def test_with_the_highest_rights_the_picture_file_goes_only_where_others_may_not_write(
     tmp_path: Path,
 ) -> None:

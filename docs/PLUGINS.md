@@ -989,7 +989,7 @@ None, so a page says what is missing instead of failing.
 | `snapshot()` | the readings and history the panel was last drawn from, or None |
 | `status()` | what the panel is doing, as `/api/app` shows it: `state`, `detail`, `hint` (what to do when temperatures and power show "--", else `""`), `target`, `theme`, `frames`, `mode` and `stats` (frame rate, drawing time, data rate, the video link, faults; see [Running in the background](BACKGROUND.md#how-the-panel-is-doing)); None without the background app |
 | `sources()` | the sensor sources the panel reads, the first with a reading wins: `[{"name", "readings", "status"}]`, with the number of readings the last snapshot took from the source and, if it has a `status()` (LibreHardwareMonitor does), what it says about itself as a dict |
-| `shown_frame()` | the frame on the panel now, with transitions and messages, as a PIL image in the theme's orientation (not turned for an upside-down panel); None before the first frame and while the panel is paused. Read it only |
+| `shown_frame()` | the frame on the panel now, with transitions and messages, as a PIL image in the theme's orientation (not turned by `rotate`); None before the first frame and while the panel is paused. Read it only |
 | `notify(text, **options)` | a message on the panel as a service sends it (`ServiceHost.notify`'s arguments), e.g. a test or the answer to an action; returns the `Delivery` (see *Toasts*) |
 | `log_tail(lines=40)` | the last lines of `logs/libre-panel.log`, the log the tray app writes (nothing for `libre-panel start`, which logs to its terminal) |
 | `config_path` | config.toml; change one setting with `libre_panel.config.set_config_value("modes.game.theme", ...)` (a boolean, number, string or list), a list of tables such as the autopilot's rules with `set_config_tables("services.autopilot.rules", [...])`, or several of either in one write with `edit_config(("value", name, value), ("tables", name, tables))`. They keep the rest of the file, comments included, check the result before writing it and refuse a layout they cannot edit |
@@ -1014,8 +1014,9 @@ class MyPanel(Display):
         """Connect; self.config is the panel's [device] (port, brightness, ...)."""
 
     def show(self, frame, region=None):
-        """frame: a Pillow RGB picture of the theme's size; region: the box that changed,
-        (x0, y0, x1, y1), or None."""
+        """frame: a Pillow RGB picture of the theme's size, turned as [device] rotate says
+        (a quarter turn across a bar: drawn the other way round, turned into the panel's
+        way); region: the box that changed, (x0, y0, x1, y1), or None."""
 
     def set_brightness(self, percent):
         """0-100; a panel without a light of its own can dim the pixels (devices.dimmed)."""

@@ -467,6 +467,19 @@ MODELS: tuple[PanelModel, ...] = (
         usb_ids=((0x345F, 0x9132),),
         notes="a USB display chip (MS9132), not found by auto: choose the model",
     ),
+    # (the screen of JONSBO's TX360 AIO, issue 82 on GitHub: the same chip, size and start as the
+    # B360-GT VK's revision, its glass a quarter turn the other way: the driver turns it)
+    PanelModel(
+        "jonsbo-tx360",
+        "JONSBO",
+        "TX360",
+        3.95,
+        480,
+        480,
+        "usb-ms9132",
+        usb_ids=((0x345F, 0x9132),),
+        notes="a USB display chip (MS9132), not found by auto: choose the model",
+    ),
     PanelModel(
         "hongtai-480x960",
         "Hongtai",
@@ -845,6 +858,10 @@ _CONFIRMED: set[str] = {
     "aigo-xingcanchen",
     # the same, its size and its hidden edges measured (#69, 0.9.6, Windows)
     "valkyrie-b360gt-vk",
+    # themes with the B360-GT VK's revision's start, beside a DS916, on Windows once both USB
+    # interfaces had WinUSB: its owner's report (issue 82 on GitHub, 0.9.8); only its picture
+    # stood a quarter turn anticlockwise, which its model turns
+    "jonsbo-tx360",
 }
 # What the panels whose drivers were written from other projects' notes cannot do (their
 # drivers say why); each begins with what all of them share: nobody has run them yet.
@@ -908,6 +925,8 @@ _LIMITS = {
         for m in MODELS
         if m.vendor == "Valkyrie" and m.protocol == "usb-ms9132"
     },
+    # (started as they are, and seen running: no "not yet seen", and no Myth.Cool on it)
+    "jonsbo-tx360": _MS9132.removesuffix(" No smooth motion."),
     "hongtai-480x960": _JPEG_SERIAL,
     "hongtai-1920x462": _JPEG_SERIAL,
     "majesty-9.16": (

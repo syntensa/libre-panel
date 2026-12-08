@@ -189,15 +189,11 @@ pub fn round_picture(
         .unwrap_or_else(|| "round-report".into());
     let statuses = app.map(|app| app.panel.told(0)).unwrap_or_default();
     let model = model_of(&config.device, statuses.first().and_then(Option::as_ref));
-    let way = if config.device.orientation == "portrait" {
-        "portrait"
-    } else {
-        "landscape"
-    };
+    // (its version for the way the panel's picture stands, as the panel's loop chooses it)
     let name = lp_theme::versions::theme_for(
         &name,
-        &config.device.orientation,
-        model.map(|model| model.size(way)),
+        config.device.picture_way(model),
+        model.map(|model| config.device.picture_size(model)),
         places,
     );
     let theme = lp_theme::versions::find_theme(&name, places)

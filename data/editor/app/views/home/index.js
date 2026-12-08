@@ -8,7 +8,7 @@
 import { blankTheme, importTheme, openTheme, pickFile, showOnPanel, startTheme } from "../../core/actions.js";
 import { registerCommands, registerProvider } from "../../core/commands.js";
 import { t } from "../../core/i18n.js";
-import { useMounted } from "../../core/orientation.js";
+import { usePictureWay } from "../../core/orientation.js";
 import { loadUnlock, runUnlock } from "../../core/settings.js";
 import { firstStart, store, useStore } from "../../core/state.js";
 import { html, useEffect, useRef, useState } from "../../lib/preact.js";
@@ -82,7 +82,7 @@ function StartActions({ children }) {
 }
 
 function useStartThemes() {
-  useMounted(); // the order and the pictures follow how the panel is mounted
+  usePictureWay(); // the order and the pictures follow how the panel is mounted and turned
   const { themes, models, pages } = useStore((s) => ({ themes: s.themes, models: s.specs?.models || [], pages: s.pages }));
   const { model } = usePanelModel();
   // what the panel shows until a theme is chosen: the default of the panel the themes are shown

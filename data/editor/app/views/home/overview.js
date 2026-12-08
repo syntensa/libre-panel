@@ -7,7 +7,7 @@ import { refreshPages, themeName } from "../../core/actions.js";
 import { endpoints } from "../../core/api.js";
 import { t } from "../../core/i18n.js";
 import { enableService, loadSettings, useConfig } from "../../core/settings.js";
-import { useMounted } from "../../core/orientation.js";
+import { usePictureWay } from "../../core/orientation.js";
 import { VOLUME_LOOKS, openVolumeLook, showVolume, useVolumeNotice } from "../../core/volume.js";
 import { setPref, store, useStore } from "../../core/state.js";
 import { html, useEffect, useState } from "../../lib/preact.js";
@@ -190,7 +190,7 @@ export function FirstSteps() {
 /** The panel's own boot logo and standby clip, for a TURZX USB panel at hand: Settings has them. */
 export function StartScreenTile() {
   const [model, setModel] = useState(null);
-  const way = useMounted() === "portrait" ? "portrait" : "landscape";
+  const way = usePictureWay() === "portrait" ? "portrait" : "landscape";
   useEffect(() => {
     endpoints
       .startScreen()

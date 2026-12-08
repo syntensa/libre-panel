@@ -2057,10 +2057,24 @@ fn start_screen_place(state: &State, n: i64) -> Option<(lp_config::DeviceConfig,
     panel_at(&config, n)
 }
 
-/// _mounted: how panel `n` is mounted, for its own screens: "portrait" for a bar on end.
-fn mounted(state: &State, n: i64) -> &'static str {
+/// _mounted: how panel `n`'s own screens stand on `model` (the TURZX USB panel they are made
+/// for): "portrait" for a bar on end, as its picture stands (`screen_way`).
+fn mounted(state: &State, n: i64, model: &lp_devices::models::PanelModel) -> &'static str {
     match start_screen_place(state, n) {
-        Some((device, _)) if device.orientation == "portrait" => "portrait",
+        Some((device, _)) => screen_way(&device, Some(model)),
+        None => "landscape",
+    }
+}
+
+/// The way a panel's own screens are drawn on `model`, as its picture stands
+/// (DeviceConfig::picture_way: across the way it is mounted where `rotate` turns it a quarter;
+/// "" as on its side): they are turned into the panel's way as its frames are.
+fn screen_way(
+    device: &lp_config::DeviceConfig,
+    model: Option<&lp_devices::models::PanelModel>,
+) -> &'static str {
+    match device.picture_way(model) {
+        "portrait" => "portrait",
         _ => "landscape",
     }
 }
@@ -2072,20 +2086,20 @@ fn start_screen_state(state: &State, exchange: &mut Exchange, query: &str) {
     let asked = crate::http::parse_qs(query);
     let n = whole_of(&asked, "panel");
     let place = start_screen_place(state, n);
-    let way = match &place {
-        Some((device, _)) if device.orientation == "portrait" => "portrait",
-        _ => "landscape",
-    };
-    let (configured, beside, skip) = match place {
-        Some((device, skip)) => (device.model, device.beside, skip),
+    let (configured, beside, skip) = match &place {
+        Some((device, skip)) => (device.model.clone(), device.beside.clone(), *skip),
         None => (String::new(), Vec::new(), 0), // (DeviceConfig(), FIRST)
     };
-    let configured = crate::start_screen::model_of(&configured).map(|model| model.id);
+    let configured = crate::start_screen::model_of(&configured);
     let model = configured.or_else(|| {
         lp_devices::usb::present_model(&beside, skip)
             .and_then(|found| crate::start_screen::model_of(found.id))
-            .map(|model| model.id)
     });
+    let way = match &place {
+        Some((device, _)) => screen_way(device, model),
+        None => "landscape",
+    };
+    let model = model.map(|model| model.id);
     let told = crate::start_screen::Told {
         panel: n,
         orientation: way,
@@ -2127,7 +2141,7 @@ fn start_screen_picture(state: &State, exchange: &mut Exchange, query: &str) {
         .and_then(|v| v.first())
         .map_or(Some(960), |w| w.trim().parse::<i64>().ok())
         .map_or(960, |w| w.clamp(120, 1920));
-    let way = mounted(state, whole_of(&asked, "panel"));
+    let way = mounted(state, whole_of(&asked, "panel"), model);
     let env = lp_theme::Env {
         fonts_dir: state.home.fonts(),
     };
@@ -2158,19 +2172,17 @@ fn start_screen_file(state: &State, exchange: &mut Exchange, query: &str) {
         .map_or("auto", |(device, _)| device.video_range.as_str());
     let full = lp_devices::turzx::full_range(video_range, Some(model));
     let way = match &place {
-        Some((device, _)) if device.orientation == "portrait" => "portrait",
-        _ => "landscape",
+        Some((device, _)) => screen_way(device, Some(model)),
+        None => "landscape",
     };
-    // (as start_screen_action writes them: turned round on a panel mounted upside down)
-    let turned = place
-        .as_ref()
-        .is_some_and(|(device, _)| device.rotate == 180);
+    // (as start_screen_action writes them: turned as rotate turns the panel's picture)
+    let turn = place.as_ref().map_or(0, |(device, _)| device.rotate);
     let env = lp_theme::Env {
         fonts_dir: state.home.fonts(),
     };
     match state
         .start_screen
-        .file(&env, model, &what, way, turned, design, full)
+        .file(&env, model, &what, way, turn, design, full)
     {
         Ok(data) => {
             let (name, kind) = match what.as_str() {
@@ -2497,12 +2509,8 @@ fn panel_frame(state: &State, number: i64) -> Option<(i64, i64)> {
     };
     let model = lp_devices::models::find_model(&config.device.model)
         .or_else(|| lp_devices::models::find_model(&reported))?;
-    let way = if config.device.orientation == "portrait" {
-        "portrait"
-    } else {
-        "landscape"
-    };
-    Some(model.size(way))
+    // (as the picture stands: across the panel where rotate turns it a quarter)
+    Some(config.device.picture_size(model))
 }
 
 /// `GET /api/mirror`: what a panel can show as a monitor here (the monitors; with
@@ -3068,9 +3076,16 @@ fn start_screen_action(state: &State, exchange: &mut Exchange) {
         };
         return exchange.error(&format!("panel {shown}: there is no such panel"), 400, "");
     };
-    let way = mounted(state, n);
-    // (a panel mounted upside down gets its start screen turned round, as its frames)
-    let turned = device.rotate == 180;
+    // (drawn as the panel's picture stands, on the panel it is for, else the one on the bus,
+    // and turned as rotate turns its frames)
+    let way = || {
+        let shown = model.or_else(|| {
+            lp_devices::usb::present_model(&device.beside, skip)
+                .and_then(|found| screen::model_of(found.id))
+        });
+        screen_way(&device, shown)
+    };
+    let turn = device.rotate;
     // (a model that has not been tried: its owner agreed in the app, told what may happen)
     let untested = matches!(payload.get("untested"), Some(Value::Bool(true)));
     if ["logo", "clip"].contains(&action.as_str())
@@ -3097,14 +3112,14 @@ fn start_screen_action(state: &State, exchange: &mut Exchange) {
     };
     let done = match action.as_str() {
         "state" => screen::panel_state(model, &place),
-        "logo" => screen::write_logo(&env, model, way, turned, &place, design, untested),
+        "logo" => screen::write_logo(&env, model, way(), turn, &place, design, untested),
         "remove-logo" => screen::remove_logo(model, &place),
         _ => screen::write_clip(
             &env,
             device.brightness,
             model,
-            way,
-            turned,
+            way(),
+            turn,
             &place,
             design,
             &device.video_range,

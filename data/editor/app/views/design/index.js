@@ -6,7 +6,7 @@ import { openTheme } from "../../core/actions.js";
 import { registerCommands, registerProvider } from "../../core/commands.js";
 import { edit, isModule, selectedWidgets, selection, setSelection, single, widgets } from "../../core/doc.js";
 import { t, widgetLabel } from "../../core/i18n.js";
-import { rootOf, themeEntry, versionBase, versionFor } from "../../core/orientation.js";
+import { pictureWay, rootOf, themeEntry, versionBase, versionFor } from "../../core/orientation.js";
 import { targetStatus } from "../../core/target.js";
 import { bindKey } from "../../core/shortcuts.js";
 import { setPref, store, useStore } from "../../core/state.js";
@@ -144,12 +144,12 @@ registerView({
 
 // -- the panel turned ------------------------------------------------------------------------------
 
-// Turned on end or back (Start, Settings), the panel shows another version of its theme (Lumen
-// Vertical for Lumen): the open theme follows, so what is edited is what the panel shows, unless
-// it holds work not saved yet.
+// Turned on end or back (Start, Settings), or its picture turned across it, the panel shows
+// another version of its theme (Lumen Vertical for Lumen): the open theme follows, so what is
+// edited is what the panel shows, unless it holds work not saved yet.
 let mountedAs;
 store.subscribe((state) => {
-  const way = state.settings?.config?.device?.orientation;
+  const way = state.settings ? pictureWay(state) : undefined;
   if (way === undefined || way === mountedAs) return;
   const before = mountedAs;
   mountedAs = way;

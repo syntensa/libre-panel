@@ -27,15 +27,11 @@ pub fn shown_theme(config: &lp_config::Config, n: usize, seen: &str, places: &Pl
         "" => lp_theme::defaults::default_theme(model, places).to_string(),
         name => name.to_string(),
     };
-    let way = if panel.device.orientation == "portrait" {
-        "portrait"
-    } else {
-        "landscape"
-    };
+    // (its version for the way its picture stands, as the panel's loop chooses it)
     lp_theme::versions::theme_for(
         &name,
-        &panel.device.orientation,
-        model.map(|model| model.size(way)),
+        panel.device.picture_way(model),
+        model.map(|model| panel.device.picture_size(model)),
         places,
     )
 }

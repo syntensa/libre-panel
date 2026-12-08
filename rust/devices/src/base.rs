@@ -1,9 +1,9 @@
-//! What the panels' drivers share (devices/base.py): their errors, what they count, and a
-//! picture dimmed for a panel whose brightness goes into its pixels.
+//! What the panels' drivers share (devices/base.py): their errors, what they count, a picture
+//! dimmed for a panel whose brightness goes into its pixels, and a picture turned.
 
 use std::fmt;
 
-use lp_pixels::Image;
+use lp_pixels::{Image, Transpose};
 
 /// What keeps a panel from showing (DeviceError): it is gone, or did not answer as it should.
 /// The main loop connects again.
@@ -110,6 +110,17 @@ pub fn dimmed(picture: &Image, percent: i64) -> Result<Image> {
     Ok(picture.point(&once.repeat(picture.bands()))?)
 }
 
+/// clockwise: what turns a picture `degrees` clockwise (90, 180 or 270; Pillow's ROTATE_90
+/// turns the other way), one copy of its pixels; None for no turn (0, or another number).
+pub fn clockwise(degrees: i64) -> Option<Transpose> {
+    match degrees.rem_euclid(360) {
+        90 => Some(Transpose::Rotate270),
+        180 => Some(Transpose::Rotate180),
+        270 => Some(Transpose::Rotate90),
+        _ => None,
+    }
+}
+
 /// t(text, **values) with text values, as the drivers' messages take them (a message that
 /// cannot take them says why, as Python's would fail).
 pub fn tf(text: &str, values: &[(&str, &str)]) -> String {
@@ -118,4 +129,27 @@ pub fn tf(text: &str, values: &[(&str, &str)]) -> String {
         .map(|(name, value)| (*name, lp_py::Value::Str((*value).to_string())))
         .collect();
     lp_i18n::t_format(text, &values).unwrap_or_else(|why| why.msg)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lp_pixels::Mode;
+
+    #[test]
+    fn a_picture_is_turned_clockwise_by_the_degrees_given() {
+        // a frame of 4 x 2, its top left pixel marked: where it lands, and the size
+        let mut frame = Image::new(Mode::L, 4, 2, &[0]);
+        frame.as_bytes_mut()[0] = 255;
+        let at = |picture: &Image| {
+            let n = picture.as_bytes().iter().position(|&v| v == 255).unwrap();
+            (picture.size(), (n % picture.width(), n / picture.width()))
+        };
+        let turned = |degrees| frame.transpose(clockwise(degrees).expect("a turn"));
+        assert_eq!(at(&turned(90)), ((2, 4), (1, 0))); // (top right)
+        assert_eq!(at(&turned(180)), ((4, 2), (3, 1))); // (bottom right)
+        assert_eq!(at(&turned(270)), ((2, 4), (0, 3))); // (bottom left)
+        assert_eq!(at(&turned(-90)), at(&turned(270)));
+        assert!(clockwise(0).is_none() && clockwise(360).is_none() && clockwise(45).is_none());
+    }
 }

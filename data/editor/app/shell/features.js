@@ -60,12 +60,13 @@ async function mount(way) {
   );
 }
 
-/** Upside down: the running app's switch, or config.toml's while none runs (as Settings does). */
-const upsideDown = () => (appRuns() ? Boolean(store.get().app.upside_down) : setting("device.rotate") === 180);
+/** Upside down: the running app's switch, or config.toml's while none runs (as Settings does):
+ * half a turn on top of a quarter turn the picture may have (180 or 270). */
+const upsideDown = () => (appRuns() ? Boolean(store.get().app.upside_down) : (setting("device.rotate") || 0) >= 180);
 
 function turnUpsideDown(on) {
   if (appRuns()) return appAction("upside_down", on);
-  return saveSettings({ "device.rotate": on ? 180 : 0 });
+  return saveSettings({ "device.rotate": ((setting("device.rotate") || 0) % 180) + (on ? 180 : 0) });
 }
 
 // -- the pages the panel switches to by itself ----------------------------------------------------

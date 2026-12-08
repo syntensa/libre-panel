@@ -16,8 +16,9 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 use indexmap::IndexMap;
 use lp_config::sequence::Rotation;
 use lp_config::Config;
+use lp_devices::base::clockwise;
 use lp_devices::models::{find_model, PanelModel};
-use lp_pixels::{Filter, Image, Transpose};
+use lp_pixels::{Filter, Image};
 use lp_py::Value;
 use lp_render::alarm::AlarmEdge;
 use lp_render::overlays::{ToastLayer, TOAST_PIECE};
@@ -1115,9 +1116,9 @@ impl MainLoop {
             // (the frame that went last as its layers: its pixels made now, to stay, turned as
             // the panel got it)
             if let Some(Ok(frame)) = self.last_scene.take().map(|scene| scene.compose()) {
-                let frame = match panel.on_panel() && self.config.device.rotate == 180 {
-                    true => frame.transpose(Transpose::Rotate180),
-                    false => frame,
+                let frame = match clockwise(self.turn()) {
+                    Some(turn) => frame.transpose(turn),
+                    None => frame,
                 };
                 panel.keep_last(Rc::new(frame));
             }
@@ -1247,13 +1248,34 @@ impl MainLoop {
         found
     }
 
-    /// panel_size: the size of the panel's frames, turned as it is mounted.
+    /// panel_size: the size of the panel's picture, turned as it is mounted, and across it
+    /// where `rotate` turns it a quarter (DeviceConfig::picture_size).
     fn panel_size(&self) -> Option<(i64, i64)> {
-        let orientation = match self.config.device.orientation.as_str() {
-            "portrait" => "portrait",
-            _ => "landscape",
-        };
-        self.model().map(|model| model.size(orientation))
+        self.model()
+            .map(|model| self.config.device.picture_size(model))
+    }
+
+    /// The way the picture is drawn, for the version of a theme: `orientation`, the other way
+    /// where `rotate` turns it across the panel (DeviceConfig::picture_way).
+    fn picture_way(&self) -> String {
+        self.config.device.picture_way(self.model()).to_string()
+    }
+
+    /// The size a picture of `theme` (laid out or as made) is drawn in on `model`: the panel's
+    /// size the way the theme is made; across the panel where `rotate` turns it a quarter,
+    /// whatever way the theme is made (a theme without a version for that way is laid out on
+    /// it, or fitted into it): it then goes out turned into the panel's way.
+    fn drawn_size(&self, model: &PanelModel, theme: &Theme) -> (i64, i64) {
+        drawn_size_of(&self.config.device, model, theme.orientation())
+    }
+
+    /// How far the frames are turned clockwise as they go out: `rotate`, on a panel (the PNG
+    /// file that stands in for one stays upright).
+    fn turn(&self) -> i64 {
+        match self.panel.as_ref().is_some_and(Display::on_panel) {
+            true => self.config.device.rotate,
+            false => 0,
+        }
     }
 
     /// _theme_name: the theme asked for on the command line, else the step of the screens in
@@ -1314,9 +1336,9 @@ impl MainLoop {
         // the fans the companion shows)
         let paired = self.paired(now);
         let size = self.panel_size();
-        let orientation = &self.config.device.orientation;
+        let way = self.picture_way();
         self.versions
-            .of(&named, orientation, size, paired, now, &self.places)
+            .of(&named, &way, size, paired, now, &self.places)
     }
 
     /// _instead_of: where the theme that is due cannot be shown and none is on show yet: the
@@ -1333,8 +1355,8 @@ impl MainLoop {
             true => self.config.theme.clone(),
             false => default.clone(),
         };
-        let orientation = &self.config.device.orientation;
-        let named = versions::theme_for(&base, orientation, self.panel_size(), &self.places);
+        let way = self.picture_way();
+        let named = versions::theme_for(&base, &way, self.panel_size(), &self.places);
         if wanted != named {
             say(&format!(
                 "theme {} not found; showing {}",
@@ -1648,7 +1670,7 @@ impl MainLoop {
         let theme = match self.model() {
             Some(model) => lp_theme::adapt::laid_out(
                 &theme,
-                Some(model.size(theme.orientation())),
+                Some(self.drawn_size(model, &theme)),
                 model.id,
                 &self.places.builtin,
                 &self.env,
@@ -1750,7 +1772,7 @@ impl MainLoop {
     fn fitted(&self, frame: Rc<Image>, renderer: &Renderer) -> Result<Rc<Image>, String> {
         let mut frame = frame;
         if let Some(model) = self.model() {
-            let (width, height) = model.size(renderer.theme.orientation());
+            let (width, height) = self.drawn_size(model, &renderer.theme);
             let size = (width as usize, height as usize);
             if frame.size() != size {
                 let ground = renderer
@@ -1789,7 +1811,9 @@ impl MainLoop {
             renderer.theme.width.max(1) as usize,
             renderer.theme.height.max(1) as usize,
         );
-        self.blend.is_none()
+        // (the engine composes them upright or half a turn round: a quarter turn is made here)
+        self.turn() % 180 == 0
+            && self.blend.is_none()
             && self.toasts.as_ref().is_none_or(ToastLayer::layered)
             && !self.alarm.showing(now)
             && renderer
@@ -1807,8 +1831,7 @@ impl MainLoop {
     /// The frame as its layers to the panel, the engine composing it (engine_scene): upside
     /// down on a panel mounted so.
     fn show_scene(&mut self, scene: lp_render::scene::SceneFrame, now: f64) {
-        let half =
-            self.panel.as_ref().is_some_and(Display::on_panel) && self.config.device.rotate == 180;
+        let half = self.turn() == 180;
         self.last_frame = None;
         self.shown_frame = None;
         if let Ok(mut status) = self.status.lock() {
@@ -2011,13 +2034,8 @@ impl MainLoop {
         let snapshot = self.snapshot.clone()?;
         let (w, h) = before.size();
         let named = crate::transition_show::morph_partner(&self.shown, &self.places);
-        let orientation = &self.config.device.orientation;
-        let version = versions::theme_for(
-            &named,
-            orientation,
-            Some((w as i64, h as i64)),
-            &self.places,
-        );
+        let way = self.picture_way();
+        let version = versions::theme_for(&named, &way, Some((w as i64, h as i64)), &self.places);
         let drawn = self.renderer_of(&version).and_then(|mut other| {
             other.render_shared(snapshot, now).map_err(|e| e.0)?;
             other.parting().map_err(|e| e.0)
@@ -2040,13 +2058,10 @@ impl MainLoop {
         Some((before, after, picture))
     }
 
-    /// The frame as it goes out: upside down on a panel mounted so.
+    /// The frame as it goes out: turned as `rotate` says on a panel mounted so (a picture
+    /// across the panel into the panel's way), one copy of its pixels.
     fn turned(&self, frame: Rc<Image>) -> Rc<Image> {
-        let on_panel = self.panel.as_ref().is_some_and(Display::on_panel);
-        match on_panel && self.config.device.rotate == 180 {
-            true => Rc::new(frame.transpose(Transpose::Rotate180)),
-            false => frame,
-        }
+        turned_by(frame, self.turn())
     }
 
     /// The frame as the panel shows it: the transition under way, the message on show and the
@@ -2447,7 +2462,7 @@ impl MainLoop {
         };
         let size = match self.model() {
             Some(model) => {
-                let (w, h) = model.size(renderer.theme.orientation());
+                let (w, h) = self.drawn_size(model, &renderer.theme);
                 (w as usize, h as usize)
             }
             None => (
@@ -2556,7 +2571,11 @@ impl MainLoop {
             self.renderer = Some(renderer);
             match drawn {
                 Ok(frame) => {
-                    let size = frame.size();
+                    // (the picture's size, as drawn: a quarter turn swapped its sides)
+                    let size = match self.turn() % 180 {
+                        90 => (frame.size().1, frame.size().0),
+                        _ => frame.size(),
+                    };
                     let shown = lp_render::prof::part("show", || match &mut self.panel {
                         Some(panel) => panel.show_changed(frame, started, changed.as_deref()),
                         None => Ok(false),
@@ -2743,6 +2762,14 @@ impl MainLoop {
     fn go_dark(&mut self, ending: Ending) {
         let shown = self.status.lock().ok().and_then(|status| status.size);
         let size = shown.or_else(|| self.panel_size());
+        // (the size the panel gets: the picture's turned into its way)
+        let size = size.map(|(w, h)| {
+            if self.turn() % 180 == 90 {
+                (h, w)
+            } else {
+                (w, h)
+            }
+        });
         let now = self.clock();
         let Some(panel) = &mut self.panel else {
             return;
@@ -2769,6 +2796,25 @@ impl MainLoop {
 /// that does not go is noted, and the light goes off all the same. Whether its screen went
 /// off, or why its light did not go off; None for the PNG file that stands in for a panel,
 /// which is left as it is.
+/// The size a picture is drawn in on `model` for a theme made `made` ("landscape" or
+/// "portrait"): the panel's size that way; across the panel where `rotate` turns it a quarter
+/// (DeviceConfig::across), whatever way the theme is made.
+fn drawn_size_of(device: &lp_config::DeviceConfig, model: &PanelModel, made: &str) -> (i64, i64) {
+    match device.across(Some(model)) {
+        true => device.picture_size(model),
+        false => model.size(made),
+    }
+}
+
+/// A frame as it goes out: turned `turn` degrees clockwise, one copy of its pixels (none where
+/// it is not turned).
+fn turned_by(frame: Rc<Image>, turn: i64) -> Rc<Image> {
+    match clockwise(turn) {
+        Some(turn) => Rc::new(frame.transpose(turn)),
+        None => frame,
+    }
+}
+
 fn darken(panel: &mut Display, size: Option<(i64, i64)>, now: f64) -> Option<Result<bool, String>> {
     if !panel.on_panel() {
         return None;
@@ -2980,6 +3026,166 @@ mod dark_tests {
 }
 
 #[cfg(test)]
+mod turn_tests {
+    use super::*;
+    use lp_config::DeviceConfig;
+    use lp_devices::{ms9132, turzx};
+    use lp_pixels::Mode;
+
+    /// A picture of `size`, black, a pixel at `at` red.
+    fn marked((w, h): (i64, i64), at: (usize, usize)) -> Rc<Image> {
+        let mut picture = Image::new(Mode::RGB, w as usize, h as usize, &[0, 0, 0]);
+        let n = (at.1 * w as usize + at.0) * 3;
+        picture.as_bytes_mut()[n..n + 3].copy_from_slice(&[255, 0, 0]);
+        Rc::new(picture)
+    }
+
+    /// Where the red pixel is.
+    fn red(picture: &Image) -> (usize, usize) {
+        let n = picture
+            .as_bytes()
+            .chunks_exact(3)
+            .position(|p| p == [255, 0, 0]);
+        let n = n.expect("the red pixel");
+        (n % picture.width(), n / picture.width())
+    }
+
+    /// A panel of `model` mounted `orientation` and turned `rotate`: the size its picture is
+    /// drawn in (for a theme made the way it stands, its version for that way), and the frame
+    /// that goes to it, turned as the main loop turns it, of a picture marked at its top left.
+    fn shown(id: &str, orientation: &str, rotate: i64) -> ((i64, i64), Rc<Image>) {
+        let model = find_model(id).expect("in the catalog");
+        let device = DeviceConfig {
+            orientation: orientation.into(),
+            rotate,
+            ..DeviceConfig::default()
+        };
+        let way = match device.picture_way(Some(model)) {
+            "portrait" => "portrait",
+            _ => "landscape",
+        };
+        let drawn = drawn_size_of(&device, model, way);
+        (drawn, turned_by(marked(drawn, (0, 0)), rotate))
+    }
+
+    /// The framebuffer a frame goes into, where the driver that turns it is this crate's: a
+    /// TURZX USB panel's, a panel's on the MS9132 (its model's own turn too).
+    fn framebuffer(id: &str, frame: &Image) -> Option<Image> {
+        let model = find_model(id)?;
+        match model.protocol {
+            "usb-turing" => Some(turzx::to_native(frame)),
+            "usb-ms9132" => {
+                let native = (model.native_width, model.native_height);
+                ms9132::turned_to_native(frame, native, ms9132::own_turn(model)).ok()
+            }
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn a_turn_keeps_the_panel_s_frames_and_turns_the_picture_on_them_clockwise() {
+        // a square panel (the TX360, the Valkyrie's revision), a landscape bar (the 9.2" either
+        // way, the 12.3"), a Turing serial panel whose framebuffer stands on end (the 3.5"),
+        // the 8" of the Hummer case: each mounted as it may be, "" too
+        let panels = [
+            ("jonsbo-tx360", ""),
+            ("valkyrie-b360gt-vk-ms9132", "landscape"),
+            ("turing-9.2-usb", "landscape"),
+            ("turing-9.2-usb", "portrait"),
+            ("turing-9.2-usb", ""),
+            ("turing-12.3-usb", "landscape"),
+            ("turing-3.5", "portrait"),
+            ("turing-3.5", "landscape"),
+            ("turing-8", "portrait"),
+            ("turing-8", "landscape"),
+        ];
+        for (id, way) in panels {
+            let model = find_model(id).unwrap();
+            let square = model.native_width == model.native_height;
+            let (upright, frame) = shown(id, way, 0);
+            let (w, h) = frame.size();
+            assert_eq!(
+                (red(&frame), (w as i64, h as i64)),
+                ((0, 0), upright),
+                "{id} {way}"
+            );
+            // (where the picture's top left lands: its top right, bottom right, bottom left)
+            for (rotate, corner) in [(90, (w - 1, 0)), (180, (w - 1, h - 1)), (270, (0, h - 1))] {
+                let (drawn, turned) = shown(id, way, rotate);
+                let what = format!("{id} {way} {rotate}");
+                // the panel gets frames of the same size: the same way into its framebuffer
+                assert_eq!(turned.size(), (w, h), "{what}");
+                assert_eq!(red(&turned), corner, "{what}");
+                // drawn across a panel that is not square, the other way's size
+                let across = rotate != 180 && !square;
+                let expected = if across {
+                    (upright.1, upright.0)
+                } else {
+                    upright
+                };
+                assert_eq!(drawn, expected, "{what}");
+                // into the framebuffer as a frame of rotate 0 marked at that corner goes
+                if let Some(native) = framebuffer(id, &turned) {
+                    let then = framebuffer(id, &marked((w as i64, h as i64), corner)).unwrap();
+                    assert_eq!(
+                        (native.size(), red(&native)),
+                        (then.size(), red(&then)),
+                        "{what}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn across_a_bar_its_theme_is_the_version_for_the_other_way() {
+        let bar = find_model("turing-9.2-usb").unwrap();
+        let square = find_model("jonsbo-tx360").unwrap();
+        let device = |orientation: &str, rotate| DeviceConfig {
+            orientation: orientation.into(),
+            rotate,
+            ..DeviceConfig::default()
+        };
+        for (orientation, rotate, way, size) in [
+            ("landscape", 0, "landscape", (1920, 480)),
+            ("landscape", 90, "portrait", (480, 1920)),
+            ("landscape", 180, "landscape", (1920, 480)),
+            ("landscape", 270, "portrait", (480, 1920)),
+            ("portrait", 90, "landscape", (1920, 480)),
+            ("portrait", 270, "landscape", (1920, 480)),
+            // ("" as each theme is made; across, the bar counts as lying on its side)
+            ("", 0, "", (1920, 480)),
+            ("", 90, "portrait", (480, 1920)),
+        ] {
+            let device = device(orientation, rotate);
+            assert_eq!(device.picture_way(Some(bar)), way, "{orientation} {rotate}");
+            assert_eq!(device.picture_size(bar), size, "{orientation} {rotate}");
+            // a theme made the other way is drawn across too (laid out or fitted into it)
+            if rotate % 180 == 90 {
+                assert_eq!(drawn_size_of(&device, bar, "landscape"), size);
+                assert_eq!(drawn_size_of(&device, bar, "portrait"), size);
+            }
+        }
+        // a square panel: a quarter turn turns the frame alone, its theme the same version
+        for rotate in [90, 270] {
+            let turned = device("landscape", rotate);
+            assert!(!turned.across(Some(square)) && turned.across(Some(bar)));
+            assert_eq!(turned.picture_way(Some(square)), "landscape");
+            assert_eq!(turned.picture_size(square), (480, 480));
+        }
+        // (a model not known: nothing is taken to stand across)
+        assert!(!device("landscape", 90).across(None));
+    }
+
+    #[test]
+    fn a_frame_is_turned_with_one_copy_and_not_copied_where_it_is_not() {
+        let frame = marked((480, 480), (0, 0));
+        assert!(Rc::ptr_eq(&turned_by(Rc::clone(&frame), 0), &frame));
+        assert!(!Rc::ptr_eq(&turned_by(Rc::clone(&frame), 90), &frame));
+    }
+}
+
+#[cfg(test)]
 mod device_tests {
     use super::*;
 
@@ -3001,6 +3207,7 @@ mod device_tests {
             d.away_brightness = 20;
         }));
         assert!(lit(|d| d.rotate = 180));
+        assert!(lit(|d| d.rotate = 90));
         assert!(lit(|d| d.model = "majesty-9.16".into()));
         assert!(lit(|d| d.port = "COM3".into()));
         assert!(lit(|d| {

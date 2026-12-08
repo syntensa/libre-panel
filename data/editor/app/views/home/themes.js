@@ -6,7 +6,7 @@
 import { endpoints } from "../../core/api.js";
 import { t } from "../../core/i18n.js";
 import { html, useEffect, useRef, useState } from "../../lib/preact.js";
-import { isCompanion, mounted, themeEntry, useMounted, versionBase, versionFor } from "../../core/orientation.js";
+import { isCompanion, pictureWay, themeEntry, usePictureWay, versionBase, versionFor } from "../../core/orientation.js";
 import { store } from "../../core/state.js";
 import { panelName } from "../../shell/panel-popover.js";
 import { Icon } from "../../ui/icons.js";
@@ -44,7 +44,7 @@ export function startThemes({ themes, models, pages, model, defaultId = null }) 
   // a page of its own that is off (music's, the clock's) keeps nothing: its screen is one like any other
   const kept = (page) => page.id !== "normal" && page.theme && (page.on || !page.own);
   const special = new Set((pages?.pages || []).filter(kept).map((page) => page.theme));
-  const upright = mounted() === "portrait";
+  const upright = pictureWay() === "portrait";
   const items = themes.map((theme) => {
     // the panel it is made for and its size, as this panel shows it: its version for this panel
     // (its size, or a bar on end) where it has one. The name of the panel the first version is
@@ -81,7 +81,7 @@ export function collectionsOf(items) {
 
 /** A theme's picture, drawn by the server (it keeps the picture until the theme changes). */
 function Picture({ item, width }) {
-  useMounted(); // as the panel would show it: its version for a panel on end
+  usePictureWay(); // as the panel would show it: its version for a panel on end
   const shown = themeEntry(versionFor(item.id)) || item;
   const [w, h] = shown.size || [480, 320];
   return html`<img src=${endpoints.previewUrl(shown.id, width)} alt="" loading="lazy" fetchpriority="low" decoding="async" width=${w} height=${h} />`;
@@ -155,7 +155,7 @@ export function ThemeRow({ item, label, onChoose }) {
 }
 
 function Grid({ items, big, onChoose, onEdit, onExport, onShare, label, name }) {
-  const upright = useMounted() === "portrait"; // tall pictures: narrow cards
+  const upright = usePictureWay() === "portrait"; // tall pictures: narrow cards
   return html`<div class=${`theme-grid${big ? " big" : ""}${upright ? " upright" : ""}`} role="list" aria-label=${name || t("Themes")}>
     ${items.map(
       (item) => html`<div role="listitem" key=${item.id} class="theme-grid-item">

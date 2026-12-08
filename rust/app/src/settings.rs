@@ -2525,7 +2525,7 @@ fn rule(
         "device.brightness" | "device.night_brightness" | "device.away_brightness" => {
             whole(name, value, 0, 100)
         }
-        "device.rotate" => choice_whole(name, value, &[0, 180]),
+        "device.rotate" => choice_whole(name, value, &c::ROTATIONS),
         "device.orientation" => choice(name, value, &["", "landscape", "portrait"]),
         "device.motion" => choice(name, value, &c::MOTIONS),
         "device.still" => choice(name, value, &c::STILLS),

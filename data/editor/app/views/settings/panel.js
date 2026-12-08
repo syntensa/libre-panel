@@ -9,7 +9,7 @@ import { normalTheme, themeName } from "../../core/actions.js";
 import { endpoints } from "../../core/api.js";
 import { control, usePolled } from "../../core/console.js";
 import { statTiles } from "../../core/stats.js";
-import { versionBase } from "../../core/orientation.js";
+import { pictureWayOf, versionBase } from "../../core/orientation.js";
 import { formatNumber, t } from "../../core/i18n.js";
 import {
   loadClipQuestion,
@@ -33,7 +33,7 @@ import { openDialog } from "../../ui/dialog.js";
 import { Arrangement, arranged, arrangementItem } from "./arrangement.js";
 import { ColourCard } from "./colours.js";
 import { FOLLOW, NewPanel, chooseTheme, themeChoice } from "./newpanel.js";
-import { Card, CommitField, Disclosure, SettingRow, Status, copyText, usePolling } from "./parts.js";
+import { Card, CommitField, Disclosure, SettingRow, Status, TurnChoice, copyText, usePolling } from "./parts.js";
 import { StartScreenCard } from "./startscreen.js";
 import { ShineCard } from "./shine.js";
 import { TransitionsCard } from "./transitions.js";
@@ -483,6 +483,10 @@ function MotionRow({ motion, serial }) {
 
 // -- brightness and which way up ------------------------------------------------------------
 
+// (what the turns do, said once where the panel's own picture is turned)
+const TURN_HINT = () =>
+  t("Clockwise, for a panel mounted turned: 180° is upside down, and a quarter turn shows the picture across the panel, each screen in its version for that way. The preview stays upright.");
+
 function DisplayCard() {
   const config = useConfig();
   const catalog = useCatalog();
@@ -526,11 +530,8 @@ function DisplayCard() {
           <${MountedChoice} />
         <//>`
       : null}
-    <${SettingRow}
-      title=${t("Upside down")}
-      hint=${t("For a panel that is mounted the other way round. The preview stays the right way up.")}
-    >
-      <${Toggle} label=${t("Upside down")} checked=${rotate === 180} onChange=${(on) => saveSettings({ "device.rotate": on ? 180 : 0 })} />
+    <${SettingRow} title=${t("Picture turned")} hint=${TURN_HINT()}>
+      <${TurnChoice} value=${rotate} onChange=${(degrees) => saveSettings({ "device.rotate": degrees })} />
     <//>
     <${SettingRow}
       class="dark-row"
@@ -813,22 +814,25 @@ function MorePanelsCard() {
   // where they stand, in their real sizes: the first panel's model as set or found
   const modelOf = (id) => models.find((model) => model.id === id) || null;
   const device = config.device || {};
+  const first = modelOf(device.model !== "auto" ? device.model : info?.model?.id);
+  // (each as its picture stands: across the way it is mounted where it is turned a quarter)
   const arrangement = [
     arrangementItem({
       number: 1,
-      model: modelOf(device.model !== "auto" ? device.model : info?.model?.id),
+      model: first,
       size: info?.running?.size,
-      orientation: device.orientation,
+      orientation: pictureWayOf(device, first),
       at: device.at,
       theme: shownTheme || normalTheme(),
     }),
     ...panels.map((panel, n) => {
       const seen = running.find((item) => item.index === n);
+      const model = modelOf(panel.model && panel.model !== "auto" ? panel.model : seen?.model);
       return arrangementItem({
         number: n + 2,
-        model: modelOf(panel.model && panel.model !== "auto" ? panel.model : seen?.model),
+        model,
         size: seen?.size,
-        orientation: panel.orientation,
+        orientation: pictureWayOf(panel, model),
         at: panel.at,
         theme: seen?.theme || panel.theme,
       });
@@ -1045,8 +1049,8 @@ function MoreSettings({ n, panel, video, models, themes, companion, chosen, onBr
           <${Slider} label=${t("Brightness")} value=${chosen ?? panel.brightness} min=${0} max=${100} step=${1}
             format=${(value) => `${value} %`} onCommit=${onBrightness} />
         <//>`}
-    <${SettingRow} title=${t("Upside down")}>
-      <${Toggle} label=${t("Upside down")} checked=${panel.rotate === 180} onChange=${(on) => onChange({ rotate: on ? 180 : 0 })} />
+    <${SettingRow} title=${t("Picture turned")}>
+      <${TurnChoice} value=${panel.rotate} onChange=${(rotate) => onChange({ rotate })} />
     <//>
     ${video?.usb ? html`<${MoreVideo} panel=${panel} video=${video} onChange=${onChange} />` : null}
     <${SettingRow} title=${t("Port of a serial panel")}>

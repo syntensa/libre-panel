@@ -56,14 +56,10 @@ pub fn panel_rect(
     let told = status.map_or("", |s| s.model.as_str());
     let model = find_model(&device.model)
         .or_else(|| (!told.is_empty()).then(|| find_model(told)).flatten());
-    let way = if device.orientation == "portrait" {
-        "portrait"
-    } else {
-        "landscape"
-    };
+    // (as its picture stands: across the way it is mounted where rotate turns it a quarter)
     let size = status
         .and_then(|s| s.size)
-        .or_else(|| model.map(|m| m.size(way)));
+        .or_else(|| model.map(|m| device.picture_size(m)));
     let (x, y) = match device.at {
         Some(at) => at,
         None if guess => (0, 0),

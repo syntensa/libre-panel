@@ -7,6 +7,7 @@ import { isCompanion } from "../../core/orientation.js";
 import { html, useState } from "../../lib/preact.js";
 import { panelName } from "../../shell/panel-popover.js";
 import { Segmented, Select, Toggle } from "../../ui/controls.js";
+import { TurnChoice } from "./parts.js";
 
 const STEPS = ["panel", "mounted", "shows"];
 
@@ -71,7 +72,7 @@ export function NewPanel({ close, start = {}, models, spare = [], themes, sugges
           { value: "portrait", icon: "portrait", label: t("Vertical") },
         ]}
       />
-      <${Toggle} label=${t("Upside down")} checked=${panel.rotate === 180} onChange=${(on) => change({ rotate: on ? 180 : 0 })} />`,
+      <${TurnChoice} value=${panel.rotate} onChange=${(rotate) => change({ rotate })} />`,
     shows: html`<p class="dialog-text">${t("What should it show? The theme made to go beside panel 1's comes first.")}</p>
       <${Select} label=${t("Theme")} value=${themeChoice(panel)} options=${themes} onChange=${(value) => change(chooseTheme(value, panel, companion))} />
       <${Toggle} label=${t("Look as panel 1's")} checked=${panel.same_look === true} onChange=${(on) => change({ same_look: on })} />
@@ -83,7 +84,7 @@ export function NewPanel({ close, start = {}, models, spare = [], themes, sugges
       ...rest,
       ...(port ? { port } : {}),
       ...(orientation && orientation !== "landscape" ? { orientation } : {}),
-      ...(rotate === 180 ? { rotate } : {}),
+      ...(rotate ? { rotate } : {}),
     });
   };
   return html`<div class="new-panel" data-new-panel=${STEPS[step]}>

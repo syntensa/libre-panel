@@ -2341,7 +2341,7 @@ SETTINGS = (  # what is written, a request each: what is refused leaves the file
     {"panels": [{}, {}, {}, {}]}, {"panels": {}}, {"panels": [{"night_from": "sunset"}]},
     {"panels": []},
     {"nothing": 1}, {"device.nothing": 1}, {"theme": "slate"}, {"language": "en"},
-    {"device.brightness": 55, "device.rotate": 90},  # (one refused: none written)
+    {"device.brightness": 55, "device.rotate": 90},  # (both written: a quarter turn is one)
 )
 OTHER = ([], {}, {"set": {}}, {"set": []}, {"set": 5}, 5, "set",
          {"set": {f"switches.s{n}": True for n in range(61)}})  # fmt: skip

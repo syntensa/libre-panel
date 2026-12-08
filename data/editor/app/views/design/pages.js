@@ -13,7 +13,7 @@ import { html, useEffect, useRef, useState } from "../../lib/preact.js";
 import { pageName, shownPages } from "../../shell/panel-popover.js";
 import { navigate } from "../../shell/views.js";
 import { NumberField, Select, Toggle } from "../../ui/controls.js";
-import { useMounted, versionFor } from "../../core/orientation.js";
+import { usePictureWay, versionFor } from "../../core/orientation.js";
 import { panelModelNow } from "../home/panel.js";
 import { designPages, setDesignPage, target, targetStatus, targetTable } from "../../core/target.js";
 import { fitsPanel } from "../home/themes.js";
@@ -190,7 +190,7 @@ function pageWhen(item) {
 }
 
 function PageCard({ item, current, open }) {
-  useMounted(); // its picture as the panel shows it
+  usePictureWay(); // its picture as the panel shows it
   const change = async (what) => {
     try {
       await setDesignPage(item.id, what);

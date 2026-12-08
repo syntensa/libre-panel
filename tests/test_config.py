@@ -204,7 +204,8 @@ def test_weather_with_location():
         {"device": {"model": "no-such-panel"}},
         {"device": {"brightness": 150}},
         {"device": {"brightness": True}},
-        {"device": {"rotate": 90}},
+        {"device": {"rotate": 45}},
+        {"device": {"rotate": 360}},
         {"device": {"rotate": "180"}},
         {"device": {"still": "gif"}},
         {"device": {"still": True}},
@@ -225,6 +226,15 @@ def test_write_default_config_roundtrip(isolated_home):
     assert parse_config({"device": {"rotate": 180}}).device.rotate == 180
     with pytest.raises(FileExistsError):
         write_default_config()
+
+
+def test_the_picture_turns_by_quarters_on_any_panel_and_by_nothing_else():
+    for model in ("auto", "jonsbo-tx360", "turing-9.2-usb", "turing-3.5"):
+        for degrees in (0, 90, 180, 270):
+            device = parse_config({"device": {"model": model, "rotate": degrees}}).device
+            assert device.rotate == degrees
+    with pytest.raises(ConfigError, match=r"device\.rotate: must be 0, 90, 180 or 270"):
+        parse_config({"device": {"rotate": -90}})
 
 
 def test_set_active_theme_keeps_comments(isolated_home):

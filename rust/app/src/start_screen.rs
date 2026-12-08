@@ -304,8 +304,8 @@ impl Kept {
     }
 
     /// cached_file: the boot logo's JPEG or the standby clip as the panel takes them (in full
-    /// range with `full`; turned round for a panel mounted upside down, `turned`, as they are
-    /// written); the clip needs ffmpeg.
+    /// range with `full`; turned `turn` degrees clockwise for a panel whose picture `rotate`
+    /// turns, as they are written); the clip needs ffmpeg.
     #[allow(clippy::too_many_arguments)]
     pub fn file(
         &self,
@@ -313,24 +313,24 @@ impl Kept {
         model: &PanelModel,
         what: &str,
         way: &str,
-        turned: bool,
+        turn: i64,
         design: &str,
         full: bool,
     ) -> Result<Vec<u8>, String> {
-        let key = format!("{}|{what}|{way}|{turned}|{design}|{full}", model.id);
+        let key = format!("{}|{what}|{way}|{turn}|{design}|{full}", model.id);
         kept_or(&self.files, FILES_KEPT, key, || match what {
             "clip" => {
                 let ffmpeg = crate::player::find_ffmpeg()?;
                 let frames =
                     boot::standby_frames(env, model, None, way, design, 1.0).map_err(|e| e.0)?;
                 let frames: Vec<Image> = (frames.into_iter())
-                    .map(|frame| as_mounted(frame, turned))
+                    .map(|frame| as_mounted(frame, turn))
                     .collect();
                 clip_h264(&ffmpeg, &frames, full, room(Some(model)).0)
             }
             _ => {
                 let picture = boot::boot_logo(env, model, way, design, 1.0).map_err(|e| e.0)?;
-                logo_jpeg(&as_mounted(picture, turned), room(Some(model)).1)
+                logo_jpeg(&as_mounted(picture, turn), room(Some(model)).1)
             }
         })
     }
@@ -939,23 +939,24 @@ pub fn panel_state(model: Option<&'static PanelModel>, place: &Where) -> Result<
     })
 }
 
-/// The picture as a panel mounted upside down (`turned`: rotate = 180) shows it upright: turned
-/// round, as its frames go to it.
-fn as_mounted(picture: Image, turned: bool) -> Image {
-    match turned {
-        true => picture.transpose(lp_pixels::Transpose::Rotate180),
-        false => picture,
+/// The picture as a panel whose picture `rotate` turns shows it upright: turned `turn` degrees
+/// clockwise, as its frames go to it (drawn across the panel for a quarter turn: `way` is the
+/// picture's).
+fn as_mounted(picture: Image, turn: i64) -> Image {
+    match lp_devices::base::clockwise(turn) {
+        Some(turn) => picture.transpose(turn),
+        None => picture,
     }
 }
 
 /// StartScreen.write_logo: the boot logo written and shown (it shows at the next cold start);
-/// turned round for a panel mounted upside down (`turned`), as its frames are; to a model not
+/// turned as `rotate` turns the panel's picture (`turn`), as its frames are; to a model not
 /// tried only where its owner agreed (`untested`).
 pub fn write_logo(
     env: &lp_theme::Env,
     model: Option<&'static PanelModel>,
     way: &str,
-    turned: bool,
+    turn: i64,
     place: &Where,
     design: &str,
     untested: bool,
@@ -968,7 +969,7 @@ pub fn write_logo(
             return Err(writes_off());
         }
         let picture = boot::boot_logo(env, found, way, design, 1.0).map_err(|e| e.0)?;
-        let data = logo_jpeg(&as_mounted(picture, turned), room(Some(found)).1)?;
+        let data = logo_jpeg(&as_mounted(picture, turn), room(Some(found)).1)?;
         files.noted_listing();
         files.write(BOOT_LOGO, &data)?;
         files.show_jpeg(BOOT_LOGO)?;
@@ -992,16 +993,16 @@ pub fn remove_logo(model: Option<&'static PanelModel>, place: &Where) -> Result<
 }
 
 /// StartScreen.write_clip: the standby clip written, played and saved as what the panel
-/// starts with; in the range of values its decoder shows; turned round for a panel mounted
-/// upside down (`turned`), as its frames are; to a model not tried only where its owner
-/// agreed (`untested`).
+/// starts with; in the range of values its decoder shows; turned as `rotate` turns the panel's
+/// picture (`turn`), as its frames are; to a model not tried only where its owner agreed
+/// (`untested`).
 #[allow(clippy::too_many_arguments)]
 pub fn write_clip(
     env: &lp_theme::Env,
     brightness: i64,
     model: Option<&'static PanelModel>,
     way: &str,
-    turned: bool,
+    turn: i64,
     place: &Where,
     design: &str,
     video_range: &str,
@@ -1017,7 +1018,7 @@ pub fn write_clip(
         }
         let frames = boot::standby_frames(env, found, None, way, design, 1.0).map_err(|e| e.0)?;
         let frames: Vec<Image> = (frames.into_iter())
-            .map(|frame| as_mounted(frame, turned))
+            .map(|frame| as_mounted(frame, turn))
             .collect();
         let full = lp_devices::turzx::full_range(video_range, Some(found));
         let data = clip_h264(&ffmpeg, &frames, full, room(Some(found)).0)?;

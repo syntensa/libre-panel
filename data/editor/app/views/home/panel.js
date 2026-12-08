@@ -8,7 +8,7 @@ import { appAction } from "../../core/app.js";
 import { endpoints } from "../../core/api.js";
 import { LivePicture, useLivePicture } from "../../core/console.js";
 import { formatNumber, t } from "../../core/i18n.js";
-import { VERTICAL, themeEntry, useMounted, versionBase, versionFor } from "../../core/orientation.js";
+import { VERTICAL, themeEntry, useMounted, usePictureWay, versionBase, versionFor } from "../../core/orientation.js";
 import { saveSettings } from "../../core/settings.js";
 import { setPref, store, useStore } from "../../core/state.js";
 import { runtime } from "../../core/stats.js";
@@ -295,7 +295,7 @@ function pictureSize(model, theme, way) {
  */
 export function PanelCard() {
   const { app } = useStore((s) => ({ app: s.app, themes: s.themes, versions: s.versions }));
-  const way = useMounted();
+  const way = usePictureWay(); // (the picture's: across the panel where it is turned a quarter)
   const models = useStore((s) => s.specs?.models || []);
   const number = useTarget(); // the panel the header chose: Start shows that one
   const status = useStore((s) => targetStatus(s));

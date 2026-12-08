@@ -27,16 +27,19 @@
 //! while it runs (B5 00 32), a frame or not. The reports that only write (A6, B6) are not read
 //! back, as the DS339's; the vendor's pauses are made while it starts, not while it runs.
 //!
-//! Every Valkyrie on the chip is driven so: the B360-GT VK's revision with it too (480x480,
-//! issue 82 on GitHub). Where its serial number names another size than the model chosen, the
-//! log says so once, with the catalog's model of that size on the chip; the model stays, its
-//! frames resized to the size the serial number names.
+//! Every cooler screen on the chip is driven so (`cooler_screen`): Valkyrie's, the B360-GT VK's
+//! revision with it too (480x480, issue 82 on GitHub), and JONSBO's TX360, whose owner found
+//! that start running it (the same issue). Where its serial number names another size than the
+//! model chosen, the log says so once, with the catalog's screens of that size on the chip; the
+//! model stays, its frames resized to the size the serial number names. The TX360's glass sits
+//! a quarter turn the other way on the chip: its pictures are turned a quarter clockwise as
+//! they go (`own_turn`), on top of what `rotate` turns.
 
 use std::time::{Duration, Instant};
 
-use lp_pixels::{Filter, Image, Mode, Transpose};
+use lp_pixels::{Filter, Image, Mode};
 
-use crate::base::{dimmed, tf, Counters, DeviceError, Result};
+use crate::base::{clockwise, dimmed, tf, Counters, DeviceError, Result};
 use crate::driver::{Driver, Region};
 use crate::keep::Keeper;
 use crate::models::{find_model, PanelModel, MODELS};
@@ -47,6 +50,8 @@ pub const PRODUCT_ID: u16 = 0x9132;
 pub const MODEL_ID: &str = "jonsbo-ds339";
 /// The Valkyrie VK03 6.2" (issue #75).
 pub const VK03_ID: &str = "valkyrie-vk03-6.2";
+/// The screen of JONSBO's TX360 AIO (issue 82 on GitHub).
+pub const TX360_ID: &str = "jonsbo-tx360";
 /// its pixels: UYVY (RGB888 is 0x11)
 const UYVY: u8 = 0x22;
 /// how long the VK03's keeper waits before it asks its state (it wants it within 250 ms)
@@ -156,10 +161,27 @@ fn serial_reads() -> [[u8; 8]; 4] {
     [0xE0, 0xE8, 0xF0, 0xF8].map(|at| report(&[0xF5, 0x00, 0x1F, at]))
 }
 
-/// valkyrie: whether the model is one of Valkyrie's on the chip (the VK03, the B360-GT VK's
-/// revision with it), started and sent its frames as the VK03's owner found it.
-fn valkyrie(model: &PanelModel) -> bool {
-    model.vendor == "Valkyrie" && model.protocol == "usb-ms9132"
+/// cooler_screen: whether the model is a cooler's screen on the chip, started as the VK03's
+/// owner found it (Myth.Cool's MSDisplay) rather than as a USB-to-HDMI adapter's chip is (the
+/// vendors' start of the DS339 and the VMAX): Valkyrie's (the VK03, the B360-GT VK's revision
+/// with the chip) and JONSBO's TX360, whose owner found that start running it (issue 82 on
+/// GitHub). It gates their start and frames (the size from the flash's serial number, UYVY,
+/// the state asked while they run), the note where that size is another than the model's, and
+/// the screen never turned off.
+fn cooler_screen(model: &PanelModel) -> bool {
+    model.protocol == "usb-ms9132" && (model.vendor == "Valkyrie" || model.id == TX360_ID)
+}
+
+/// own_turn: how far a model's pictures are turned clockwise before they go, where its glass
+/// sits turned on the chip: the TX360's a quarter (its owner saw them a quarter turn
+/// anticlockwise with the B360-GT VK's revision's model, issue 82 on GitHub). What `rotate`
+/// turns adds to it: the frames come turned so.
+pub fn own_turn(model: &PanelModel) -> i64 {
+    if model.id == TX360_ID {
+        90
+    } else {
+        0
+    }
 }
 
 /// The VK03's power and source, as its owner's start has them.
@@ -286,10 +308,10 @@ pub fn size_of_serial(serial: &str) -> Option<(i64, i64)> {
     })
 }
 
-/// size_note: what the log says where a Valkyrie's serial number names another size than the
-/// model chosen (either way round): the size, and the catalog's Valkyrie of that size to
-/// choose, where there is one (not another maker's on the chip: the DS339 and the VMAX are
-/// started otherwise); None where the sizes agree.
+/// size_note: what the log says where a cooler screen's serial number names another size than
+/// the model chosen (either way round): the size, and the catalog's cooler screens of that size
+/// to choose, where there are any (not the DS339 or the VMAX: they are started otherwise);
+/// None where the sizes agree.
 pub fn size_note(model: &PanelModel, size: (i64, i64)) -> Option<String> {
     let sorted = |(w, h): (i64, i64)| (w.min(h), w.max(h));
     let own = (model.native_width, model.native_height);
@@ -300,12 +322,15 @@ pub fn size_note(model: &PanelModel, size: (i64, i64)) -> Option<String> {
         "the panel's serial number says {}x{}, the model chosen is {}x{}",
         size.0, size.1, own.0, own.1
     );
-    let other = MODELS
+    let others: Vec<String> = MODELS
         .iter()
-        .find(|m| valkyrie(m) && sorted((m.native_width, m.native_height)) == sorted(size));
-    Some(match other {
-        Some(other) => format!("{said}: choose {} for it ({})", other.label(), other.id),
-        None => format!("{said}; the catalog has no Valkyrie of that size"),
+        .filter(|m| cooler_screen(m) && sorted((m.native_width, m.native_height)) == sorted(size))
+        .map(|m| format!("{} ({})", m.label(), m.id))
+        .collect();
+    Some(match others.as_slice() {
+        [] => format!("{said}; the catalog has no cooler screen of that size on the chip"),
+        [one] => format!("{said}: choose {one} for it"),
+        [some @ .., last] => format!("{said}: choose {} or {last} for it", some.join(", ")),
     })
 }
 
@@ -430,10 +455,21 @@ pub fn frame_packet(native: &Image, no_ff: bool) -> Result<Vec<u8>> {
 /// to_native: a frame turned and sized into the framebuffer (which stands on end, but a VK03's
 /// family's of 320x240): turned where it lies the other way.
 pub fn to_native(frame: &Image, size: (i64, i64)) -> Result<Image> {
-    let mut picture = if (frame.width() > frame.height()) != (size.0 > size.1) {
-        frame.transpose(Transpose::Rotate270)
-    } else {
-        frame.clone()
+    turned_to_native(frame, size, 0)
+}
+
+/// The same, the picture turned `own` degrees clockwise first (`own_turn`): one turn of the
+/// frame for both, as many copies of its pixels as without it.
+pub fn turned_to_native(frame: &Image, size: (i64, i64), own: i64) -> Result<Image> {
+    let (w, h) = match own.rem_euclid(180) {
+        90 => (frame.height(), frame.width()),
+        _ => (frame.width(), frame.height()),
+    };
+    // (where it lies the other way, a quarter turn clockwise more)
+    let lies = (w > h) != (size.0 > size.1);
+    let mut picture = match clockwise(own + if lies { 90 } else { 0 }) {
+        Some(turn) => frame.transpose(turn),
+        None => frame.clone(),
     };
     if (picture.width() as i64, picture.height() as i64) != size {
         picture = picture.resize(
@@ -623,11 +659,11 @@ impl Ms9132 {
             pauses: true,
             ds339: model.id == MODEL_ID,
             state_at: None,
-            vk03: valkyrie(model),
+            vk03: cooler_screen(model),
             running: false,
             sent_at: None,
         };
-        let every = if valkyrie(model) {
+        let every = if cooler_screen(model) {
             VK03_KEEP_S
         } else {
             AGAIN_S
@@ -688,9 +724,10 @@ impl Ms9132 {
             Ok(size) => {
                 if let Some(size) = size {
                     self.size = size;
-                    // (a Valkyrie's size is its serial number's: the model's frames are resized
-                    // to it, and the log says where that is another, so its owner can choose)
-                    if valkyrie(self.model) {
+                    // (a cooler screen's size is its serial number's: the model's frames are
+                    // resized to it, and the log says where that is another, so its owner can
+                    // choose)
+                    if cooler_screen(self.model) {
                         noted = size_note(self.model, size);
                     }
                 }
@@ -728,11 +765,11 @@ impl Ms9132 {
         self.keeper.with(|kept| kept.inner.io.is_some())
     }
 
-    /// The frame as the panel takes it, at the brightness set: a Valkyrie's as UYVY, the
+    /// The frame as the panel takes it, at the brightness set: a cooler screen's as UYVY, the
     /// others' as BGR (the DS339's without a byte FF).
     fn packet_of(&self, native: &Image) -> Result<Vec<u8>> {
         let picture = dimmed(native, self.brightness)?;
-        if valkyrie(self.model) {
+        if cooler_screen(self.model) {
             uyvy_packet(&picture)
         } else {
             frame_packet(&picture, self.model.id == MODEL_ID)
@@ -810,7 +847,7 @@ impl Driver for Ms9132 {
                 &[("panel", &self.describe())],
             )));
         }
-        let native = to_native(frame, self.size)?;
+        let native = turned_to_native(frame, self.size, own_turn(self.model))?;
         let packet = self.packet_of(&native)?;
         let mut checked = false;
         let shown = self.keeper.with(|kept| {
@@ -853,10 +890,11 @@ impl Driver for Ms9132 {
     }
 
     /// A6 07 turns the chip's output off, as the vendors' applications of the DS339 and the
-    /// VMAX 4.6" do (and the Python app did). A Valkyrie is sent nothing: none of its owners'
-    /// starts has it, and its brightness goes into its pixels, so dimmed to 0 it is black.
+    /// VMAX 4.6" do (and the Python app did). A cooler screen (a Valkyrie, the TX360) is sent
+    /// nothing: none of its owners' starts has it, and its brightness goes into its pixels, so
+    /// dimmed to 0 it is black.
     fn screen_off(&mut self) -> bool {
-        if !self.is_open() || valkyrie(self.model) {
+        if !self.is_open() || cooler_screen(self.model) {
             return false;
         }
         self.keeper.stop();
@@ -1143,7 +1181,8 @@ mod tests {
             driver.notes(),
             [
                 "the panel's serial number says 480x480, the model chosen is 360x960: choose \
-                 Valkyrie B360-GT VK (MS9132) 3.95\" for it (valkyrie-b360gt-vk-ms9132)"
+                 Valkyrie B360-GT VK (MS9132) 3.95\" (valkyrie-b360gt-vk-ms9132) or TX360 \
+                 3.95\" (jonsbo-tx360) for it"
             ]
         );
         assert!(driver.notes().is_empty());
@@ -1164,11 +1203,11 @@ mod tests {
             driver.notes(),
             [
                 "the panel's serial number says 360x960, the model chosen is 480x480: choose \
-                 Valkyrie VK03 6.2\" for it (valkyrie-vk03-6.2)"
+                 Valkyrie VK03 6.2\" (valkyrie-vk03-6.2) for it"
             ]
         );
         driver.close();
-        // a size no Valkyrie has (the DS339's not offered: it is started otherwise); none
+        // a size no cooler screen has (the DS339's not offered: it is started otherwise); none
         // where the sizes agree or none is named
         for (serial, size) in [
             (&b"MCVKC030320*0240S2519"[..], "320x240"),
@@ -1178,7 +1217,7 @@ mod tests {
                 vk03(&Chip::with_serial(serial)).notes(),
                 [format!(
                     "the panel's serial number says {size}, the model chosen is 360x960; the \
-                     catalog has no Valkyrie of that size"
+                     catalog has no cooler screen of that size on the chip"
                 )]
             );
         }
@@ -1219,8 +1258,8 @@ mod tests {
     }
 
     #[test]
-    fn a_valkyrie_is_not_turned_off_its_frames_dimmed_to_black_instead() {
-        for id in [VK03_ID, "valkyrie-b360gt-vk-ms9132"] {
+    fn a_cooler_screen_is_not_turned_off_its_frames_dimmed_to_black_instead() {
+        for id in [VK03_ID, "valkyrie-b360gt-vk-ms9132", TX360_ID] {
             let chip = Chip::with_serial(b"MCVKC030360*0960S251901783");
             let mut driver = Ms9132::new(find_model(id)).without_pauses();
             driver.open_on(Box::new(chip.clone())).expect("it starts");
@@ -1229,6 +1268,87 @@ mod tests {
             assert!(reports(&chip.seen()).is_empty(), "{id}");
             driver.close();
         }
+    }
+
+    /// A frame of `size`, black, its top left pixel red.
+    fn marked(size: (usize, usize)) -> Image {
+        let mut frame = Image::new(Mode::RGB, size.0, size.1, &[0, 0, 0]);
+        frame.as_bytes_mut()[..3].copy_from_slice(&[255, 0, 0]);
+        frame
+    }
+
+    /// Where the red pixel of `picture` is.
+    fn red_at(picture: &Image) -> (usize, usize) {
+        let at = picture.as_bytes().chunks_exact(3).position(|p| p == [255, 0, 0]);
+        let at = at.expect("the red pixel");
+        (at % picture.width(), at / picture.width())
+    }
+
+    #[test]
+    fn the_tx360_is_a_cooler_screen_started_as_the_b360gt_vk_its_pictures_a_quarter_turn_on() {
+        let model = find_model(TX360_ID).expect("in the catalog");
+        assert_eq!((model.vendor, model.name, model.label()), ("JONSBO", "TX360", "TX360 3.95\"".into()));
+        assert_eq!((model.native_width, model.native_height), (480, 480));
+        assert_eq!((model.size("landscape"), model.size("portrait")), ((480, 480), (480, 480)));
+        assert_eq!((model.usb_ids, model.protocol), (&[(VENDOR_ID, PRODUCT_ID)][..], "usb-ms9132"));
+        assert_eq!(model.driver, "supported");
+        assert!(cooler_screen(model) && !cooler_screen(find_model(MODEL_ID).unwrap()));
+        assert!(!cooler_screen(find_model("vmax-4.6").unwrap()));
+        // the B360-GT VK's revision's start: power and source, the serial number, mode 143 UYVY
+        let chip = Chip::with_serial(B360GT_SERIAL);
+        let mut driver = Ms9132::new(Some(model)).without_pauses();
+        driver.open_on(Box::new(chip.clone())).expect("it starts");
+        let started = reports(&chip.seen());
+        assert_eq!(started[..9].iter().map(|(r, _)| *r).collect::<Vec<_>>(), vk03_power());
+        let mode: Vec<[u8; 8]> = started.iter().map(|(r, _)| *r).skip(started.len() - 18).collect();
+        assert_eq!(mode, vk03_mode(480, 480, 143));
+        assert!(driver.notes().is_empty());
+        // its pictures go a quarter turn clockwise: the top left pixel to the top right
+        driver.show(&marked((480, 480)), None).unwrap();
+        let shown = driver.picture.as_ref().expect("shown");
+        assert_eq!((shown.size(), red_at(shown)), ((480, 480), (479, 0)));
+        let seen = chip.seen();
+        assert_eq!(seen[..frame_of((480, 480)).len()], frame_of((480, 480))[..]);
+        // what rotate turns adds to it: a frame that comes a quarter turn on is half a turn on
+        let turned = marked((480, 480)).transpose(clockwise(90).unwrap());
+        driver.show(&turned, None).unwrap();
+        assert_eq!(red_at(driver.picture.as_ref().unwrap()), (479, 479));
+        driver.close();
+        // the other models on the chip keep their pictures as they come
+        assert_eq!(own_turn(find_model("valkyrie-b360gt-vk-ms9132").unwrap()), 0);
+        assert_eq!(own_turn(find_model(MODEL_ID).unwrap()), 0);
+    }
+
+    #[test]
+    fn the_tx360_is_named_where_a_serial_number_says_its_size() {
+        let chip = Chip::with_serial(b"MCVKC030360*0960S251901783");
+        let mut driver = Ms9132::new(find_model(TX360_ID)).without_pauses();
+        driver.open_on(Box::new(chip.clone())).expect("it starts");
+        assert_eq!(
+            driver.notes(),
+            [
+                "the panel's serial number says 360x960, the model chosen is 480x480: choose \
+                 Valkyrie VK03 6.2\" (valkyrie-vk03-6.2) for it"
+            ]
+        );
+        driver.close();
+        let vk03 = find_model(VK03_ID).unwrap();
+        assert!(size_note(vk03, (480, 480)).unwrap().contains("TX360 3.95\" (jonsbo-tx360)"));
+    }
+
+    #[test]
+    fn a_frame_goes_into_the_framebuffer_turned_once_for_its_way_and_the_model_s_own_turn() {
+        // a landscape frame into a framebuffer on end: a quarter turn clockwise, as before
+        let native = to_native(&marked((960, 376)), (376, 960)).unwrap();
+        assert_eq!((native.size(), red_at(&native)), ((376, 960), (375, 0)));
+        // a portrait frame as it is
+        let native = to_native(&marked((376, 960)), (376, 960)).unwrap();
+        assert_eq!(red_at(&native), (0, 0));
+        // a model's own quarter turn first, then where it lies the other way: one turn of both
+        let native = turned_to_native(&marked((376, 960)), (376, 960), 90).unwrap();
+        assert_eq!((native.size(), red_at(&native)), ((376, 960), (375, 959)));
+        let native = turned_to_native(&marked((960, 376)), (376, 960), 90).unwrap();
+        assert_eq!((native.size(), red_at(&native)), ((376, 960), (375, 0)));
     }
 
     #[test]

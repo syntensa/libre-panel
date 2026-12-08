@@ -14,6 +14,25 @@
   the text it makes changes, not every frame; a text that names none is drawn as before,
   braces and all. In Design the Text's field and a list's Format say what may go in. Asked
   for in #54.
+- **The JONSBO TX360's screen is supported**: `jonsbo-tx360`, 3.95", 480 × 480 on `345f:9132`
+  (the MS9132 chip), started as Valkyrie's B360-GT VK with the chip, which its owner found
+  running it beside a DS916 with 0.9.8 on Windows. It is listed without "Not yet seen on the
+  hardware". Its glass sits a quarter turn the other way on the chip: its model turns each
+  picture a quarter clockwise as it goes, where the B360-GT VK's showed it a quarter turn
+  anticlockwise (by its owner's description: whether it now stands upright is welcome in
+  #82). As with the Valkyrie screens, `auto` does not open it and the WinUSB setup
+  with Zadig stays as it is; a serial number that says 480 × 480 under another model names it
+  too. Asked for in #82.
+- **The picture turns by quarters**, on every panel: `rotate = 90` and `270` beside 0 and 180,
+  the four steps in *Settings → Panel → Picture turned*, for the panels beside it and when one
+  is added. The panel gets frames of the same size whatever `rotate` says. On a square panel a
+  quarter turn turns the picture alone; on a bar it puts it across: drawn the other way round
+  (480 × 1920 on a 9.2" lying on its side), each theme in its version for that way, then turned
+  into the panel's way. Design, the app's pictures of the panel and the PNG file show it
+  upright, and a TURZX panel's own start screen is drawn and written turned as well. *Upside
+  down* in the tray and on *Start* turns half a turn on top of a quarter. On a TURZX USB panel
+  in video mode a frame turned a quarter goes as its pixels: the engine composes the layers of
+  a frame upright or upside down only. Asked for in #82.
 
 **Changed**
 - **The MAJESTY 9.16" as 0.9.8 drives it is seen on its panel** (firmware 3.1): two hours lit,

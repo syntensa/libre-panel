@@ -4046,6 +4046,10 @@ def radio(page, group, name):
     return page.locator(f"[role='radiogroup'][aria-label='{group}'] [role='radio']", has_text=name)
 
 
+# the steps of a panel's picture turned (Settings, More panels, Add a panel)
+TURNED = "[role='radiogroup'][aria-label='Picture turned'] [role='radio']"
+
+
 @contextlib.contextmanager
 def settings_app(isolated_home, autostart=None):
     """The background app with a panel that writes a PNG file, as the tray runs it, and the
@@ -4109,9 +4113,12 @@ def test_settings_panel(app_url, isolated_home, monkeypatch):
         slider.press("ArrowLeft")  # (a step is 1 %)
         slider.press("ArrowLeft")
         waits_for(page, lambda: settings_config().device.brightness == 58)
-        page.get_by_role("switch", name="Upside down").click()
+        # the picture turned in its four steps (a quarter turn on any panel)
+        radio(page, "Picture turned", "180°").click()
         waits_for(page, lambda: settings_config().device.rotate == 180)
-        page.get_by_role("switch", name="Upside down").click()
+        radio(page, "Picture turned", "90°").click()
+        waits_for(page, lambda: settings_config().device.rotate == 90)
+        radio(page, "Picture turned", re.compile(r"^0°$")).click()
         waits_for(page, lambda: settings_config().device.rotate == 0)
 
         # another panel, by hand; the one on the bus is still told as it is
@@ -4593,7 +4600,7 @@ def test_settings_start_and_language(app_url, isolated_home):
         page.wait_for_selector(".panel-found")
         text = page.locator("#main").inner_text()
         assert "Flüssige Bewegung" in text and "Bilder pro Sekunde" in text
-        assert "Auf dem Kopf" in text
+        assert "Bild gedreht" in text  # (the four turns of the picture, in place of upside down)
         page.goto(f"{app_url}#/settings/system")
         page.get_by_role("combobox", name="Sprache").select_option("auto")
         waits_for(page, lambda: settings_config().language == "auto")
@@ -5413,7 +5420,7 @@ def test_a_new_panel_is_added_step_by_step(app_url, isolated_home):
         expect(dialog).to_have_attribute("data-new-panel", "mounted")
         mounted = "[role='radiogroup'][aria-label='How the panel is mounted'] [role='radio']"
         dialog.locator(mounted, has_text="Vertical").click()  # (Settings has one for panel 1)
-        dialog.get_by_label("Upside down").click()
+        dialog.locator(TURNED, has_text="180°").click()
         dialog.get_by_role("button", name="Next").click()
         expect(dialog.get_by_label("Theme")).to_have_value("@follow")  # beside Lumen: its own
         expect(dialog.get_by_label("Look as panel 1's")).to_be_checked()
@@ -5506,8 +5513,8 @@ def test_a_second_panel_is_added_given_a_theme_and_taken_out_again(app_url, isol
         expect(second.locator(".settings-row-title").first).to_have_text("Panel 2")
         second.get_by_label("Theme").select_option("lumen")
         waits_for(page, lambda: settings_config().panels[0].theme == "lumen")
-        second.get_by_label("Upside down").click()
-        waits_for(page, lambda: settings_config().panels[0].device.rotate == 180)
+        second.locator(TURNED, has_text="270°").click()
+        waits_for(page, lambda: settings_config().panels[0].device.rotate == 270)
         assert settings_config().device.rotate == 0  # this panel's way up as it was
         # its brightness is the first panel's unless it has its own
         expect(second.get_by_label("Brightness as panel 1's")).to_be_checked()

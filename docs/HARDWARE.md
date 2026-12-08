@@ -210,6 +210,22 @@ DS916 ([#64](https://github.com/syntensa/libre-panel/issues/64)), on Windows.
   Device Manager (with *Attempt to remove the driver for this device*), replug the panel
   and, if its app still does not find it, install that app again.
 
+### JONSBO TX360
+
+The screen of the TX360 AIO (3.95", 480×480, `device.model = "jonsbo-tx360"`) is a MacroSilicon
+MS9132 USB display chip (`345f:9132`), as the DS339 is, so `auto` does not open it: choose the
+model in *Settings → Panel*. Libre Panel starts it as the
+[B360-GT VK with the MS9132 chip](#valkyrie), the start its owner found running it beside a DS916
+([issue 82](https://github.com/syntensa/libre-panel/issues/82), 0.9.8, Windows): power and
+source, the size its flash's serial number names, its pictures as UYVY, its state asked while it
+runs. Its glass sits a quarter turn the other way on the chip (with the B360-GT VK's model the
+picture stood a quarter turn anticlockwise), so its model turns each picture a quarter clockwise
+as it goes; `rotate` turns it on top of that. The brightness goes into the pixels and nothing
+turns its screen off: dimmed to 0 it is black. On Windows both of its USB interfaces need the
+WinUSB driver, set once with Zadig as for the DS339 (interface 3, the video, and interface 0);
+on Linux, `libre-panel system-setup --linux` gives your user access to it. **Supported**, on its
+owner's report: the same driver and start ran on it; its own quarter turn comes after 0.9.8.
+
 ## Hongtai / Jungle Leopard
 
 Cooler screens on Hongtai's firmware: the Jungle Leopard Chill Arc 360 (480×960) and the
@@ -435,9 +451,10 @@ The **B360-GT VK with the MS9132 chip** is a revision of the same cooler (480×4
 chip: `345f:9132`, not `374a:a005`. Choose `valkyrie-b360gt-vk-ms9132` in *Settings → Panel*
 (`auto` does not open the chip): Libre Panel starts it as the VK03, at the size its serial
 number names (`…0480*0480…`), and it needs the same WinUSB driver on both interfaces, set with
-Zadig. Close Myth.Cool first. Where a Valkyrie's serial number names another size than the model
-chosen (the VK03 chosen for this one squeezes its picture), the log and `libre-panel doctor` say
-so once and name the model of that size; the model stays the one chosen. Unverified: its owner
+Zadig. Close Myth.Cool first. JONSBO's [TX360](#jonsbo-tx360) runs on the same start. Where the
+serial number of a screen started so names another size than the model chosen (the VK03 chosen
+for this one squeezes its picture), the log and `libre-panel doctor` say so once and name the
+models of that size (for 480×480 this one and the TX360); the model stays the one chosen. Unverified: its owner
 ran it as the VK03 ([issue 82](https://github.com/syntensa/libre-panel/issues/82)), not yet at
 its own size.
 
@@ -608,8 +625,8 @@ touches firmware.
 
 **Windows:** USB (V1.x) panels come with the WinUSB driver bound through
 their descriptors; no Zadig needed, with the downloads as with a pip install. Two kinds of panel do need the WinUSB driver set by hand, once,
-with [Zadig](https://zadig.akeo.ie): the JONSBO DS339, the VMAX 4.6", the Valkyrie VK03 6.2" and
-the B360-GT VK with the MS9132 chip
+with [Zadig](https://zadig.akeo.ie): the JONSBO DS339 and TX360, the VMAX 4.6", the Valkyrie
+VK03 6.2" and the B360-GT VK with the MS9132 chip
 ([both of their interfaces](#jonsbo-ds916-and-ds339)), and Waveshare's 2.8" as a USB display.
 
 **Linux:** your user needs permission to use the panel. *Start* offers it as one click while the
@@ -720,9 +737,9 @@ clear at each side and sit in the middle (until 0.8.0 they kept the 18 px on
 the left, and stood 9 px right of the middle). The editor shows such a strip
 as a hatched guide and snaps to its edge; the built-in layouts keep text and values out of it. Nothing is cut
 off or moved: a background may run under the bezel (with JPEG stills the
-9.2" gets only 2 of those 18 rows, see above). With `rotate = 180`
-(upside down) the strip is at the opposite edge of the picture; the layouts
-do not know that yet.
+9.2" gets only 2 of those 18 rows, see above). With `rotate` the strip
+is at another edge of the picture (the opposite one for 180, a side for 90
+and 270); the layouts do not know that yet.
 
 ## What Libre Panel costs your PC
 

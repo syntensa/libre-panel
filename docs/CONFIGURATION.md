@@ -125,9 +125,10 @@ fps = 10                       # 1-60; values glide between readings
 model = "auto"                 # or an id from `libre-panel models`
 driver = "auto"                # panel if connected, else PNG; "turzx" or "virtual" to force
 brightness = 60                # 0-100
-rotate = 0                     # 180: upside down, for a panel mounted the other way
-                               # round (also in the tray menu and the app); Design's
-                               # preview and the PNG file stay upright
+rotate = 0                     # the picture turned clockwise: 180 upside down, for a
+                               # panel mounted the other way round (also in the tray menu
+                               # and the app), 90 or 270 a quarter turn (see A panel on
+                               # end); Design's preview and the PNG file stay upright
 orientation = ""               # "portrait": a bar that stands on end, see A panel on end
 motion = "auto"                # calm on the older USB serial panels (a picture a second,
                                # no gliding, moving symbols or fades), full on the others;
@@ -371,8 +372,21 @@ theme is then shown in its version for the way the panel is mounted where it has
 named `lumen-vertical` is Lumen's version for a panel on end, so `theme = "lumen"` shows
 Lumen Vertical on an upright bar, for the normal theme, the pages and the screens in turn
 alike. The app asks on a first start and has the choice on *Start* and in *Settings →
-Panel*; its lists show each theme once, by the name it is chosen by. `rotate = 180` turns
-either way upside down.
+Panel*; its lists show each theme once, by the name it is chosen by.
+
+`rotate` turns the picture on the panel on top of that, clockwise: 0, 90, 180 or 270
+(*Settings → Panel → Picture turned*, for every panel). The panel gets frames of the same size
+whatever it says. 180 turns either way upside down. On a square panel a quarter turn turns
+the picture alone; on any other it puts the picture across the panel: drawn the other way
+round (`rotate = 90` on a bar mounted on its side draws 480 × 1920 where it was 1920 × 480,
+each theme in its version for a panel on end, as `orientation = "portrait"` chooses it) and
+turned into the panel's way as it goes. A theme without a version for that way is laid out
+on it, or fitted into it with its background round it. With `orientation = ""` a quarter turn
+counts from the panel lying on its side: for a bar that stands on end, say so with
+`orientation = "portrait"`. Design, the app's pictures of the panel and the plugins' screens
+show the picture as it stands, upright; a plugin's display driver gets the frames turned, as
+the panel does. On a TURZX USB panel in video mode a frame turned a quarter goes as its
+pixels: the engine composes the layers of a frame upright or upside down only.
 
 ## More panels at once
 
@@ -436,7 +450,7 @@ port = "COM6"                  # serial panels: which of two of the same kind it
 # brightness_offset = 10       # you are away too, with this added (-50 to 50: some panels
                                # look brighter than others at the same setting); false:
 brightness = 40                # its own brightness, night and away settings
-# rotate = 180, orientation, motion, still, night, dark_on_quit, dark_on_sleep,
+# rotate = 90, orientation, motion, still, night, dark_on_quit, dark_on_sleep,
 # dark_when_away: as in [device]
 # on = false                   # kept, but not shown
 ```
@@ -832,7 +846,8 @@ for who looks into it on a panel of their own.)
   look takes the 9.2" first. `--model` names the panel to take (`libre-panel start-screen
   --model turing-12.3-usb` looks at a 12.3" beside it); the run's lines tell of the other
   panel, and nothing is sent to it.
-- **Mounted upside down** (`rotate = 180`), the panel gets both turned round, as its frames.
+- **Turned** (`rotate`), the panel gets both turned as its frames are: upside down for 180,
+  drawn across the panel and turned into its way for 90 and 270.
 - **JPEG** and **H.264** download the files as the panel takes them.
 
 It works only on a click, never while themes run, and writes only below `usr/data/`, at most

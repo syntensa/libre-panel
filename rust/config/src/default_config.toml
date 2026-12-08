@@ -64,7 +64,8 @@ model = "auto"
 driver = "auto"
 # 0-100
 brightness = 60
-# 180 shows the picture upside down, for a panel mounted the other way round.
+# Turns the picture clockwise on the panel: 180 upside down, for a panel mounted the other way
+# round; 90 and 270 a quarter turn (across a bar: each theme in its version for that way).
 rotate = 0
 # How the panel is mounted: "landscape", or "portrait" for a bar that stands on end. Each
 # theme is then shown in its version for it where it has one (Lumen as Lumen Vertical).

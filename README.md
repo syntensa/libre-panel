@@ -411,7 +411,7 @@ Find yours by name, size, port or USB id with the
 |---|---|---|---|
 | **Turing / TURZX** | 8.8", 9.2", 12.3" | 1.6", 2.1" round, 2.8" round, 4.6", 5.2", 8" | USB, video mode |
 | **Turing Smart Screen** | 3.5", 8.8" | 2.1" round, 5", 8" in the Nox Hummer case | COM port |
-| **JONSBO** | ZC-360, each screen its own panel; DS339, DS916 | ZC-360 as one picture, TF3-360SC | USB, DS916 as COM port |
+| **JONSBO** | ZC-360, each screen its own panel; DS339, DS916, TX360 | ZC-360 as one picture, TF3-360SC | USB, DS916 as COM port |
 | **Waveshare USB Monitor** | 2.8", as a USB display | – | USB |
 | **UsbPCMonitor** | – | 3.5", 5", 7" | COM port |
 | **XuanFang** | – | 3.5" | COM port |
@@ -606,7 +606,7 @@ every start.
 > *"Just rewrite it in Rust!"* — the internet's oldest joke. Well, we're not joking: since 0.9,
 > **Libre Panel is written in Rust**.
 
-The drawing, the drivers of all 59 panel models, the sensors, the services, the app's server,
+The drawing, the drivers of all 60 panel models, the sensors, the services, the app's server,
 its window and tray: some 200,000 lines of Rust. Your panel shows the same pictures, pixel for
 pixel; your PC does a lot less for them. Settings and themes carry over as they are.
 

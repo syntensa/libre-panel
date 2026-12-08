@@ -46,7 +46,7 @@ def test_more_panels_are_read_with_the_keys_of_device_and_a_theme():
     "panels, said",
     [
         ([{"brightness": 101}], "panels[0].brightness"),
-        ([{}, {"rotate": 90}], "panels[1].rotate"),
+        ([{}, {"rotate": 45}], "panels[1].rotate"),
         ([{"theme": 3}], "panels[0].theme"),
         ([{}] * 4, "at most 3"),
         ({"theme": "lumen"}, "panels"),

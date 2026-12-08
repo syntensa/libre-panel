@@ -1199,7 +1199,7 @@ def test_how_the_panel_is_mounted_is_asked_only_where_a_screen_has_a_version_for
     for model, rows in (("turing-3.5", 0), ("turing-9.2-usb", 1)):
         set_config_value("device.model", model)
         with browser_page(app_url, "settings/panel") as page:
-            expect(page.get_by_role("switch", name="Upside down")).to_have_count(1)
+            expect(page.get_by_role("radiogroup", name="Picture turned")).to_have_count(1)
             expect(page.locator(mounted)).to_have_count(rows)
 
 

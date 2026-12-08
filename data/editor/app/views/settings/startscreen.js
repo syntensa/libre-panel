@@ -9,7 +9,7 @@
 import { appAction } from "../../core/app.js";
 import { endpoints } from "../../core/api.js";
 import { t } from "../../core/i18n.js";
-import { useMounted } from "../../core/orientation.js";
+import { usePictureWay } from "../../core/orientation.js";
 import { useConfig } from "../../core/settings.js";
 import { useTarget } from "../../core/target.js";
 import { html, useEffect, useState } from "../../lib/preact.js";
@@ -48,7 +48,8 @@ function Tile({ title, text, picture, upright, children }) {
 
 export function StartScreenCard() {
   const config = useConfig(); // (none while config.toml cannot be read: nothing here is written then)
-  const way = useMounted() === "portrait" ? "portrait" : "landscape"; // drawn upright on a bar on end
+  // drawn upright as the picture stands: on a bar on end, or across one its picture is turned on
+  const way = usePictureWay() === "portrait" ? "portrait" : "landscape";
   const panel = useTarget(); // the panel chosen in the header: its own logo and clip
   const [info, setInfo] = useState(null);
   const [model, setModel] = useState(null);
@@ -130,8 +131,9 @@ export function StartScreenCard() {
   // and neither written nor made as a file
   const unfit = Boolean(chosen?.unfit?.includes(design));
   const more = (config.panels || []).length > 0; // more panels: this card is the one chosen at the top
-  // a panel mounted upside down: its logo and clip are written turned round, as its frames are
-  const turned = (panel > 1 ? (config.panels || [])[panel - 2]?.rotate : config.device?.rotate) === 180;
+  // a panel whose picture is turned (upside down, or a quarter): its logo and clip are written
+  // turned so, as its frames are
+  const turn = (panel > 1 ? (config.panels || [])[panel - 2]?.rotate : config.device?.rotate) || 0;
   return html`<${Card} id="start-screen"
     title=${more ? `${t("Start screen")} · ${t("Panel {number}", { number: panel })}` : t("Start screen")}
     text=${t("The panel's own screens, in the look you choose and made for its size: the logo it shows when it is switched on, and the clip it plays when the PC starts, until Libre Panel shows its themes.")}>
@@ -152,9 +154,11 @@ export function StartScreenCard() {
         : unconfirmed
           ? html`<${Note} action=${share(null)}>${t("Start screens are written to this panel as to the 9.2\", its sibling, but no one has said yet how they work on one. If you try it, please share how it went.")}<//>`
           : null}
-    ${turned
+    ${turn === 180
       ? html`<${Note}>${t("The panel is mounted upside down: the logo and the clip are written turned round, so that they are upright on it. Write them again when you turn the panel round.")}<//>`
-      : null}
+      : turn
+        ? html`<${Note}>${t("The panel's picture is turned a quarter: the logo and the clip are drawn the way it stands and written turned, so that they are upright on it. Write them again when you turn it otherwise.")}<//>`
+        : null}
     <div class="fan-look-tiles boot-look-tiles" role="radiogroup" aria-label=${t("Look of the start screen")}>
       ${(info.designs || ["libre-panel"]).map(
         (id) => html`<button type="button" role="radio" key=${id} class="fan-look-tile boot-look-tile" data-look=${id}

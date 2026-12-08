@@ -76,7 +76,8 @@ README_ROWS = {
         ("jonsbo-zc360-screen", ("ZC-360, each screen its own panel",
                                  "ZC-360, jedes Display ein eigenes Panel")),
         ("jonsbo-zc360", ("ZC-360 as one picture", "ZC-360 als ein Bild")),
-        ("jonsbo-ds339", "DS339"), ("jonsbo-ds916", "DS916"), ("jonsbo-tf3-pump", "TF3-360SC"),
+        ("jonsbo-ds339", "DS339"), ("jonsbo-ds916", "DS916"), ("jonsbo-tx360", "TX360"),
+        ("jonsbo-tf3-pump", "TF3-360SC"),
     )),
     "waveshare": Row("Waveshare USB Monitor", USB, (
         ("waveshare-2.8-udisp", ('2.8", as a USB display', '2,8", als USB-Display')),
@@ -134,6 +135,7 @@ SITE_ROWS = {
     )),
     "jonsbo-ds339": Row("JONSBO DS339", USB, (("jonsbo-ds339", '3.39"'),)),
     "jonsbo-ds916": Row("JONSBO DS916", COM, (("jonsbo-ds916", '9.16"'),)),
+    "jonsbo-tx360": Row("JONSBO TX360", USB, (("jonsbo-tx360", '3.95"'),)),
     "jonsbo": Row("JONSBO", USB, (
         ("jonsbo-zc360", ("ZC-360 as one picture", "ZC-360 als ein Bild")),
         ("jonsbo-tf3-pump", "TF3-360SC"),
@@ -154,13 +156,15 @@ SITE_ROWS = {
 }  # fmt: skip
 SITE_ORDER = {
     "verified": (
-        "turzx", "smart-screen", "jonsbo-zc360", "jonsbo-ds339", "jonsbo-ds916", "lianli",
+        "turzx", "smart-screen", "jonsbo-zc360", "jonsbo-ds339", "jonsbo-ds916", "jonsbo-tx360",
+        "lianli",
         "majesty", "thermalright", "weact", "waveshare", "aigo", "valkyrie", "usbpcmonitor",
         "xuanfang", "kipye", "jonsbo", "vmax", "hongtai", "beadapanel", "kraken", "thermaltake",
     ),
     "unverified": (
         "turzx", "smart-screen", "usbpcmonitor", "xuanfang", "kipye", "weact", "jonsbo-zc360",
-        "jonsbo-ds339", "jonsbo-ds916", "jonsbo", "vmax", "majesty", "hongtai", "lianli",
+        "jonsbo-ds339", "jonsbo-ds916", "jonsbo-tx360", "jonsbo", "vmax", "majesty", "hongtai",
+        "lianli",
         "thermalright", "beadapanel", "kraken", "thermaltake", "waveshare", "aigo", "valkyrie",
     ),
 }  # fmt: skip

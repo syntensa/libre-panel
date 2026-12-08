@@ -812,10 +812,10 @@ impl BackgroundApp {
         self.company.host.latest()
     }
 
-    /// upside_down: whether the panel's picture is turned round; None where config.toml
-    /// cannot be read.
+    /// upside_down: whether the panel's picture is turned round (rotate 180, or 270: half a
+    /// turn on a quarter); None where config.toml cannot be read.
     pub fn upside_down(&self) -> Option<bool> {
-        self.config().ok().map(|config| config.device.rotate == 180)
+        self.config().ok().map(|config| config.device.rotate >= 180)
     }
 
     /// act: one control action from the app; the new snapshot.
@@ -834,9 +834,12 @@ impl BackgroundApp {
                 }
                 _ => return Err("brightness must be a whole number".into()),
             },
+            // (half a turn on, or off, on top of a quarter turn the picture may have)
             "upside_down" => match value {
                 Value::Bool(on) => {
-                    let turned = lp_py::toml::Toml::Int(if *on { 180 } else { 0 }.into());
+                    let quarter = self.config().map_or(0, |config| config.device.rotate % 180);
+                    let half = if *on { 180 } else { 0 };
+                    let turned = lp_py::toml::Toml::Int((quarter + half).into());
                     lp_config::edit::set_config_value(
                         "device.rotate",
                         turned,

@@ -49,6 +49,7 @@ VIDEO_RANGES = ("auto", "limited", "full")
 # protocol's drivers send them, or at every second pixel each way, as most JPEGs do
 JPEG_LAYOUTS = ("4:4:4", "4:2:0")
 JPEG_QUALITY = (50, 100)  # [device] jpeg_quality: the least and the most
+ROTATIONS = (0, 90, 180, 270)  # [device] rotate: how far the picture is turned, clockwise
 DEFAULT_SYMBOLS = "vivid"
 # The cards a card slot that leaves them to the person holds (Lumen's, in each of its versions:
 # config.toml ``cards``, theme.modules with_cards), in the order they are asked: the first
@@ -123,7 +124,8 @@ model = "auto"
 driver = "auto"
 # 0-100
 brightness = 60
-# 180 shows the picture upside down, for a panel mounted the other way round.
+# Turns the picture clockwise on the panel: 180 upside down, for a panel mounted the other way
+# round; 90 and 270 a quarter turn (across a bar: each theme in its version for that way).
 rotate = 0
 # How the panel is mounted: "landscape", or "portrait" for a bar that stands on end. Each
 # theme is then shown in its version for it where it has one (Lumen as Lumen Vertical).
@@ -456,7 +458,9 @@ class DeviceConfig:
     model: str = "auto"
     driver: str = "auto"
     brightness: int = 60
-    rotate: int = 0  # 180: upside down, for a panel mounted the other way round
+    # the picture turned so many degrees clockwise on the panel (ROTATIONS): 180 upside down;
+    # 90 and 270 across a panel that is not square (drawn the other way round, then turned)
+    rotate: int = 0
     # how the panel is mounted: "landscape" or "portrait" (on end) shows each theme in its
     # version for it ("lumen-vertical" for "lumen"); "": as the theme is made
     orientation: str = ""
@@ -1141,8 +1145,8 @@ def _parse_device(dev: dict[str, Any], where: str) -> DeviceConfig:
     if not 0 <= device.brightness <= 100:
         raise ConfigError(f"{where}.brightness: must be between 0 and 100")
     device.rotate = _expect(dev.get("rotate", device.rotate), int, f"{where}.rotate")
-    if device.rotate not in (0, 180):
-        raise ConfigError(f"{where}.rotate: must be 0, or 180 for upside down")
+    if device.rotate not in ROTATIONS:
+        raise ConfigError(f"{where}.rotate: must be 0, 90, 180 or 270 (degrees clockwise)")
     orientation = _expect(dev.get("orientation", device.orientation), str, f"{where}.orientation")
     if orientation not in ("", "landscape", "portrait"):
         raise ConfigError(f'{where}.orientation: "landscape", "portrait" or ""')

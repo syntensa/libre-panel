@@ -607,6 +607,28 @@ pub static MODELS: &[PanelModel] = &[
         video_range: "limited",
         video_range_seen: false,
     },
+    // (the screen of JONSBO's TX360 AIO, issue 82 on GitHub: the same chip, size and start as
+    // the B360-GT VK's revision, its glass a quarter turn the other way: the driver turns it)
+    PanelModel {
+        id: "jonsbo-tx360",
+        vendor: "JONSBO",
+        name: "TX360",
+        size_inch: Inch::Float(3.95),
+        native_width: 480,
+        native_height: 480,
+        protocol: "usb-ms9132",
+        shape: "rect",
+        usb_ids: &[(0x345F, 0x9132)],
+        serial_numbers: &[],
+        driver: "supported",
+        notes: "a USB display chip (MS9132), not found by auto: choose the model",
+        limits: "\"Detect automatically\" does not find it (USB-to-HDMI adapters have the same chip): choose it by hand. On Windows its two USB interfaces need the WinUSB driver, set once with Zadig (the hardware guide says how). It has no backlight control: dimming darkens the picture.",
+        hidden: [0, 0, 0, 0],
+        portrait_clear: None,
+        video: false,
+        video_range: "limited",
+        video_range_seen: false,
+    },
     PanelModel {
         id: "hongtai-480x960",
         vendor: "Hongtai",

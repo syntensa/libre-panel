@@ -34,6 +34,9 @@ pub const STILLS: [&str; 3] = ["auto", "png", "jpeg"];
 pub const VIDEO_RANGES: [&str; 3] = ["auto", "limited", "full"];
 pub const JPEG_LAYOUTS: [&str; 2] = ["4:4:4", "4:2:0"];
 pub const JPEG_QUALITY: (i64, i64) = (50, 100);
+/// How far the picture may be turned on the panel (`rotate`), in degrees clockwise.
+pub const ROTATIONS: [i64; 4] = [0, 90, 180, 270];
+const ROTATE_PROBLEM: &str = "must be 0, 90, 180 or 270 (degrees clockwise)";
 /// The cards a slot shows where the config names none.
 pub const DEFAULT_CARDS: [&str; 4] = ["playback", "ai", "forecast", "date"];
 /// When the night begins and ends where a config says "sunset" or "sunrise" and the place is
@@ -250,6 +253,42 @@ impl Default for DeviceConfig {
             video: VideoConfig::default(),
             beside: Vec::new(),
         }
+    }
+}
+
+/// How `orientation` and `rotate` go together, the same for the panel, the app's pictures of
+/// it, Design and the plugins: `orientation` is the way the panel is mounted (on its side, on
+/// end, or "" as each theme is made), and `rotate` turns the picture on it so many degrees
+/// clockwise on top of that. The panel gets frames of the same size whatever `rotate` says: a
+/// half turn turns the frame alone, and so does a quarter turn on a square panel; on one that
+/// is not square a quarter turn puts the picture across it, drawn the other way round (the
+/// other way's size, each theme in its version for that way) and turned into the panel's way
+/// as it goes.
+impl DeviceConfig {
+    /// Whether the picture stands across the way the panel is mounted: a quarter turn on a
+    /// panel that is not square.
+    pub fn across(&self, model: Option<&lp_devices::models::PanelModel>) -> bool {
+        self.rotate % 180 == 90 && model.is_some_and(|m| m.native_width != m.native_height)
+    }
+
+    /// The way the picture is drawn: `orientation`, the other way round where the picture
+    /// stands across the panel ("" counts as on its side there, as the panel's size takes it:
+    /// how the panel stands is not guessed from a theme for a turn).
+    pub fn picture_way(&self, model: Option<&lp_devices::models::PanelModel>) -> &str {
+        match (self.across(model), self.orientation.as_str()) {
+            (false, way) => way,
+            (true, "portrait") => "landscape",
+            (true, _) => "portrait",
+        }
+    }
+
+    /// The size of the picture on `model`: the model's size the way the picture is drawn (""
+    /// as on its side).
+    pub fn picture_size(&self, model: &lp_devices::models::PanelModel) -> (i64, i64) {
+        model.size(match self.picture_way(Some(model)) {
+            "portrait" => "portrait",
+            _ => "landscape",
+        })
     }
 }
 
@@ -1186,14 +1225,12 @@ fn parse_device(dev: &Table, at: &str, driver: &str, output: &str) -> Result<Dev
         dev,
         "rotate",
         device.rotate,
-        (0, 180),
+        (0, 270),
         &format!("{at}.rotate"),
-        "must be 0, or 180 for upside down",
+        ROTATE_PROBLEM,
     )?;
-    if device.rotate != 0 && device.rotate != 180 {
-        return Err(config_error(format!(
-            "{at}.rotate: must be 0, or 180 for upside down"
-        )));
+    if !ROTATIONS.contains(&device.rotate) {
+        return Err(config_error(format!("{at}.rotate: {ROTATE_PROBLEM}")));
     }
     device.orientation = one_of(
         "orientation",
