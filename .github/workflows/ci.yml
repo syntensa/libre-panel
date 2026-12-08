@@ -589,6 +589,11 @@ jobs:
           cp "$libs"/webp/Release/*.dll libre-panel-rust/
           # (Libre Panel's files: themes, fonts, translations, pictures, the app's pages)
           cp -r data/. libre-panel-rust/share/libre-panel/
+          # (and the time zones, which Windows has none of that the app reads: those of the
+          # tzdata package, which the Python app's downloads carried, as pip installed it
+          # above with Libre Panel's package)
+          python packaging/zones.py libre-panel-rust/share/libre-panel/tzdata
+          test -f libre-panel-rust/share/libre-panel/tzdata/zoneinfo/Europe/Istanbul
           cp LICENSE libre-panel-rust/licenses/LICENSE-libre-panel.txt
           # (ffmpeg, PresentMon and PawnIO's installer, as the downloads carry them: pinned and
           # checked by fetch_tools.py above, with their licences and SOURCES.txt)
@@ -1034,10 +1039,12 @@ jobs:
           find libre-panel-rust/tools -maxdepth 1 -type f ! -iname "ffmpeg*" -exec cp {} "$programs/tools/" \;
           cp -r libre-panel-rust/tools/licenses "$programs/tools/licenses"
           python packaging/platform_wheel.py "$RUNNER_TEMP"/pure/*.whl --programs "$programs" \
-            --licenses libre-panel-rust/licenses --platform win_amd64 -o dist
+            --licenses libre-panel-rust/licenses --platform win_amd64 -o dist \
+            --zones libre-panel-rust/share/libre-panel/tzdata
           ls -l dist/*.whl
           python -m venv "$RUNNER_TEMP/installed"
           "$RUNNER_TEMP/installed/Scripts/pip" install -q dist/libre_panel-*-win_amd64.whl
+          test -f "$RUNNER_TEMP/installed/share/libre-panel/tzdata/zoneinfo/Europe/Istanbul"
           app="$RUNNER_TEMP/installed/Scripts/libre-panel.exe"
           home="$RUNNER_TEMP/wheel-home"
           env -u LP_LIBJPEG -u LP_LIBWEBP -u LP_LIBWEBPDEMUX -u LP_LIBWEBPMUX -u LP_LIBFREETYPE \

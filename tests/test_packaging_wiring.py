@@ -684,7 +684,8 @@ def test_the_wheels_pip_and_pipx_install_carry_the_rust_app(tmp_path):
         "tools/libre-panel-engine.exe": b"MZ engine",
         "sensors/libre-panel-sensors.exe": b"MZ sensors",
     })  # fmt: skip
-    made = platform_wheel.build(pure, windows, [], "win_amd64", tmp_path / "out")
+    zones = _files(tmp_path / "zones", {"zoneinfo/Europe/Istanbul": b"TZif2", "SOURCES.txt": b"tz"})
+    made = platform_wheel.build(pure, windows, [], "win_amd64", tmp_path / "out", zones=zones)
     assert made.name.startswith("libre_panel-1.2.3-")  # (a licence's name is not the wheel's)
     assert made.name == "libre_panel-1.2.3-py3-none-win_amd64.whl"
     assert made.name.endswith("-win_amd64.whl")  # (WHEEL_ENDING on Windows)
@@ -692,6 +693,10 @@ def test_the_wheels_pip_and_pipx_install_carry_the_rust_app(tmp_path):
     assert files[f"{data}/data/libre-panel/libre-panel.exe"] == b"MZ app"
     assert files[f"{data}/data/libre-panel/sensors/libre-panel-sensors.exe"] == b"MZ sensors"
     assert files[f"{data}/data/libre-panel/tools/libre-panel-engine.exe"] == b"MZ engine"
+    # (the zones where the app looks for them, beside its other files: share/libre-panel)
+    share = f"{data}/data/share/libre-panel"
+    assert files[f"{share}/tzdata/zoneinfo/Europe/Istanbul"] == b"TZif2"
+    assert files[f"{share}/tzdata/SOURCES.txt"] == b"tz" and f"{share}/themes/a.json" in files
     assert not any(name.startswith(f"{data}/scripts/") for name in files)
     assert modes[f"{data}/data/libre-panel/libre-panel.exe"] == 0o755
     assert modes[f"{data}/data/libre-panel/freetype.dll"] == 0o644
@@ -805,6 +810,77 @@ def test_ci_builds_and_tries_both_wheels_and_the_release_carries_them():
         assert f"name: {name}\n" in job(release, "github-release"), name
     assert "pypi" not in release.lower()
     assert "py3-none-win_amd64.whl" in job(release, "github-release")
+
+
+# -- the time zones of the Windows downloads ------------------------------------------------------
+
+
+def _tzdata(folder, listed=("Europe/Istanbul", "UTC")):
+    """A tzdata package as pip installs it: its code, its zones (TZif files) in packages below
+    zoneinfo, the files there that are none, and its list of zones."""
+    return _files(folder / "tzdata", {
+        "__init__.py": b'__version__ = "2026.6"\n\nIANA_VERSION = "2026f"\n',
+        "zoneinfo/__init__.py": b"", "zoneinfo/Europe/__init__.py": b"",
+        "zoneinfo/Europe/Istanbul": b"TZif2 istanbul", "zoneinfo/UTC": b"TZif2 utc",
+        "zoneinfo/tzdata.zi": b"# version 2026f\n", "zoneinfo/zone.tab": b"TR\t+4101+02858\n",
+        "zones": "\n".join(listed).encode() + b"\n",
+    })  # fmt: skip
+
+
+def test_the_windows_downloads_bring_the_zones_of_the_tzdata_package_and_none_of_its_code(
+    tmp_path,
+):
+    """packaging/zones.py: every zone of the package (each of its list a TZif file), where the
+    package has it below zoneinfo, and what it is in SOURCES.txt; not its Python code nor the
+    files that are no zone. A folder that is there, or a zone listed without its file, fails
+    and leaves no folder."""
+    zones = load("zones_wiring", PACKAGING / "zones.py")
+    package = _tzdata(tmp_path)
+    folder = tmp_path / "share" / "tzdata"
+    keys, size = zones.copy(package, folder)
+    assert keys == ["Europe/Istanbul", "UTC"] and size == len(b"TZif2 istanbul" + b"TZif2 utc")
+    files = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*")
+                   if path.is_file())  # fmt: skip
+    assert files == ["SOURCES.txt", "zoneinfo/Europe/Istanbul", "zoneinfo/UTC"]
+    assert (folder / "zoneinfo" / "Europe" / "Istanbul").read_bytes() == b"TZif2 istanbul"
+    said = " ".join((folder / "SOURCES.txt").read_text(encoding="utf-8").split())
+    assert "release 2026f, as the tzdata package 2026.6" in said and "public domain" in said
+    with pytest.raises(zones.ZonesError, match="there already"):
+        zones.copy(package, folder)
+    lacking = _tzdata(tmp_path / "lacking", listed=("Europe/Istanbul", "Asia/Tokyo"))
+    with pytest.raises(zones.ZonesError, match="Asia/Tokyo"):
+        zones.copy(lacking, tmp_path / "lacking-zones")
+    assert not (tmp_path / "lacking-zones").exists()
+    assert zones.main([str(tmp_path / "again"), "--tzdata", str(package)]) == 0
+
+
+def test_the_windows_folder_carries_the_zones_where_the_app_looks_for_them():
+    """The job that puts the Windows folder together (which the setup and the portable zip are
+    made of) copies the zones into tzdata of the app's files and checks they are there; the
+    Windows wheel takes them from it into its install's; the app gives lp-py that folder when
+    it starts (lp-py takes the zones from its zoneinfo). Linux's downloads bring none: the
+    system's are there, and the Python app brought none either."""
+    ci = read(".github", "workflows", "ci.yml")
+    windows = job(ci, "rust-windows")
+    zones = "python packaging/zones.py libre-panel-rust/share/libre-panel/tzdata\n"
+    assert windows.index("cp -r data/. libre-panel-rust/share/libre-panel/") < windows.index(zones)
+    assert windows.index(zones) < windows.index("render --demo")
+    assert "test -f libre-panel-rust/share/libre-panel/tzdata/zoneinfo/Europe/Istanbul" in windows
+    step = windows[windows.rindex("- name:", 0, windows.index(zones)) : windows.index(zones)]
+    assert "if: runner.os == 'Windows'" in step
+    # (pip installs the tzdata package with Libre Panel's on Windows, before the step)
+    assert windows.index('pip install -e ".[dev]"') < windows.index(zones)
+    assert "tzdata; sys_platform == 'win32'" in read("pyproject.toml")
+    wheel = job(ci, "try")
+    assert "--zones libre-panel-rust/share/libre-panel/tzdata" in wheel
+    assert 'test -f "$RUNNER_TEMP/installed/share/libre-panel/tzdata/zoneinfo/Europe/' in wheel
+    assert "zones.py" not in job(ci, "appimage")
+    assert 'set_own_tzdata(home.data.join("tzdata"))' in read("rust", "app", "src", "lib.rs")
+    assert 'root.join("zoneinfo")' in read("rust", "py", "src", "zoneinfo.rs")
+    # (the installed setup proves it: the smoke test's world clock, the app told of no package)
+    smoke = read("packaging", "smoke_test.py")
+    assert '"Europe/Istanbul = Istanbul"' in smoke and 'env.pop("LP_TZDATA", None)' in smoke
+    assert "str(SMOKE)" in read("packaging", "windows", "test_installer.py")
 
 
 # -- Waveshare's udev rule ------------------------------------------------------------------------

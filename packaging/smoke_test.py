@@ -2,7 +2,9 @@
 
 A plugin folder with a service that uses sqlite3 checks that folder plugins
 load on the bundled Python. The built-in service "notices" checks that Libre
-Panel's own services start from a build that has no package metadata.
+Panel's own services start from a build that has no package metadata. A world
+clock's place checks that the build finds a named time zone without being told
+where (on Windows among the zones it brings).
 
 python packaging/smoke_test.py [--tools] [--rust] [--tray] PROGRAM tray --background
 
@@ -61,11 +63,27 @@ def api(url, action=None):
         return json.loads(response.read())
 
 
-def fetch(url):
+def fetch(url, payload=None):
+    """What the server answers at ``url`` (with ``payload``: to it posted as JSON)."""
     request = urllib.request.Request(url, headers={"X-Libre-Panel": TOKEN["value"]})
+    if payload is not None:
+        request.data = json.dumps(payload).encode()
+        request.add_header("Content-Type", "application/json")
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # local, no proxy
     with opener.open(request, timeout=10) as response:
         return response.read()
+
+
+# A theme with a world clock of one place, as an owner set it up in issue 85 on GitHub: on
+# Windows its zone is among those the download brings (packaging/zones.py), elsewhere the
+# system's; where it is not found the module says "Add places in the settings".
+WORLD = {
+    "format": "libre-panel-theme/1",
+    "name": "World",
+    "display": {"width": 480, "height": 480},
+    "widgets": [{"type": "module", "id": "world", "module": "world", "col": 0, "row": 0,
+                 "cols": 12, "rows": 24, "items": "Europe/Istanbul = Istanbul"}],
+}  # fmt: skip
 
 
 def refused(url):
@@ -136,6 +154,7 @@ def main(command):
                 encoding="utf-8",
             )
         env = dict(os.environ, LIBRE_PANEL_HOME=str(home))
+        env.pop("LP_TZDATA", None)  # (the zones the build brings, not a package named to it)
         print("starting:", " ".join(command))
         proc = subprocess.Popen(command, env=env)
         try:
@@ -175,6 +194,13 @@ def main(command):
             # the build starts itself once more for it, as for a panel's own process)
             theme = url + "api/themes/lumen/preview?w=240"
             wait(lambda: fetch(theme).startswith(b"\x89PNG"), 60, "a theme's picture (PNG)")
+            # the world clock's place is found: its time in Istanbul's zone among its parts
+            parts = json.loads(fetch(url + "api/detach", {"theme": WORLD, "id": "world"}))
+            zones = [part.get("timezone") for part in parts["widgets"]]
+            if "Europe/Istanbul" not in zones:
+                texts = [part.get("text") for part in parts["widgets"]]
+                raise SystemExit(f"FAIL: the world clock found no zone Europe/Istanbul: {texts}")
+            print("world clock: Europe/Istanbul found")
             if tray:
                 # (the icon's own process says when it is in the tray, or why not: heard
                 # before the app is asked to end, which ends that process too)

@@ -385,6 +385,16 @@ SHA-256 and says where each one's source code is; the licence texts are in
   run the installer unless the user asks for it, and does not remove the driver when
   it is uninstalled itself.
 
+## Windows downloads: the time zones
+
+The Windows downloads (setup, portable zip and wheel) carry the time zones of the **IANA time
+zone database** (<https://www.iana.org/time-zones>) in `share\libre-panel\tzdata`, as the
+**tzdata** package for Python has them compiled (<https://pypi.org/project/tzdata/>),
+unchanged; `SOURCES.txt` there says which release. Windows has none that Libre Panel reads,
+and the Python app carried the package for them. The time zone database is in the public
+domain. Only the zones are carried, not the package's code (Apache-2.0). They are not in this
+repository: `packaging/zones.py` copies them out of the package when a download is built.
+
 ## Windows downloads: the app's window
 
 The Windows downloads show the app in a window of its own with **pywebview**

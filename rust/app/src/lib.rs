@@ -1779,6 +1779,12 @@ pub fn main(default: &str) -> ExitCode {
         Err(why) => logs::say("libre_panel.config", &why),
     }
     lp_config::dirs::forget_gone_caches();
+    // (the zones the download brings among the app's files, `tzdata`: found where the system
+    // has none and the process is told of no tzdata package, as Python's app found them on
+    // Windows in the package it carried)
+    if let Ok(home) = Home::find() {
+        lp_py::zoneinfo::set_own_tzdata(home.data.join("tzdata"));
+    }
     match run(&command, &rest) {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {

@@ -283,6 +283,28 @@ To move to other versions:
    columns differently: `rust/sensors/src/frames.rs` reads the names of 2.3 and of 2.6 for
    the waits, and the test with the header of the version that is carried says what changed.
 
+## The time zones (Windows)
+
+Windows has no zone files that the app reads: Python's zoneinfo finds its zones there in the
+`tzdata` package, which the Python app's downloads carried and the plugin host still carries.
+The Windows downloads (setup, portable zip, wheel) bring them in `share/libre-panel/tzdata`,
+where the app looks after the system's folders (`rust/py/src/zoneinfo.rs`). They are not in
+the repository: the job `rust-windows` runs `packaging/zones.py` on the tzdata package that
+pip installed there with Libre Panel's package (`pyproject.toml` asks for it on Windows). It
+copies the zones, each a TZif file, and none of the package's code, checks that every zone the
+package lists is among them, and writes `SOURCES.txt` beside them with the package's version
+and the IANA release; the job checks that `Europe/Istanbul` is there. The wheel takes the same
+folder (`platform_wheel.py --zones`). The installed setup's smoke test asks the running app for
+a world clock of Istanbul without telling it where zones are. The zone data is in the public
+domain; the package's code (Apache-2.0) is not carried.
+
+A newer tzdata comes in by itself: each build takes the newest on PyPI, as the plugin host's
+does, and the job's log and `SOURCES.txt` say which (`... zones of tzdata 2026.6 (IANA 2026f)`).
+Before a release, see that it is the newest IANA release (<https://www.iana.org/time-zones>):
+when a country changes its clocks at short notice, a new release follows within days, and a
+download built before it keeps the old rules. To hold the downloads to one version, pin it
+where the job installs Libre Panel's package (`tzdata==2026.6`, as Pillow is pinned there).
+
 ## Versioning
 
 [Semantic versioning](https://semver.org). The theme format has its own version

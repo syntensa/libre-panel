@@ -5,9 +5,10 @@
 //!
 //! The search path is PYTHONTZPATH's where that is set, else the one Python is built with:
 //! four folders on Linux and macOS, none on Windows, where Python finds its zones in the tzdata
-//! package (the app depends on it there). The tzdata package is where the process is told it
-//! is (LP_TZDATA: the tests tell lp-check where Python's is); the Rust app brings none yet
-//! (docs/RUST.md), so without it no key is a zone on Windows.
+//! package (the Python app's downloads carried it there). The tzdata package is where the
+//! process is told it is (LP_TZDATA: the tests tell lp-check where Python's is), else the
+//! app's own: `tzdata` of its files, where the Windows downloads bring the zones of the package
+//! (packaging/zones.py), given when the app starts ([`set_own_tzdata`]).
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -36,8 +37,18 @@ fn search_path() -> &'static [PathBuf] {
     })
 }
 
-/// The tzdata package's folder, where the process is told it is (LP_TZDATA).
-fn tzdata() -> Option<&'static Path> {
+/// The app's own tzdata package's folder, given once when it starts.
+static OWN: OnceLock<PathBuf> = OnceLock::new();
+
+/// The folder of the tzdata package the app brings (`tzdata` of its files: its `zoneinfo`
+/// holds the zones), where a key the search path has not is looked for unless the process is
+/// told of another package (LP_TZDATA). The first folder given stays.
+pub fn set_own_tzdata(folder: PathBuf) {
+    let _ = OWN.set(folder);
+}
+
+/// The tzdata package's folder where the process is told it is (LP_TZDATA).
+fn told() -> Option<&'static Path> {
     static ROOT: OnceLock<Option<PathBuf>> = OnceLock::new();
     ROOT.get_or_init(|| {
         std::env::var_os("LP_TZDATA")
@@ -45,6 +56,17 @@ fn tzdata() -> Option<&'static Path> {
             .map(PathBuf::from)
     })
     .as_deref()
+}
+
+/// The tzdata package's folder.
+fn tzdata() -> Option<&'static Path> {
+    package_of(told(), OWN.get().map(PathBuf::as_path))
+}
+
+/// The tzdata package's folder of these: the one the process is told of, else the app's own
+/// (one package, as Python imports one: a key the told one has not is none).
+fn package_of<'a>(told: Option<&'a Path>, own: Option<&'a Path>) -> Option<&'a Path> {
+    told.or(own)
 }
 
 /// posixpath.normpath of a relative path.
@@ -91,10 +113,15 @@ pub fn valid_key(key: &str) -> bool {
 
 /// find_tzfile: the file of the key in the search path, the first folder that has it.
 pub fn find_tzfile(key: &str) -> Option<PathBuf> {
+    find_in(search_path(), key)
+}
+
+/// find_tzfile in the folders of `search`.
+fn find_in(search: &[PathBuf], key: &str) -> Option<PathBuf> {
     if !valid_key(key) {
         return None;
     }
-    search_path()
+    search
         .iter()
         .map(|dir| dir.join(key))
         .find(|path| std::fs::metadata(path).is_ok_and(|m| m.is_file()))
@@ -116,7 +143,12 @@ fn package(dir: &Path, name: &str) -> bool {
 /// opens a file: on Windows a name's case does not matter there). (A module of a folder's
 /// name, which tzdata has none of, is not looked for.)
 pub fn tzdata_file(key: &str) -> Option<PathBuf> {
-    let mut dir = tzdata()?.join("zoneinfo");
+    package_file(tzdata()?, key)
+}
+
+/// load_tzdata's file of the key in the tzdata package of the folder `root`.
+fn package_file(root: &Path, key: &str) -> Option<PathBuf> {
+    let mut dir = root.join("zoneinfo");
     let parts: Vec<&str> = key.split('/').collect();
     let (last, folders) = parts.split_last()?;
     for folder in folders {
@@ -135,10 +167,17 @@ pub fn tzdata_file(key: &str) -> Option<PathBuf> {
 
 /// timezones.zone(key) is not None: a zone of that name is there to load.
 pub fn exists(key: &str) -> bool {
+    exists_in(search_path(), tzdata(), key)
+}
+
+/// Whether a zone of the key is in the folders of `search`, else in the tzdata package of the
+/// folder `tzdata`.
+fn exists_in(search: &[PathBuf], tzdata: Option<&Path>, key: &str) -> bool {
     if key.is_empty() || !valid_key(key) {
         return false;
     }
-    let Some(path) = find_tzfile(key).or_else(|| tzdata_file(key)) else {
+    let file = find_in(search, key).or_else(|| tzdata.and_then(|root| package_file(root, key)));
+    let Some(path) = file else {
         return false;
     };
     // (_TZifHeader.from_file: "Invalid TZif file: magic not found" for any other file)
@@ -168,5 +207,82 @@ mod tests {
         assert_eq!(valid_key("..\\zoneinfo\\UTC"), !cfg!(windows));
         assert_eq!(valid_key("C:UTC"), !cfg!(windows));
         assert!(valid_key("Europe\\Berlin"));
+    }
+
+    /// A folder of the test's own, empty, with `files` (a key's path below it, its bytes).
+    fn folder(name: &str, files: &[(&str, &[u8])]) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("lp-zoneinfo-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for (path, data) in files {
+            let path = root.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, data).unwrap();
+        }
+        std::fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    const ZONE: &[u8] = b"TZif2\0\0\0";
+
+    #[test]
+    fn a_key_no_folder_of_the_system_has_is_found_in_the_app_s_own_package() {
+        // (Windows: no search path, no LP_TZDATA; the zones the download brings)
+        let own = folder("own", &[("zoneinfo/Europe/Istanbul", ZONE)]);
+        let tzdata = package_of(None, Some(&own));
+        assert!(exists_in(&[], tzdata, "Europe/Istanbul"));
+        assert!(!exists_in(&[], None, "Europe/Istanbul"));
+        // (by the package's rules: a folder is one of exactly its name)
+        assert!(!exists_in(&[], tzdata, "europe/Istanbul"));
+        let _ = std::fs::remove_dir_all(own);
+    }
+
+    #[test]
+    fn the_package_the_process_is_told_of_wins_and_a_key_outside_it_is_none() {
+        let own = folder("own-told", &[("zoneinfo/Europe/Istanbul", ZONE)]);
+        let told = folder("told", &[("zoneinfo/Asia/Tokyo", ZONE)]);
+        let tzdata = package_of(Some(&told), Some(&own));
+        assert_eq!(tzdata, Some(told.as_path()));
+        assert!(exists_in(&[], tzdata, "Asia/Tokyo"));
+        assert!(!exists_in(&[], tzdata, "Europe/Istanbul"));
+        let _ = (std::fs::remove_dir_all(own), std::fs::remove_dir_all(told));
+    }
+
+    #[test]
+    fn the_search_path_comes_first_and_what_is_no_zone_stays_none() {
+        let system = folder(
+            "system",
+            &[("Europe/Istanbul", ZONE), ("zone.tab", b"TR\t")],
+        );
+        let own = folder(
+            "own-after",
+            &[
+                ("zoneinfo/Europe/Istanbul", b"not a zone"),
+                ("zoneinfo/Asia/Tokyo", ZONE),
+                ("zoneinfo/tzdata.zi", b"# version"),
+            ],
+        );
+        let search = [system.clone()];
+        let tzdata = package_of(None, Some(&own));
+        // (the system's file, a zone, before the package's, which is none)
+        assert_eq!(
+            find_in(&search, "Europe/Istanbul"),
+            Some(system.join("Europe/Istanbul"))
+        );
+        assert!(exists_in(&search, tzdata, "Europe/Istanbul"));
+        assert!(exists_in(&search, tzdata, "Asia/Tokyo"));
+        for key in [
+            "zone.tab",
+            "tzdata.zi",
+            "Asia",
+            "Nope/Zone",
+            "../zoneinfo/Asia/Tokyo",
+            "",
+        ] {
+            assert!(!exists_in(&search, tzdata, key), "{key}");
+        }
+        let _ = (
+            std::fs::remove_dir_all(system),
+            std::fs::remove_dir_all(own),
+        );
     }
 }

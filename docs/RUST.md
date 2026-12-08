@@ -1686,9 +1686,17 @@ Each stage ends with its pieces checked against the Python app as above, pushed 
       found as Python finds them, both folds, the gaps, 1970 and 3000, 16 named zones) with TZ
       unset and 14 TZ values of the C runtime's kind, as Python takes them; the globes' and
       the other places' frames there
-- [ ] the named zones on Windows: Python finds them in the tzdata package there, and Rust finds
+- [x] the named zones on Windows: Python finds them in the tzdata package there, and Rust finds
       them where it is told the package is (LP_TZDATA: the tests tell lp-check where
-      Python's is). The Rust app does not bring one yet: without it, no key is a zone there
+      Python's is), else in the app's own, `tzdata` of its files, which the app gives lp-py
+      when it starts. The Windows downloads (setup, portable zip, wheel) bring it: the zones
+      of the tzdata package the build's pip installs with Libre Panel's package, as the
+      Python app's downloads carried it (packaging/zones.py: its TZif files, not its code).
+      Linux's bring none: the system's zones come first there, and the Python app brought
+      none either. The tests: lp-py's (a key in the app's own package where nothing else has
+      it, LP_TZDATA before it, the search path first); on Windows the installed setup's
+      smoke test, a world clock of Europe/Istanbul with no LP_TZDATA; the job that puts the
+      Windows folder together checks the files are in it
 - [ ] the C library's locale where Python's text follows it: format()'s 'n' and what strftime
       writes of a date in English (i18n.format_date: the names, %p, %c) are the C locale's
       unless something in the process sets another. GTK sets the person's when it starts, and

@@ -30,6 +30,12 @@
   is opened again 10 seconds later.
 - **A broker on port 1883 with `tls = true`** (or on 8883 without) is said so in the log
   with its failure: brokers mostly take MQTT without TLS on 1883 and with it on 8883 (#54).
+- **The time in other places on Windows.** Since 0.9.5 Libre Panel on Windows knew no time
+  zone by its name: a World clock said "Add places in the settings" whatever its places were,
+  and so did Terra's, an analog clock or a clock set to a zone showed the computer's own time,
+  and an agenda's events given in another zone were taken as the computer's. The setup, the
+  portable zip and the wheel bring the zones again, the ones the Python app brought: a place
+  `Europe/Istanbul = Istanbul` shows Istanbul with its time (#85).
 
 ## 0.9.8 — 2026-12-03
 

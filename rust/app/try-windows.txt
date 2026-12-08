@@ -20,7 +20,7 @@ What is in the folder
                            Player, the panel as a monitor), PresentMon (a game's frame rate),
                            PawnIO's installer, with their licences and SOURCES.txt
   sensors\                 the sensor service (LibreHardwareMonitor: temperatures, power, fans)
-  share\                   themes, fonts, translations
+  share\                   themes, fonts, translations, the time zones
   licenses\                the licences of everything in the folder
 
 To try it

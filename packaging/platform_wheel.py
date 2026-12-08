@@ -3,7 +3,7 @@ host's package and Libre Panel's files in share/libre-panel) with the Rust progr
 libraries they draw with, so that pip and pipx install the Rust app.
 
     python packaging/platform_wheel.py <the package's wheel> --programs DIR [--libraries DIR]
-                                       [--licenses DIR] [--platform TAG] [-o DIR]
+                                       [--licenses DIR] [--zones DIR] [--platform TAG] [-o DIR]
 
 On Linux the programs (libre-panel, its window and tray, the engine in ``tools`` with its
 licences) go where an install keeps its commands (the wheel's ``.data/scripts``, folders
@@ -16,6 +16,8 @@ On Windows the programs with their DLLs, the engine in ``tools`` and the sensor 
 ``sensors``, as the downloads lay them out, go into ``libre-panel`` of the install, beside its
 ``share/libre-panel``; the command ``libre-panel`` is libre_panel/launch.py, which runs it:
 pipx copies the commands it cannot link, and a copied program would have none of its files.
+The time zones the Windows downloads bring (``--zones``, packaging/zones.py's folder) go into
+``share/libre-panel/tzdata``, where the app looks for them as in the downloads.
 
 The licences the downloads carry (of the Rust crates in the programs, of the libraries) go
 where a wheel keeps its licences (``.dist-info/licenses``, each named in its METADATA); the
@@ -60,10 +62,11 @@ def glibc_tag(programs: list[Path]) -> str:
 
 
 def build(wheel: Path, programs: Path, libraries: list[Path], platform: str, out: Path,
-          licenses: Path | None = None) -> Path:  # fmt: skip
+          licenses: Path | None = None, zones: Path | None = None) -> Path:  # fmt: skip
     """The platform's wheel made of ``wheel`` with the folder ``programs``, written into
     ``out``: a Windows one (``platform`` win_...) with the app in its own folder and the
-    launcher as its command, any other with the programs as the commands."""
+    launcher as its command, any other with the programs as the commands; ``zones`` in
+    share/libre-panel/tzdata."""
     windows = platform.startswith("win")
     with zipfile.ZipFile(wheel) as source:
         entries = {info.filename: source.read(info) for info in source.infolist()}
@@ -94,6 +97,11 @@ def build(wheel: Path, programs: Path, libraries: list[Path], platform: str, out
             executable.add(path)
     for library in libraries:
         entries[f"{data_dir}/data/lib/libre-panel/{library.name}"] = library.read_bytes()
+    for zone in sorted(file for file in zones.rglob("*") if file.is_file()) if zones else []:
+        path = f"{data_dir}/data/share/libre-panel/tzdata/{zone.relative_to(zones).as_posix()}"
+        if path in entries:
+            raise SystemExit(f"{zone}: the package's wheel has a file of that name")
+        entries[path] = zone.read_bytes()
     named = []
     for licence in sorted(licenses.rglob("*") if licenses else []):
         if licence.is_file():
@@ -136,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--libraries", type=Path,
                         help="the folder of the libraries they draw with (Linux)")  # fmt: skip
     parser.add_argument("--licenses", type=Path, help="the folder of the downloads' licences")
+    parser.add_argument("--zones", type=Path, help="the time zones of the downloads (Windows)")
     parser.add_argument("--platform", help="the wheel's platform tag (else from the programs)")
     parser.add_argument("-o", "--out", type=Path, default=Path("dist"))
     args = parser.parse_args(argv)
@@ -145,7 +154,8 @@ def main(argv: list[str] | None = None) -> int:
     programs = [file for file in args.programs.rglob("*") if file.is_file()]
     platform = args.platform or (glibc_tag(programs) if sys.platform.startswith("linux")
                                  else "win_amd64")  # fmt: skip
-    made = build(args.wheel, args.programs, libraries, platform, args.out, args.licenses)
+    made = build(args.wheel, args.programs, libraries, platform, args.out, args.licenses,
+                 args.zones)  # fmt: skip
     print(made)
     return 0
 
