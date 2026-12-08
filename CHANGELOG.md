@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.9.9 — 2026-12-08
+
+One more panel: the JONSBO TX360's screen. The picture turns by quarters on every panel, and
+one text shows several readings at once, each written as you like. Also fixed: Libre Panel on
+Windows knows the time in other places again, the MAJESTY 9.16" rests also when its port
+failed, and a broker whose port does not go with its TLS setting is said so in the log.
 
 **New**
 - **Several readings in one text.** A text names readings in braces, each as Libre Panel
