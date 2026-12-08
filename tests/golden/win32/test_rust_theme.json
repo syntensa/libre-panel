@@ -7433,7 +7433,7 @@
 ],
 "test_grids_of_what_files_hold_are_python_s": [
 [
-"1af074ac4dd3"
+"9bb2d32c809e"
 ]
 ],
 "test_light_colours_are_worked_out_as_python_works_them_out": [
@@ -7443,7 +7443,7 @@
 ],
 "test_the_format_s_tables_and_the_panel_models_are_python_s": [
 [
-"bd8344b2c0b6"
+"cf3e2627c956"
 ]
 ],
 "test_theme_folders_are_read_as_python_reads_them": [
@@ -7472,12 +7472,12 @@
 ],
 "test_themes_adapted_to_other_panels_as_python_adapts_them": [
 [
-"bd1c80238c5f"
+"fda43011d1ec"
 ]
 ],
 "test_themes_laid_out_on_panels_they_have_no_version_for_as_python_lays_them_out": [
 [
-"3e51e732d3e1"
+"90731d1370cb"
 ]
 ],
 "test_themes_with_slips_in_them_are_refused_or_completed_as_python_does": [
@@ -10491,10 +10491,10 @@
 ],
 "test_versions_places_and_variants_of_themes_as_python_s": [
 [
-"bc8bab755266"
+"d7b16d77ce9f"
 ],
 [
-"2a508204b136"
+"6e8f6376be03"
 ]
 ]
 }
