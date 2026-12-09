@@ -187,11 +187,12 @@ class Demo(Service):
 
     def sample(self, snapshot):
         fans, value = snapshot.value("fan.front"), snapshot.value("demo.value")
-        if self.done or fans is None or value is None:
+        state = snapshot.state("demo.round")  # (published after the value: it may come later)
+        if self.done or fans is None or value is None or state is None:
             return
         self.done = True
         delivery = self.host.notify("Hello from a plugin")
-        heard = {"fans": fans, "value": value, "state": snapshot.state("demo.round"),
+        heard = {"fans": fans, "value": value, "state": state,
                  "delivery": [delivery.shown, delivery.reason]}
         (self.host.data_dir / "heard.json").write_text(json.dumps(heard))
         self.host.show_theme(self.options["color"])
