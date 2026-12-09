@@ -540,8 +540,8 @@ your password on Linux. Libre Panel itself runs without administrator rights.
 ### With Python
 
 ```bash
-pipx install "libre-panel @ https://github.com/syntensa/libre-panel/releases/download/v0.9.8/libre_panel-0.9.8-py3-none-manylinux_2_35_x86_64.whl"    # Linux
-pipx install "libre-panel @ https://github.com/syntensa/libre-panel/releases/download/v0.9.8/libre_panel-0.9.8-py3-none-win_amd64.whl"    # Windows
+pipx install "libre-panel @ https://github.com/syntensa/libre-panel/releases/download/v0.9.9/libre_panel-0.9.9-py3-none-manylinux_2_35_x86_64.whl"    # Linux
+pipx install "libre-panel @ https://github.com/syntensa/libre-panel/releases/download/v0.9.9/libre_panel-0.9.9-py3-none-win_amd64.whl"    # Windows
 libre-panel tray                    # the background app with its tray icon; opens its window
 libre-panel autostart enable        # start it whenever you log in
 ```
