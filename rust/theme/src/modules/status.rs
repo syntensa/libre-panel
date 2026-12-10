@@ -605,13 +605,17 @@ fn ai_agent(
     let bar_h = 4.max(round(small * 0.5));
     // when a window begins anew, where it fits between the window's name and its share
     let reset = tw >= small * 15.0;
+    let names: Vec<&str> = (meters.iter().take(rows as usize))
+        .map(|(_, label)| label.as_str())
+        .collect();
+    let named = b.labels_size(&names, small * 0.9, tw * 0.5)?;
     for (window, label) in meters.iter().take(rows as usize) {
         b.label(
             &format!("{part}-{window}-label"),
             label,
             tx,
-            row,
-            small * 0.9,
+            row + CAP * (small * 0.9 - named) / 2.0,
+            named,
             None,
             "left",
             tw * 0.5,

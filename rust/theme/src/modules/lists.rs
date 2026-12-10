@@ -575,14 +575,17 @@ fn pairs(b: &mut Build, pairs: &[Pair], x: f64, y: f64, w: f64, h: f64) -> Resul
     let row = fmin(h / count as f64, ts * 3.0);
     let size = fmin(fmin(row * 0.55, ts * 1.5), w * 0.11);
     let top = y + (h - row * count as f64) / 2.0;
-    for (i, (sensor, fmt, name)) in pairs.iter().take(count as usize).enumerate() {
+    let shown = &pairs[..count as usize];
+    let names: Vec<&str> = shown.iter().map(|(_, _, name)| name.as_str()).collect();
+    let label = b.labels_size(&names, ts, w * 0.45)?;
+    for (i, (sensor, fmt, name)) in shown.iter().enumerate() {
         let base = top + i as f64 * row + (row - CAP * size) / 2.0;
         b.label(
             &format!("r{i}-label"),
             name,
             x,
-            base + CAP * (size - ts) / 2.0,
-            ts,
+            base + CAP * (size - label) / 2.0,
+            label,
             None,
             "left",
             w * 0.45,

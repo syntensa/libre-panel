@@ -669,6 +669,36 @@ impl<'a> Build<'a> {
         Ok(())
     }
 
+    /// labels_size: the one size of a column of labels (`texts`), each up to `size` and as
+    /// wide as `width`, as `label` writes them. Where one is wider, the panel makes it smaller
+    /// on its own (render's text fit), the longest the smallest; the column then takes the
+    /// size at which its longest fits, so that its labels stay alike. Where all fit, `size`.
+    pub fn labels_size(&mut self, texts: &[&str], size: f64, width: f64) -> Result<f64> {
+        let font = self.st("text_font");
+        let limit = round(width) as f64;
+        let mut wide = Vec::with_capacity(texts.len());
+        for text in texts {
+            let text = lp_py::upper(text);
+            let gaps = text.chars().count().saturating_sub(1) as f64;
+            wide.push((self.width_per_size(&font, &text)?, gaps));
+        }
+        // (as `label` writes it: the font size, and the letter spacing that size takes)
+        let width_at = |font_size: i64, (per, gaps): (f64, f64)| {
+            per * font_size as f64 + gaps * 1.max(round(font_size as f64 * 0.14)) as f64
+        };
+        let full = 6.max(round(size));
+        if wide.iter().all(|&w| width_at(full, w) <= limit) {
+            return Ok(size);
+        }
+        // (with a little room: the panel measures the letters of the size itself, this the
+        // font's at 100 pixels)
+        let mut fits = full - 1;
+        while fits > 6 && wide.iter().any(|&w| width_at(fits, w) > limit * 0.97) {
+            fits -= 1;
+        }
+        Ok(fits as f64)
+    }
+
     /// value: a reading in its format.
     #[allow(clippy::too_many_arguments)]
     pub fn value(
@@ -1075,14 +1105,17 @@ pub fn detail_rows(
     }
     let row = fmin(room / count as f64, b.u as f64 * 0.26);
     let value_size = fmin(fmin(row * 0.56, b.u as f64 * 0.17), width * 0.2);
-    for (i, (sensor, fmt, text)) in src.details.iter().take(count as usize).enumerate() {
+    let shown = &src.details[..count as usize];
+    let names: Vec<&str> = shown.iter().map(|(_, _, text)| text.as_str()).collect();
+    let label = b.labels_size(&names, ts, width * 0.4)?;
+    for (i, (sensor, fmt, text)) in shown.iter().enumerate() {
         let base = y + i as f64 * row + (row - CAP * value_size) / 2.0;
         b.label(
             &format!("d{i}-label"),
             text,
             x,
-            base + CAP * (value_size - ts) / 2.0,
-            ts,
+            base + CAP * (value_size - label) / 2.0,
+            label,
             None,
             "left",
             width * 0.4,

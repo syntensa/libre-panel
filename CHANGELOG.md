@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+**Changed**
+- **The names beside a module's readings are one size.** Where one name in a column did not
+  fit at the size of the others, it was made smaller alone: *Cost this month* in Power use
+  stood far smaller than *Today* above it, the Agents' *5 hours* smaller than *7 days*. The
+  names of a column now take the size at which the longest fits, each in the middle of its
+  row beside its reading. So it goes in Power use, UPS, Ping and the timer's rounds, the rows
+  of the Ring and Stat modules (a CPU's temperature and power, a drive's used and total), the
+  System module's names and the Agents' windows; where all fit, nothing changes.
+
 ## 0.9.9 — 2026-12-08
 
 One more panel: the JONSBO TX360's screen. The picture turns by quarters on every panel, and

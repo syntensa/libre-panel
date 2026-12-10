@@ -641,14 +641,18 @@ pub fn build_system(b: &mut Build, _src: &Source) -> Result<()> {
         rows.insert(2, ("mem.name", "{value}", lp_i18n::t("RAM"), "mem"));
     }
     let row = ih / count as f64;
+    let names: Vec<&str> = (rows.iter().take(count as usize))
+        .map(|(_, _, text, _)| text.as_str())
+        .collect();
+    let label = b.labels_size(&names, ts, iw)?;
     for (i, (sensor, fmt, text, role)) in rows.iter().take(count as usize).enumerate() {
         let top = iy + i as f64 * row + (row - (CAP * ts + ts * 0.7 + CAP * ts * 1.3)) / 2.0;
         b.label(
             &format!("r{i}-label"),
             text,
             ix,
-            top,
-            ts,
+            top + CAP * (ts - label), // (on the line it stands on at its size)
+            label,
             Some(b.c(role)),
             "left",
             iw,
