@@ -225,7 +225,7 @@
 ],
 "test_card_slots_frame_after_frame_as_python_keeps_them": [
 [
-"ceb057c49b35"
+"0b6f79c8a136"
 ]
 ],
 "test_card_slots_frames_in_their_cards_colours": [
@@ -240,7 +240,7 @@
 ],
 "test_card_slots_moving_from_card_to_card_as_python_draws_them": [
 [
-"c0f73113cadb"
+"cf1c5201e87b"
 ]
 ],
 "test_card_slots_python_cannot_make_are_not_made": [
@@ -250,12 +250,12 @@
 ],
 "test_card_slots_warmed_up_at_their_edges_as_python_draws_them": [
 [
-"c17066e123a8"
+"e30cc5fdf321"
 ]
 ],
 "test_card_slots_warmed_up_for_a_panel_as_python_draws_them": [
 [
-"c1ba51b8fae9"
+"8096d7010c82"
 ]
 ],
 "test_clocks_of_no_zone_warn_as_python_warns": [
@@ -1283,7 +1283,7 @@
 ],
 "test_frames_of_card_slots_as_python_draws_them": [
 [
-"8aa04db4e30a"
+"c2848d55f1d3"
 ]
 ],
 "test_frames_of_cards_as_python_draws_them": [
@@ -3948,7 +3948,7 @@
 ],
 "test_turned_modules_and_card_slots_as_python_draws_them": [
 [
-"aaa2934de941"
+"38ddf555d7e7"
 ]
 ],
 "test_turned_widgets_as_python_draws_them[agents]": [
