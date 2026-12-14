@@ -253,6 +253,65 @@ def test_a_plugins_sensor_source_and_service_run_in_the_rust_app(plugin_folder, 
     assert "service 'demo': not installed" not in said
 
 
+CODE_PAGE = r"""
+import logging
+import sys
+
+from libre_panel.sensors import Reading, SensorProvider
+
+# a line as a Python on a Russian Windows writes it into a pipe where it is not told otherwise
+# (in its code page, Windows-1251), then one of the host's log
+sys.stderr.flush()
+sys.stderr.buffer.write("INFO\tlp_test\tC:\\Users\\Пользователь\n".encode("cp1251"))
+sys.stderr.buffer.flush()
+logging.getLogger("lp_test").warning("Grüße, Пользователь")
+
+
+class Fans(SensorProvider):
+    name = "demo.fans"
+    api = 1
+
+    def read(self):
+        return {"fan.front": Reading("fan.front", 1200.0, "RPM", "Front")}
+"""
+
+
+def test_the_plugin_hosts_log_reaches_the_app_whatever_the_systems_code_page(
+    plugin_folder, isolated_home
+):
+    """What the plugin host logs is the app's log (plugins.rs), read to its end: a Python on
+    Windows wrote it in the system's code page (PYTHONIOENCODING stands in for that here), and
+    the app stopped reading at the first line that was not UTF-8 (a traceback through a user's
+    folder named in Cyrillic, #90): the host's log after it was lost, and its writes failed.
+    A line in another code page is said as far as it can be, and the host logs in UTF-8."""
+    plugin_folder(CODE_PAGE, {"libre_panel.sensors": {"demo.fans": "Fans"}})
+    folder = isolated_home / "themes" / "plain"
+    folder.mkdir(parents=True)
+    theme = {"format": "libre-panel-theme/1", "name": "plain",
+             "display": {"width": 800, "height": 480}, "palette": {"bg": "#203040"},
+             "background": {"color": "@bg", "image": None}, "refresh_ms": 500,
+             "widgets": []}  # fmt: skip
+    (folder / "theme.json").write_text(json.dumps(theme), encoding="utf-8")
+    (isolated_home / "config.toml").write_text(
+        'theme = "plain"\nfps = 2\n[device]\ndriver = "virtual"\noutput = "panel.png"\n'
+        '[sensors]\nproviders = ["demo.fans"]\n',
+        encoding="utf-8",
+    )
+    env = {**os.environ, "LIBRE_PANEL_HOME": str(isolated_home), "LIBRE_PANEL_DATA": str(DATA),
+           **_libraries(), **HOST, "PYTHONIOENCODING": "cp1251"}  # fmt: skip
+    with subprocess.Popen([str(_program()), "run"], env=env, stderr=subprocess.PIPE,
+                          encoding="utf-8", errors="replace") as program:  # fmt: skip
+        err = _drain(program.stderr)
+        try:
+            until = time.monotonic() + HOST_S
+            while time.monotonic() < until and not any("Grüße" in line for line in err[1]):
+                time.sleep(0.05)
+        finally:
+            said = _ended(program, err)
+    assert "libre-panel: Grüße, Пользователь\n" in said, said
+    assert "libre-panel: C:\\Users\\\ufffd" in said, said
+
+
 DRIVER = """
 import json
 

@@ -60,6 +60,7 @@ dbus = "0.9"
 # the computer's own readings (system.rs), and Ctrl+C
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_Media",

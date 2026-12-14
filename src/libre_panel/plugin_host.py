@@ -1370,8 +1370,12 @@ def main(argv: list[str] | None = None) -> int:
     from libre_panel.bundled import system_libraries
 
     system_libraries()
-    # (the messages own standard output: what plugins print goes to the log)
+    # (the messages own standard output: what plugins print goes to the log, in UTF-8 as the
+    # app reads it: a Python on Windows writes into a pipe in the system's code page, where a
+    # traceback through a user's folder in Cyrillic was no text the app could read)
     channel = Channel(sys.stdin.buffer, sys.stdout.buffer)
+    if callable(getattr(sys.stderr, "reconfigure", None)):
+        sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
     sys.stdout = sys.stderr
     # (the app puts each line into its own log: "<level>\t<logger>\t<message>")
     logging.basicConfig(stream=sys.stderr, level=logging.INFO,

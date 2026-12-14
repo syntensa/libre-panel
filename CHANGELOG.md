@@ -2,10 +2,12 @@
 
 ## 0.9.10 — 2026-12-14
 
-A plugin's widget keeps the panel at its pace again with many readings, and a network drive
-that does not answer no longer stops the panel. The Calendar module's week can begin on
-Sunday, a MAJESTY 9.16" with the USB ids of the Hongtai screens is driven as the MAJESTY, and
-the names beside a module's readings are one size in each column.
+Installed in a folder whose name is not plain ASCII (on Windows for a user named in Cyrillic),
+Libre Panel draws its themes again: their letters failed, or it ended without a word. A
+plugin's widget keeps the panel at its pace with many readings, and a network drive that does
+not answer no longer stops the panel. The Calendar's week can begin on Sunday, a MAJESTY 9.16"
+on the Hongtai screens' USB ids is driven as the MAJESTY, and the names beside a module's
+readings are one size in each column.
 
 **Faster**
 - **A plugin's widget or screen keeps the panel at its pace with many readings.** With every
@@ -57,6 +59,29 @@ the names beside a module's readings are one size in each column.
   System module's names and the Agents' windows; where all fit, nothing changes.
 
 **Fixed**
+- **Libre Panel installed in a folder whose name is not ASCII draws its themes** (#90). On
+  Windows FreeType opens no font whose file's name has other letters, so Libre Panel reads
+  such a file first, as Pillow does; but it let go of what it had read as soon as the font was
+  made, and FreeType went on reading the letters from memory that was by then another's.
+  Installed *for me only* by a user named in Cyrillic (the program and its fonts in that
+  user's folder), widgets failed at random with `invalid outline` or `invalid composite
+  glyph`, and a theme with modules (Contrast, Lumen) ended Libre Panel without a word before
+  it said its theme: nothing on the panel, no file from `preview`. What is read now stays
+  with the font as long as it lives, and the font's other sizes are made of it too (the
+  panel's own start screen draws its name larger), where they were looked for by the file's
+  name and not found. So too a theme's own font in such a folder. It was so since 0.9.0; the
+  portable download in a folder named in ASCII was spared.
+- **What a plugin logs reaches Libre Panel's log, whatever the system's code page.** The
+  plugin host's Python wrote its log in Windows' code page, and Libre Panel stopped reading it
+  at the first line that was not UTF-8 (a traceback through a folder named in Cyrillic): the
+  rest of the host's log was lost, and a plugin's `print` failed from then on. The host now
+  writes UTF-8, and Libre Panel reads each line to the end, a byte it cannot read as `�`; so
+  too what the tray says.
+- **Libre Panel's start with the highest rights is its own in a folder named in Cyrillic.**
+  schtasks answers in the system's code page, which Libre Panel read as UTF-8: the task it had
+  made, starting a program in such a folder, was taken for another program's, and Libre Panel
+  started the normal way at login and said so in Settings. It reads the answer as UTF-8 where
+  it is that, else in the system's code page and the console's, as the one that names it.
 - **A network drive that does not answer no longer stops the panel.** On Windows, with a
   mapped drive whose server was gone and the `psutil` source on, the panel stood still for
   10 to 16 seconds at a time, at the start and again about every half minute, with gaps in

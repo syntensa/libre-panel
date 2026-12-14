@@ -268,8 +268,7 @@ pub fn start_tray(address: &str) -> Option<std::process::Child> {
             if let Some(said) = child.stderr.take() {
                 let relay = std::thread::Builder::new().name("tray-said".into());
                 let _ = relay.spawn(move || {
-                    use std::io::BufRead;
-                    for line in std::io::BufReader::new(said).lines().map_while(Result::ok) {
+                    for line in crate::logs::lines(said) {
                         let line = line.strip_prefix("libre-panel: ").unwrap_or(&line);
                         crate::logs::say("libre_panel.tray", line);
                     }

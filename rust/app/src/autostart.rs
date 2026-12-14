@@ -188,6 +188,56 @@ pub fn parse_task(xml: &str) -> TaskInfo {
     }
 }
 
+/// The task schtasks wrote of (`schtasks /Query /XML`): its XML read as UTF-8 where it is that,
+/// else in each code page `texts` reads it in, the reading that names `program` first. A
+/// program in a folder named in Cyrillic (Libre Panel installed for a user so named, #90) is
+/// no UTF-8 there: read as such, Libre Panel's own task started another program.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn task_read(bytes: &[u8], program: &str, texts: impl Fn(&[u8]) -> Vec<String>) -> TaskInfo {
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return parse_task(text);
+    }
+    let mut read: Vec<TaskInfo> = texts(bytes).iter().map(|text| parse_task(text)).collect();
+    if read.is_empty() {
+        return parse_task(&String::from_utf8_lossy(bytes));
+    }
+    let ours = read
+        .iter()
+        .position(|task| same_program(&task.command, program));
+    read.swap_remove(ours.unwrap_or(0))
+}
+
+/// What a program wrote that is not UTF-8, in the code pages Windows writes it in where it is
+/// not told otherwise: the system's (as Python read schtasks), then its console's.
+#[cfg(windows)]
+fn code_page_texts(bytes: &[u8]) -> Vec<String> {
+    use windows_sys::Win32::Globalization::{GetACP, GetOEMCP};
+    // SAFETY: neither takes anything
+    let pages = unsafe { [GetACP(), GetOEMCP()] };
+    pages
+        .iter()
+        .filter_map(|&page| in_code_page(bytes, page))
+        .collect()
+}
+
+/// `bytes` as text in Windows' code page `page` (None where they are none in it).
+#[cfg(windows)]
+fn in_code_page(bytes: &[u8], page: u32) -> Option<String> {
+    use windows_sys::Win32::Globalization::{MultiByteToWideChar, MB_ERR_INVALID_CHARS};
+    let length = i32::try_from(bytes.len()).ok()?;
+    if length == 0 {
+        return Some(String::new());
+    }
+    let (from, flags) = (bytes.as_ptr(), MB_ERR_INVALID_CHARS);
+    // SAFETY: the bytes and their length; first asked for the length of the text alone
+    let wide = unsafe { MultiByteToWideChar(page, flags, from, length, std::ptr::null_mut(), 0) };
+    let mut text = vec![0u16; usize::try_from(wide).ok().filter(|&n| n > 0)?];
+    // SAFETY: room for `wide` units of text
+    let done = unsafe { MultiByteToWideChar(page, flags, from, length, text.as_mut_ptr(), wide) };
+    let done = usize::try_from(done).ok().filter(|&n| n > 0)?;
+    Some(String::from_utf16_lossy(&text[..done]))
+}
+
 /// ntpath.normpath: a Windows path without `.`, `..` and doubled separators.
 fn normpath(path: &str) -> String {
     let path = path.replace('/', "\\");
@@ -532,8 +582,8 @@ impl Autostart {
         #[cfg(windows)]
         {
             let output = schtasks(&["/Query", "/TN", WINDOWS_TASK, "/XML"]).ok()?;
-            let text = String::from_utf8_lossy(&output.stdout);
-            output.status.success().then(|| parse_task(&text))
+            let read = |bytes: &[u8]| task_read(bytes, &self.program, code_page_texts);
+            output.status.success().then(|| read(&output.stdout))
         }
         #[cfg(not(windows))]
         {
@@ -870,6 +920,82 @@ impl Autostart {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Cyrillic in Windows-1251 and in the console's 866, as Windows writes it where it is
+    /// not told otherwise (the tests' stand-ins for MultiByteToWideChar)
+    fn cp1251(bytes: &[u8]) -> String {
+        bytes
+            .iter()
+            .map(|&b| match b {
+                0xC0..=0xFF => char::from_u32(0x410 + u32::from(b - 0xC0)).unwrap_or('?'),
+                b => char::from(b),
+            })
+            .collect()
+    }
+
+    fn cp866(bytes: &[u8]) -> String {
+        bytes
+            .iter()
+            .map(|&b| match b {
+                0x80..=0xAF => char::from_u32(0x410 + u32::from(b - 0x80)).unwrap_or('?'),
+                0xE0..=0xEF => char::from_u32(0x440 + u32::from(b - 0xE0)).unwrap_or('?'),
+                b => char::from(b),
+            })
+            .collect()
+    }
+
+    fn encoded(text: &str, page: fn(&[u8]) -> String) -> Vec<u8> {
+        text.chars()
+            .map(|c| match c.is_ascii() {
+                true => c as u8,
+                false => (0x80..=0xFFu8)
+                    .find(|&b| page(&[b]).starts_with(c))
+                    .unwrap(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_task_whose_program_is_in_a_folder_named_in_cyrillic_is_libre_panel_s() {
+        let program =
+            "C:\\Users\\Пользователь\\AppData\\Local\\Programs\\Libre Panel\\LibrePanel.exe";
+        let xml = task_xml(&[program.into(), "tray".into()], "D");
+        let ours = TaskInfo {
+            enabled: true,
+            command: program.into(),
+        };
+        let both = |bytes: &[u8]| vec![cp1251(bytes), cp866(bytes)];
+        // in UTF-8 as it is; in either code page, whichever Windows wrote it in
+        assert_eq!(task_read(xml.as_bytes(), program, both), ours);
+        for page in [cp1251, cp866] {
+            assert_eq!(task_read(&encoded(&xml, page), program, both), ours);
+        }
+        // another program's: the first reading, which names another program
+        let other = xml.replace("Libre Panel", "Другая");
+        let task = task_read(&encoded(&other, cp866), program, both);
+        assert!(!same_program(&task.command, program));
+        assert_eq!(
+            task.command,
+            cp1251(&encoded(&other, cp866))
+                .split("<Command>")
+                .nth(1)
+                .and_then(|rest| rest.split("</Command>").next())
+                .map(unescape)
+                .unwrap_or_default()
+        );
+        // nothing read in a code page: as UTF-8, a wrong byte as U+FFFD
+        let task = task_read(&encoded(&xml, cp1251), program, |_| Vec::new());
+        assert!(task.command.contains('\u{fffd}'));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_reads_a_code_page_s_text() {
+        assert_eq!(in_code_page(b"\xcf\xee", 1251).as_deref(), Some("По"));
+        assert_eq!(in_code_page(b"\x8f\xae", 866).as_deref(), Some("По"));
+        assert_eq!(in_code_page(b"", 1251).as_deref(), Some(""));
+        assert!(code_page_texts(b"C:\\x").iter().all(|text| text == "C:\\x"));
+    }
 
     #[test]
     fn with_the_highest_rights_the_tasks_file_is_written_into_the_programs_folder() {

@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import os
 import random
+import shutil
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any
 
 import golden
@@ -172,3 +174,25 @@ def test_every_look_of_the_panel_s_screens_as_python_draws_it() -> None:
         drawn,
         floats,
     )
+
+
+def test_the_panel_s_own_screens_draw_the_same_from_a_folder_whose_name_is_not_ascii(
+    tmp_path: Path,
+) -> None:
+    """#90: the app's fonts in a folder whose name is not ASCII (installed for a user named in
+    Cyrillic). FreeType opens no such file by its name on Windows: the font is read first, and
+    the face read what it was given after it had been let go; the name the screens draw at
+    three times its size (Font.variant) was opened anew by its path there, which failed
+    ("cannot open resource"). The screens drawn from that folder are those drawn from the
+    app's own, to the bit."""
+    other = tmp_path / "Пользователь 字体" / "fonts"
+    shutil.copytree(fonts.FONT_DIR, other)
+    bar = next(m for m in MODELS if m.size("landscape") == (1920, 480))
+    cases = [{"op": "boot", "model": bar.id, "orientation": "landscape", "design": "",
+              "kind": "logo", "scale": 1.0},
+             {"op": "boot", "model": bar.id, "orientation": "portrait", "design": "",
+              "kind": "clip", "count": 2, "scale": 0.5}]  # fmt: skip
+    here, there = (run([dict(case, fonts_dir=str(folder)) for case in cases], checked=False)
+                   for folder in (fonts.FONT_DIR, other))  # fmt: skip
+    assert all("error" not in answer and answer["pictures"] for answer in here), here
+    assert there == here

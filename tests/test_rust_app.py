@@ -275,6 +275,84 @@ def test_preview_draws_a_theme_as_cli_py_does(tmp_path: Path) -> None:
     assert missing.returncode != 0 and "no-such-theme" in missing.stderr
 
 
+def _laid_out(root: Path, program: Path) -> tuple[Path, Path]:
+    """Libre Panel in ``root`` as the setup lays it out for one user ("Install for me only"):
+    the program with the libraries beside it (on Windows FreeType: the downloads' own) in
+    AppData/Local/Programs/Libre Panel, the app's files in share/libre-panel beside it, and
+    an empty settings folder in AppData/Roaming/LibrePanel. The program and that folder."""
+    folder = root / "AppData" / "Local" / "Programs" / "Libre Panel"
+    folder.mkdir(parents=True)
+    for file in [program, *program.parent.glob("*.dll")]:
+        try:  # (a link where it can be one: the program is large)
+            os.link(file, folder / file.name)
+        except OSError:
+            shutil.copy2(file, folder / file.name)
+    shutil.copytree(DATA, folder / "share" / "libre-panel")
+    settings = root / "AppData" / "Roaming" / "LibrePanel"
+    settings.mkdir(parents=True)
+    return folder / program.name, settings
+
+
+def test_themes_draw_the_same_from_folders_whose_names_are_not_ascii(tmp_path: Path) -> None:
+    """#90: installed for one user whose name is in Cyrillic, the program, its fonts and
+    themes and the user's settings all lie in folders whose names are not ASCII. FreeType
+    opens no such file by its name on Windows: the app reads the font first, and the face
+    read what it was given after it had been let go, so that widgets failed with "invalid
+    outline" or "invalid composite glyph", or the app ended without a word before it said its
+    theme (Contrast and Lumen, whose modules measure their text with the font as it opens).
+    Each theme draws there as it draws from folders named in ASCII, to the bit, and says the
+    same: the app's (Lumen, Slate and the 5" Contrast) and a theme of the user's with a font
+    of its own, named in Cyrillic too."""
+    program = _program()
+    own = [*program.parent.glob("freetype*.dll"), *program.parent.glob("libfreetype*.dll")]
+    if pillow_libfreetype() is None and not own:
+        pytest.skip("no FreeType for the program: neither Pillow's nor one beside it")
+    themes = ("contrast-800x480", "lumen", "slate", "mine")
+    drawn: dict[str, dict[str, tuple[bytes, list[str]]]] = {}
+    for root in (tmp_path / "ascii", tmp_path / "Пользователь 字体"):
+        copy, settings = _laid_out(root, program)
+        # (a theme of the user's, its font beside it, named as its folders are: one above the
+        # size glibc maps apart; a theme's own name is ASCII)
+        mine = settings / "themes" / "mine"
+        mine.mkdir(parents=True)
+        font = "font.ttf" if root.name.isascii() else "шрифт.ttf"
+        shutil.copy2(DATA / "fonts" / "LiberationSans-Regular.ttf", mine / font)
+        theme = _plain_theme("Моя тема", "#102030", "#F0E0D0", font)
+        theme["widgets"][0]["text"] = "Привет, 12:34"
+        (mine / "theme.json").write_text(json.dumps(theme), encoding="utf-8")
+        # (the app's files beside the program, as the setup puts them: not LIBRE_PANEL_DATA;
+        # run as the person runs it, without the highest rights a CI runner has, with which
+        # the picture would not be written into a folder others may change)
+        env = {name: value for name, value in os.environ.items() if name != "LIBRE_PANEL_DATA"}
+        env |= {**_libraries(), "LIBRE_PANEL_HOME": str(settings), "LP_TEST_RIGHTS": "user",
+                "LP_NOW": "1760000000", "TZ": "UTC"}  # fmt: skip
+        drawn[root.name] = {}
+        for name in themes:
+            out = settings / f"{name}.png"
+            done = subprocess.run([str(copy), "render", "--demo", "--theme", name, "--output",
+                                   str(out)], env=env, capture_output=True, encoding="utf-8",
+                                  timeout=120, check=False)  # fmt: skip
+            assert done.returncode == 0, (root.name, name, done.stderr)
+            said = [line for line in done.stderr.splitlines() if root.name not in line]
+            assert f"libre-panel: theme {name}" in said, (root.name, name, done.stderr)
+            assert not any("failed" in line or "could not" in line for line in said), said
+            with Image.open(out) as frame:
+                drawn[root.name][name] = (frame.convert("RGB").tobytes(), said)
+        # and as the person asked for it: a picture of the 5" Contrast into a file
+        out = settings / "Контраст.png"
+        done = subprocess.run([str(copy), "preview", "contrast-800x480", "-o", str(out)],
+                              env=env, capture_output=True, encoding="utf-8", timeout=120,
+                              check=False)  # fmt: skip
+        assert done.returncode == 0, done.stderr
+        assert done.stdout == f"wrote {out} (800x480)\n", done.stdout
+        with Image.open(out) as frame:
+            assert len(frame.convert("RGB").getcolors(1 << 24)) > 100  # (a picture, drawn)
+    for name in themes:
+        frame, said = drawn["Пользователь 字体"][name]
+        assert frame == drawn["ascii"][name][0], name
+        assert said == drawn["ascii"][name][1], name
+
+
 @draws
 def test_it_follows_config_toml(tmp_path: Path) -> None:
     (tmp_path / "config.toml").write_text(

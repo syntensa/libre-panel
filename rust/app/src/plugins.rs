@@ -283,17 +283,13 @@ impl PluginHost {
             process: child,
         } = started;
         // what the plugins log goes into the app's log: "<level>\t<logger>\t<message>" a line,
-        // and the lines of a traceback after it
+        // and the lines of a traceback after it (read to the end, whatever their bytes)
         {
             let _ = std::thread::Builder::new()
                 .name("plugin-log".into())
                 .spawn(move || {
-                    use std::io::BufRead;
                     let mut last = ("libre_panel.plugins".to_string(), "INFO".to_string());
-                    for line in std::io::BufReader::new(stderr)
-                        .lines()
-                        .map_while(Result::ok)
-                    {
+                    for line in crate::logs::lines(stderr) {
                         let mut parts = line.splitn(3, '\t');
                         let message = match (parts.next(), parts.next(), parts.next()) {
                             (Some(level), Some(logger), Some(message)) => {

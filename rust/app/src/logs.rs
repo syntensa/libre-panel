@@ -215,6 +215,23 @@ pub fn plugin_line(level: &str, logger: &str, message: &str) {
     log(level, logger, message);
 }
 
+/// The lines another program writes into `pipe`, until it closes it: each read as bytes and
+/// taken as UTF-8 (a wrong byte as U+FFFD), without its end ("\n" or "\r\n"). A line in
+/// another code page does not end the reading, as it ends `BufRead::lines`: a Python on
+/// Windows writes its log in the system's code page where it is not told otherwise, and the
+/// plugin host's whole log after the first such line (a traceback through a user's folder
+/// named in Cyrillic) was lost, and every write of the host's to its stderr failed.
+pub fn lines(pipe: impl std::io::Read) -> impl Iterator<Item = String> {
+    use std::io::BufRead;
+    std::io::BufReader::new(pipe)
+        .split(b'\n')
+        .map_while(Result::ok)
+        .map(|line| {
+            let line = line.strip_suffix(b"\r").unwrap_or(&line);
+            String::from_utf8_lossy(line).into_owned()
+        })
+}
+
 pub fn verbose() -> bool {
     VERBOSE.load(Ordering::Relaxed)
 }
@@ -509,6 +526,22 @@ mod tests {
             "…\\\\srv\\share\\f" // (a space is part of a folder's name)
         );
         assert_eq!(without_folders("xC:\\a\\b", home), "xC:\\a\\b");
+    }
+
+    #[test]
+    fn a_line_in_another_code_page_does_not_end_what_a_program_says() {
+        // ("Пользователь" in Windows-1251, as a Python on a Russian Windows writes its log)
+        let said: &[u8] = b"INFO\tx\tfirst\r\nC:\\Users\\\xcf\xee\xeb\xfc\xe7\n\nINFO\tx\tlast";
+        let lines: Vec<String> = lines(said).collect();
+        assert_eq!(
+            lines,
+            [
+                "INFO\tx\tfirst",
+                "C:\\Users\\\u{fffd}\u{fffd}\u{fffd}\u{fffd}\u{fffd}",
+                "",
+                "INFO\tx\tlast"
+            ]
+        );
     }
 
     #[test]

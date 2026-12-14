@@ -149,6 +149,9 @@ pub(crate) struct Extent {
 enum Source {
     Path(PathBuf),
     Bytes(Arc<[u8]>),
+    /// a file read before its face was made (FreeType cannot open it by its name): the face
+    /// is made of these bytes, which live as long as it does
+    Read(PathBuf, Arc<[u8]>),
 }
 
 /// ImageFont.FreeTypeFont: a face of a font file at a size.
@@ -176,7 +179,7 @@ impl Drop for Font {
 impl fmt::Debug for Font {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let source = match &self.source {
-            Source::Path(path) => path.display().to_string(),
+            Source::Path(path) | Source::Read(path, _) => path.display().to_string(),
             Source::Bytes(bytes) => format!("{} bytes", bytes.len()),
         };
         write!(f, "Font({source}, {}, {})", self.size, self.index)
@@ -206,10 +209,7 @@ impl Font {
         let path = path.as_ref();
         // FreeType opens no file whose name is not ASCII on Windows: Pillow reads it first
         if cfg!(windows) && !path.to_str().is_some_and(|p| p.is_ascii()) {
-            let bytes = std::fs::read(path).map_err(|e| Error::new(Kind::Os, e.to_string()))?;
-            let mut font = Font::from_bytes(bytes, size, index, encoding, layout)?;
-            font.source = Source::Path(path.to_path_buf());
-            return Ok(font);
+            return Font::read(path, size, index, encoding, layout);
         }
         Font::make(
             Source::Path(path.to_path_buf()),
@@ -218,6 +218,21 @@ impl Font {
             encoding,
             layout,
         )
+    }
+
+    /// The font of a file read first, as Pillow reads one FreeType cannot open by its name: the
+    /// face is made of the bytes, which the Font keeps with the file's name (its variants share
+    /// them).
+    fn read(
+        path: &Path,
+        size: f64,
+        index: i64,
+        encoding: &str,
+        layout: Option<Layout>,
+    ) -> Result<Font> {
+        let bytes = std::fs::read(path).map_err(|e| Error::new(Kind::Os, e.to_string()))?;
+        let source = Source::Read(path.to_path_buf(), bytes.into());
+        Font::make(source, size, index, encoding, layout)
     }
 
     /// FreeTypeFont(BytesIO(bytes), size, index, encoding, layout_engine).
@@ -252,7 +267,9 @@ impl Font {
                 let name = c_path(path)?;
                 ft.face(Some(&name), None, index, size as f32, encoding)
             }
-            Source::Bytes(bytes) => ft.face(None, Some(bytes), index, size as f32, encoding),
+            Source::Bytes(bytes) | Source::Read(_, bytes) => {
+                ft.face(None, Some(bytes), index, size as f32, encoding)
+            }
         }
         .map_err(Error::freetype)?;
         Ok(Font {
@@ -301,7 +318,7 @@ impl Font {
     /// The file the font was opened from (None for one made of bytes).
     pub fn path(&self) -> Option<&Path> {
         match &self.source {
-            Source::Path(path) => Some(path),
+            Source::Path(path) | Source::Read(path, _) => Some(path),
             Source::Bytes(_) => None,
         }
     }
@@ -758,4 +775,50 @@ fn c_path(path: &Path) -> Result<std::ffi::CString> {
     #[cfg(not(unix))]
     let bytes = path.to_string_lossy().as_bytes().to_vec();
     std::ffi::CString::new(bytes).map_err(|_| Error::new(Kind::Value, "embedded null byte"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A font read before its face is made (as on Windows where its file's name is not ASCII)
+    /// keeps its bytes as long as the face, and draws as the font opened by its name: the
+    /// bytes were let go at once, and FreeType read memory others had by then (#90).
+    #[test]
+    fn a_font_read_first_keeps_its_bytes() {
+        if let Err(e) = ft::ft() {
+            eprintln!("skipped: {e}");
+            return;
+        }
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../data/fonts/LiberationSans-Regular.ttf");
+        let by_name = Font::open(&path, 24.0, 0, "", Some(Layout::Basic)).unwrap();
+        let read = Font::read(&path, 24.0, 0, "", Some(Layout::Basic)).unwrap();
+        // memory written over, where the bytes would have been taken back
+        let litter: Vec<Vec<u8>> = (0..48u8).map(|i| vec![i ^ 0x5A; 420_000]).collect();
+        let draw = |font: &Font| {
+            font.getmask2(
+                "Grüße 0123 Wg",
+                "L",
+                None,
+                None,
+                None,
+                0.0,
+                None,
+                0,
+                (0.0, 0.0),
+                false,
+            )
+            .unwrap()
+        };
+        assert_eq!(read.path(), Some(path.as_path()));
+        assert!(draw(&read) == draw(&by_name));
+        let larger = read.variant(Some(37.5), None, None, None).unwrap();
+        drop(read);
+        let litter2: Vec<Vec<u8>> = (0..48u8).map(|i| vec![i ^ 0xA5; 420_000]).collect();
+        let theirs = by_name.variant(Some(37.5), None, None, None).unwrap();
+        assert!(draw(&larger) == draw(&theirs));
+        assert_eq!(larger.path(), Some(path.as_path()));
+        drop((litter, litter2));
+    }
 }
