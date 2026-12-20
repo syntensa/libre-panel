@@ -860,8 +860,10 @@ mod tests {
     use crate::drives::fake::{Fake, HANG_S};
     use crate::sensors::Hub;
 
-    /// the longest a snapshot may take (a busy computer's), far less than a drive that hangs
-    const SNAPSHOT_MOST: Duration = Duration::from_secs(2);
+    /// the longest a snapshot may take (a busy computer's: on a CI runner one took 2.0 s once,
+    /// which 144 runs here, 24 at once, never came near), far less than a drive that hangs
+    /// (HANG_S), which a snapshot that waited for it would take
+    const SNAPSHOT_MOST: Duration = Duration::from_secs(4);
 
     /// The panel's hub with the psutil source on drives of the test's own, "/" the system's.
     fn hub_of(fake: &Arc<Fake>) -> (Hub, Arc<Drives>) {
