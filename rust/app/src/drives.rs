@@ -570,9 +570,10 @@ mod tests {
             drives.settled() && drives.ask(&["/net".into()], false)[0].is_some()
         });
         fake.hang("/net");
-        let asked = fake.calls("usage", "/net");
         ask_until(&drives, &["/", "/net"], || fake.waiting() == 1);
-        assert_eq!(fake.calls("usage", "/net"), asked + 1);
+        // (counted once it waits: a call that came as /net began to hang, or just before it,
+        // is counted as it came, and may be the one that waits)
+        let asked = fake.calls("usage", "/net");
         // listed again: /net is asked of itself only once it answered how full it is
         drives.list_again();
         let volume = fake.calls("volume", "/net");
@@ -585,7 +586,7 @@ mod tests {
             rounds > 40
         });
         assert_eq!(fake.calls("volume", "/net"), volume);
-        assert_eq!(fake.calls("usage", "/net"), asked + 1);
+        assert_eq!(fake.calls("usage", "/net"), asked);
         assert_eq!(fake.calls("volume", "/"), volume + 1); // (the others are listed)
         fake.let_go("/net", false);
         ask_until(&drives, &[], || drives.settled());
