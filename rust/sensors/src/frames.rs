@@ -11,10 +11,12 @@
 //! `game.frametime_max`).
 //!
 //! The game is the program that the `game` service found (`set_target`); without it, or where
-//! that program drew nothing for the last half minute, the program with the most frames. The
-//! desktop compositor and known overlays do not count.
+//! that program drew nothing for the last half minute, the program with the most frames of
+//! those that may be games: not a browser or another program of `NOT_GAMES`, nor one the
+//! person never counts as a game (`set_ignored`). The desktop compositor and known overlays
+//! never count.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 
 use indexmap::IndexMap;
 use lp_py::Value;
@@ -57,6 +59,82 @@ pub const IGNORED: [&str; 9] = [
     "librepanel.exe",
     "libre-panel.exe",
 ];
+/// Programs that draw for hours and are not games: browsers and the web views of apps (Libre
+/// Panel's own editor is one), live wallpapers, chat, music and other Electron apps, video
+/// players, OBS and the parts of the Windows shell that draw. A browser draws at the screen's
+/// rate while something moves in it and nothing while it is still, so as the program with the
+/// most frames it came and went as "the game" (#97). They are left out of that choice only:
+/// the game the `game` service found counts whatever it is (a game streamed in a browser, with
+/// chrome.exe in its `programs`). By file name in lower case without ".exe", with Linux's
+/// names where they differ from Windows' (MangoHud names its logs by the program). Opera GX is
+/// opera.exe; Yandex's browser (browser.exe) has too plain a name to be here.
+pub const NOT_GAMES: &[&str] = &[
+    // browsers
+    "chrome",
+    "chromium",
+    "chromium-browser",
+    "msedge",
+    "firefox",
+    "firefox-bin",
+    "firefox-esr",
+    "brave",
+    "opera",
+    "vivaldi",
+    "vivaldi-bin",
+    "arc",
+    "zen",
+    "librewolf",
+    "waterfox",
+    "floorp",
+    // web views: WebView2 (Windows), WebKitGTK (Linux)
+    "msedgewebview2",
+    "webkitwebprocess",
+    // live wallpapers: Wallpaper Engine's, Lively
+    "wallpaper32",
+    "wallpaper64",
+    "lively",
+    // chat, music, an editor
+    "slack",
+    "teams",
+    "ms-teams",
+    "teams-for-linux",
+    "whatsapp",
+    "telegram",
+    "telegram-desktop",
+    "spotify",
+    "code",
+    "code-oss",
+    "vscodium",
+    "codium",
+    // Linux's names of two that IGNORED leaves out on Windows
+    "discord",
+    "steamwebhelper",
+    // video players
+    "vlc",
+    "mpv",
+    "mpc-hc",
+    "mpc-hc64",
+    "mpc-be",
+    "mpc-be64",
+    "potplayermini",
+    "potplayermini64",
+    // recording and streaming
+    "obs64",
+    "obs32",
+    "obs",
+    // the Windows shell
+    "applicationframehost",
+    "searchhost",
+    "searchapp",
+    "searchui",
+    "startmenuexperiencehost",
+    "shellexperiencehost",
+    "textinputhost",
+    "lockapp",
+    "widgets",
+];
+/// the programs whose kind is kept at most (`FrameCounter::kind`): more, and all are judged anew
+const KINDS_HELD: usize = 512;
 /// the time from one frame to the next, as PresentMon 2 (and 1) names it
 const FRAME_COLUMNS: [&str; 4] = [
     "MsBetweenPresents",
@@ -268,6 +346,44 @@ pub fn csv_row(line: &str) -> Vec<String> {
 
 type Frame = (f64, f64, Option<Waits>);
 
+/// A program's name as `NOT_GAMES` and the person's list have it: lower case, without ".exe".
+pub fn plain_name(app: &str) -> String {
+    let lower = lp_py::lower(lp_py::strip(app));
+    match lower.strip_suffix(".exe") {
+        Some(stem) => stem.to_string(),
+        None => lower,
+    }
+}
+
+/// What a program's frames are to the counter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    /// never counted: the compositor, an overlay (`IGNORED`); a program that is not a game
+    /// (`NOT_GAMES`, the person's list) unless it is the game found
+    Never,
+    /// the game the `game` service found
+    Target,
+    /// any other: it counts where it has the most frames
+    Other,
+}
+
+/// What `app`'s frames are with the game found `target` (lower case) and the person's list
+/// `never` (as `plain_name` makes them).
+fn judge(app: &str, target: Option<&str>, never: &[String]) -> Kind {
+    let lower = lp_py::lower(app);
+    if app.is_empty() || IGNORED.contains(&lower.as_str()) {
+        return Kind::Never;
+    }
+    if target == Some(lower.as_str()) {
+        return Kind::Target;
+    }
+    let plain = lower.strip_suffix(".exe").unwrap_or(&lower);
+    if NOT_GAMES.contains(&plain) || never.iter().any(|name| name == plain) {
+        return Kind::Never;
+    }
+    Kind::Other
+}
+
 fn float(value: f64, unit: &str, label: &str) -> Reading {
     Reading {
         unit: unit.into(),
@@ -287,10 +403,11 @@ fn text(value: &str, unit: &str, label: &str) -> Reading {
 /// Frames per program as they come; the rate of the one that counts.
 ///
 /// The one that counts is the target (the game the service found), else (or where the target
-/// drew nothing in the last half minute) the program with the most frames in the last second.
-/// Each program's round holds its frames since it began to draw; half a minute without a
-/// frame ends it. The target's lasts as long as it is the target, and ends when another
-/// program, or none, is.
+/// drew nothing in the last half minute) the program with the most frames in the last second,
+/// of those that may be games (`judge`): the frames of the others are not kept at all. Each
+/// program's round holds its frames since it began to draw; half a minute without a frame
+/// ends it. The target's lasts as long as it is the target, and ends when another program, or
+/// none, is.
 pub struct FrameCounter {
     /// every frame (PresentMon's), or samples of the frame time (RTSS's, MangoHud's): those
     /// are placed when they came, and between them the last one holds
@@ -306,6 +423,13 @@ pub struct FrameCounter {
     /// app -> every frame of its round
     rounds: IndexMap<String, FrameTimes>,
     target: Option<String>,
+    /// the programs the person never counts as games (`set_ignored`): as given, and as
+    /// `plain_name` makes them
+    given: Vec<String>,
+    never: Vec<String>,
+    /// app -> what its frames are: judged at its first frame and kept, and judged anew when
+    /// the target or the person's list changes, so that a frame costs a look-up
+    kinds: HashMap<String, Kind>,
     /// the program that counted, when, and what its frames said then (held for a moment
     /// while they stall: HOLD_SECONDS)
     last: Option<(String, f64, Readings)>,
@@ -321,6 +445,9 @@ impl FrameCounter {
             peaks: IndexMap::new(),
             rounds: IndexMap::new(),
             target: None,
+            given: Vec::new(),
+            never: Vec::new(),
+            kinds: HashMap::new(),
             last: None,
         }
     }
@@ -339,6 +466,7 @@ impl FrameCounter {
                 .retain(|app, _| Some(lp_py::lower(app)) != target);
             self.target = exe;
             self.last = None;
+            self.rejudge();
         }
     }
 
@@ -347,14 +475,70 @@ impl FrameCounter {
         self.target.as_deref()
     }
 
-    pub fn add(&mut self, app: &str, ms: f64, at: f64, waits: Option<Waits>) {
-        if app.is_empty()
-            || IGNORED.contains(&lp_py::lower(app).as_str())
-            || !(0.0 < ms && ms < 5000.0)
-        {
+    /// The programs the person never counts as games (`[services.game] ignore`), by file
+    /// name, in any case, with or without ".exe" ("chrome", "Chrome.exe"): left out of the
+    /// choice of the program with the most frames as `NOT_GAMES` are; the game found counts
+    /// all the same. (An entry that names a game in a library, as the list does for the
+    /// `game` service, leaves out a program only of that very name.)
+    pub fn set_ignored(&mut self, names: &[String]) {
+        if names == self.given.as_slice() {
             return;
         }
-        let is_target = self.is_target(app);
+        self.given = names.to_vec();
+        let mut never: Vec<String> = names.iter().map(|name| plain_name(name)).collect();
+        never.retain(|name| !name.is_empty());
+        never.sort();
+        never.dedup();
+        if never != self.never {
+            self.never = never;
+            self.rejudge();
+        }
+    }
+
+    /// Whether `app`'s frames would count (it is no overlay, and a game or the game found).
+    pub fn counts(&mut self, app: &str) -> bool {
+        self.kind(app) != Kind::Never
+    }
+
+    /// What `app`'s frames are: judged once, then looked up.
+    fn kind(&mut self, app: &str) -> Kind {
+        if let Some(kind) = self.kinds.get(app) {
+            return *kind;
+        }
+        let kind = judge(app, self.target.as_deref(), &self.never);
+        if self.kinds.len() >= KINDS_HELD {
+            self.kinds.clear();
+        }
+        self.kinds.insert(app.to_string(), kind);
+        kind
+    }
+
+    /// Every program judged anew (the target or the person's list changed). What is held of a
+    /// program whose frames count no more goes: its frames would keep it the game.
+    fn rejudge(&mut self) {
+        self.kinds.clear();
+        let (target, never) = (self.target.as_deref(), self.never.as_slice());
+        let counts = |app: &String| judge(app, target, never) != Kind::Never;
+        self.frames.retain(|app, _| counts(app));
+        self.shown.retain(|app, _| counts(app));
+        self.sums.retain(|app, _| counts(app));
+        self.peaks.retain(|app, _| counts(app));
+        self.rounds.retain(|app, _| counts(app));
+        if self.last.as_ref().is_some_and(|(app, _, _)| !counts(app)) {
+            self.last = None;
+        }
+    }
+
+    pub fn add(&mut self, app: &str, ms: f64, at: f64, waits: Option<Waits>) {
+        if !(0.0 < ms && ms < 5000.0) {
+            return;
+        }
+        // (judged once per program, not per frame: PresentMon tells every frame of every one)
+        let kind = self.kind(app);
+        if kind == Kind::Never {
+            return;
+        }
+        let is_target = kind == Kind::Target;
         let frames = self.frames.entry(app.to_string()).or_default();
         if frames.back().is_some_and(|last| at - last.0 > LOWS_WINDOW) && !is_target {
             self.rounds.shift_remove(app); // half a minute without a frame: another round
@@ -671,5 +855,165 @@ mod tests {
         assert!(counter.readings(at).contains_key("game.fps"));
         counter.set_target(Some("game.exe"));
         assert!(!counter.readings(at + 1.5).contains_key("game.fps"));
+    }
+
+    /// A second of frames of each program, `rate` frames a second each, up to `at`.
+    fn draw(counter: &mut FrameCounter, apps: &[(&str, f64)], at: f64) {
+        for (app, rate) in apps {
+            let frames = *rate as usize;
+            for n in 0..frames {
+                let when = at - 1.0 + (n + 1) as f64 / rate;
+                counter.add(app, 1000.0 / rate, when, None);
+            }
+        }
+    }
+
+    fn app(readings: &Readings) -> Option<&str> {
+        readings.get("game.app").and_then(|r| r.value.as_str())
+    }
+
+    #[test]
+    fn a_browser_is_not_taken_for_the_game() {
+        // (#97: the browser draws at the screen's rate while something moves in it)
+        let mut counter = FrameCounter::new(true);
+        draw(
+            &mut counter,
+            &[("chrome.exe", 144.0), ("Game.exe", 50.0)],
+            10.0,
+        );
+        let read = counter.readings(10.0);
+        assert_eq!(
+            (app(&read), fps(&read).as_deref()),
+            (Some("Game"), Some("50.0"))
+        );
+        // alone it is no game either: nothing, as without any program
+        for browser in [
+            "Chrome.EXE",
+            "msedgewebview2.exe",
+            "firefox",
+            "wallpaper64.exe",
+        ] {
+            let mut counter = FrameCounter::new(true);
+            draw(&mut counter, &[(browser, 144.0)], 10.0);
+            assert!(counter.readings(10.0).is_empty(), "{browser}");
+            assert!(!counter.counts(browser));
+        }
+        // as are the frames of a sampled source (RTSS's)
+        let mut counter = FrameCounter::new(false);
+        draw(&mut counter, &[("vlc.exe", 60.0), ("Other", 30.0)], 10.0);
+        assert_eq!(app(&counter.readings(10.0)), Some("Other"));
+    }
+
+    #[test]
+    fn the_game_found_counts_even_where_it_is_a_browser() {
+        // (a game streamed in a browser, with chrome.exe in the game service's programs)
+        let mut counter = FrameCounter::new(true);
+        counter.set_target(Some("Chrome.exe"));
+        draw(
+            &mut counter,
+            &[("chrome.exe", 60.0), ("Game.exe", 144.0)],
+            10.0,
+        );
+        let read = counter.readings(10.0);
+        assert_eq!(
+            (app(&read), fps(&read).as_deref()),
+            (Some("chrome"), Some("60.0"))
+        );
+        assert!(read.contains_key("game.fps_avg"));
+        // the person's list does not leave out the game found either
+        counter.set_ignored(&["chrome".to_string()]);
+        draw(&mut counter, &[("chrome.exe", 60.0)], 11.0);
+        assert_eq!(app(&counter.readings(11.0)), Some("chrome"));
+    }
+
+    #[test]
+    fn the_persons_list_leaves_out_programs_by_file_name() {
+        for given in ["tool", "Tool.exe", "TOOL.EXE", " tool.exe "] {
+            for drawn in ["tool.exe", "Tool.EXE", "TOOL", "tool"] {
+                let mut counter = FrameCounter::new(true);
+                counter.set_ignored(&[given.to_string(), "Wallpaper Engine".to_string()]);
+                draw(&mut counter, &[(drawn, 144.0), ("Game.exe", 30.0)], 10.0);
+                let read = counter.readings(10.0);
+                assert_eq!(app(&read), Some("Game"), "{given:?} {drawn:?}");
+            }
+        }
+        // a name like it is another program
+        let mut counter = FrameCounter::new(true);
+        counter.set_ignored(&["tool".to_string()]);
+        draw(
+            &mut counter,
+            &[("tools.exe", 144.0), ("Game.exe", 30.0)],
+            10.0,
+        );
+        assert_eq!(app(&counter.readings(10.0)), Some("tools"));
+    }
+
+    #[test]
+    fn a_change_of_the_list_or_the_target_counts_at_once() {
+        let mut counter = FrameCounter::new(true);
+        draw(
+            &mut counter,
+            &[("Tool.exe", 144.0), ("Game.exe", 30.0)],
+            10.0,
+        );
+        assert_eq!(app(&counter.readings(10.0)), Some("Tool"));
+        // left out: the frames it has are no longer counted, nor its rate held
+        counter.set_ignored(&["tool.exe".to_string()]);
+        assert_eq!(app(&counter.readings(10.1)), Some("Game"));
+        draw(&mut counter, &[("Tool.exe", 144.0)], 11.0);
+        assert_eq!(app(&counter.readings(11.0)), Some("Game"));
+        // alone, it is not held for HOLD_SECONDS as a game whose frames stall would be
+        let mut alone = FrameCounter::new(true);
+        draw(&mut alone, &[("Tool.exe", 144.0)], 10.0);
+        assert_eq!(app(&alone.readings(10.0)), Some("Tool"));
+        alone.set_ignored(&["Tool".to_string()]);
+        assert!(alone.readings(10.5).is_empty());
+        // the list empty again: it counts from its next frames
+        counter.set_ignored(&[]);
+        draw(
+            &mut counter,
+            &[("Tool.exe", 144.0), ("Game.exe", 30.0)],
+            12.0,
+        );
+        assert_eq!(app(&counter.readings(12.0)), Some("Tool"));
+        // a browser that was the game found and is not any more: its frames go with it
+        let mut counter = FrameCounter::new(true);
+        counter.set_target(Some("chrome.exe"));
+        draw(
+            &mut counter,
+            &[("chrome.exe", 144.0), ("Game.exe", 30.0)],
+            10.0,
+        );
+        assert_eq!(app(&counter.readings(10.0)), Some("chrome"));
+        counter.set_target(None);
+        assert_eq!(app(&counter.readings(10.1)), Some("Game"));
+        draw(
+            &mut counter,
+            &[("chrome.exe", 144.0), ("Game.exe", 30.0)],
+            11.0,
+        );
+        assert_eq!(app(&counter.readings(11.0)), Some("Game"));
+        // and found again, it counts from its next frames
+        counter.set_target(Some("chrome.exe"));
+        draw(&mut counter, &[("chrome.exe", 144.0)], 12.0);
+        assert_eq!(app(&counter.readings(12.0)), Some("chrome"));
+    }
+
+    #[test]
+    fn the_names_of_programs_as_the_lists_have_them() {
+        assert_eq!(plain_name(" Chrome.EXE "), "chrome");
+        assert_eq!(plain_name("firefox-bin"), "firefox-bin");
+        assert_eq!(plain_name("My.exe.exe"), "my.exe");
+        assert_eq!(plain_name(".exe"), "");
+        for name in NOT_GAMES {
+            assert_eq!(plain_name(name), *name, "lower case, without .exe");
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        assert!(NOT_GAMES.iter().all(|name| seen.insert(*name)), "each once");
+        // an overlay never counts, not even as the game found
+        let mut counter = FrameCounter::new(true);
+        counter.set_target(Some("dwm.exe"));
+        draw(&mut counter, &[("DWM.exe", 60.0)], 10.0);
+        assert!(!counter.readings(10.0).contains_key("game.fps"));
     }
 }

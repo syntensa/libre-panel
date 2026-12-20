@@ -468,6 +468,34 @@ def test_a_game_s_frames_are_counted_as_presentmon_py_counts_them() -> None:
     assert {"cpu", "gpu", "cap", None} == set(ours["limits"])
 
 
+def test_browsers_and_the_programs_never_counted_are_no_game() -> None:
+    """#97: a browser draws at the screen's rate while something moves in it, and was the game
+    whenever it had the most frames. It and the programs of "Never count as games" are left
+    out of that choice (by file name, any case, with or without .exe), the game found is not."""
+
+    def second(app: str, rate: float, end: float) -> list[list[Any]]:
+        return [["add", app, 1000 / rate, end - 1 + (n + 1) / rate, None] for n in range(int(rate))]
+
+    both = second("chrome.exe", 144, 10) + second("Game.exe", 50, 10)
+    runs = [
+        both + [["read", 10]],
+        second("msedgewebview2.exe", 144, 10) + [["read", 10]],
+        [["target", "chrome.exe"]] + both + [["read", 10]],
+        [["ignore", ["Tool.EXE"]]] + second("tool.exe", 144, 10) + second("Game.exe", 30, 10)
+        + [["read", 10]],
+        second("Tool.exe", 144, 10) + second("Game.exe", 30, 10)
+        + [["read", 10], ["ignore", ["tool"]], ["read", 10.1], ["ignore", []]]
+        + second("Tool.exe", 144, 11) + [["read", 11]],
+    ]  # fmt: skip
+    [ours] = run([{"op": "game_frames", "runs": [{"events": events} for events in runs]}])
+
+    def apps(reads: list[list[Any]]) -> list[str | None]:
+        return [next((row[1][1] for row in read if row[0] == "game.app"), None) for read in reads]
+
+    expected = [["Game"], [None], ["chrome"], ["Game"], ["Tool", "Game", "Tool"]]
+    assert [apps(reads) for reads in ours["runs"]] == expected
+
+
 @pytest.mark.snapshot
 def test_the_computers_parts_are_named_as_hardware_names_them(tmp_path: Any) -> None:
     """sensors/hardware.py and smbios.py: the processor of /proc/cpuinfo, the cards of

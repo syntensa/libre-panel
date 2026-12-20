@@ -142,7 +142,10 @@ const OPTIONS = {
     label: () => t("Game folders"),
     hint: () => t("Games from no launcher: a game's own folder, or a folder with a game in each of its folders."),
   },
-  "game.ignore": { label: () => t("Never count as games"), hint: () => t("Tools and programs in a launcher's library or a game folder.") },
+  "game.ignore": {
+    label: () => t("Never count as games"),
+    hint: () => t("Tools and programs in a launcher's library or a game folder. A program's file name, such as chrome.exe, also keeps its frame rate from being shown as the game's; browsers, video players and the like are left out already."),
+  },
   "game.automatic": { label: () => t("Switch by itself when a game runs") },
   "game.force": { label: () => t("Always in game mode"), hint: () => t("To try the game screens, game or not.") },
   "game.entrance": { label: () => t("Entrance"), hint: () => t("The screen with the game's logo when the mode begins and ends.") },

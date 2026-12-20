@@ -236,9 +236,11 @@ impl Source for PresentMon {
     }
 
     fn read(&mut self, out: &mut Readings) {
-        // (the game the `game` service found: its frames are the ones that count)
+        // (the game the `game` service found: its frames are the ones that count; the programs
+        // the person never counts as games: theirs do not otherwise)
         self.0
             .set_target(lp_sensors::presentmon::target().as_deref());
+        self.0.set_ignored(&lp_sensors::presentmon::ignored());
         out.extend(self.0.read());
     }
 
@@ -266,6 +268,7 @@ impl Source for MangoHud {
     }
 
     fn read(&mut self, out: &mut Readings) {
+        self.0.set_ignored(&lp_sensors::presentmon::ignored());
         out.extend(self.0.read());
     }
 
@@ -293,12 +296,32 @@ impl Source for Rtss {
     fn read(&mut self, out: &mut Readings) {
         self.0
             .set_target(lp_sensors::presentmon::target().as_deref());
+        self.0.set_ignored(&lp_sensors::presentmon::ignored());
         out.extend(self.0.read());
     }
 
     fn notes(&mut self) -> Vec<String> {
         self.0.notes()
     }
+}
+
+/// follow_games: `[services.game] ignore` (Settings: "Never count as games") told to the
+/// sources of frame rates, which leave those programs out as they leave out browsers
+/// (lp_sensors::frames::NOT_GAMES), whether the `game` service is on or not: their readings
+/// come without it. Where the app reads config.toml (Company::follow: as it starts, as Settings
+/// write it, as the file changes), as the service tells them the game it found.
+pub fn follow_games(config: &lp_config::Config) {
+    let given = (config.services.options.get("game")).and_then(|table| table.get("ignore"));
+    let names: Vec<String> = match given {
+        Some(Toml::Array(items)) => (items.iter())
+            .filter_map(|item| match item {
+                Toml::Str(name) => Some(name.clone()),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    lp_sensors::presentmon::set_ignored(&names);
 }
 
 /// What HWiNFO shares of its sensors (sensors/hwinfo.py).

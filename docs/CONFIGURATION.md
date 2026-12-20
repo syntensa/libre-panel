@@ -1123,8 +1123,23 @@ as that installation is
   That is why the service keeps it running, and why a theme that shows
   `game.*` only once the game runs may miss those games.
 - **Which program counts.** With the `game` service, the program it found;
-  otherwise the program with the most frames. The desktop compositor and known
-  overlays never count.
+  otherwise (or while the program it found draws nothing) the program with the
+  most frames of those that may be games. Programs that draw for hours and are
+  not games are left out of that choice: browsers (Chrome, Edge, Firefox,
+  Brave, Opera and Opera GX, Vivaldi, Chromium, Arc, Zen, LibreWolf, Waterfox,
+  Floorp) and WebView2 (Libre Panel's own editor is one), live wallpapers
+  (Wallpaper Engine, Lively), Slack, Teams, WhatsApp, Telegram, Spotify and
+  Visual Studio Code, video players (VLC, mpv, MPC-HC, MPC-BE, PotPlayer), OBS
+  and the parts of Windows that draw (the Start menu, search, the widgets, the
+  lock screen). A browser draws at the screen's rate while something moves in
+  it and nothing while it is still, so the game readings came and went with it.
+  So are the programs in *Settings → Game mode and more → Game mode → Never
+  count as games* (`[services.game] ignore`) by their file name, in any case,
+  with or without `.exe` (`chrome.exe`, `Chrome`): as soon as the setting is
+  saved, and also with the `game` service off. The program the service found
+  counts even if it is one of these: for a game streamed in a browser, put the
+  browser's program in *Programs that are games* (`programs`). The desktop
+  compositor and known overlays never count.
 - **If it cannot start.** Without administrator rights or the group it ends at
   once, and the log says so once; Libre Panel tries again with growing pauses
   (up to a minute). While a game with an anti-cheat runs, it tries every 15
@@ -1144,11 +1159,13 @@ log_interval=100
 
 Libre Panel looks in the folder MangoHud.conf names (else the home folder), or in the one
 given in `[sensors.mangohud] folder = "..."`, for the newest log written in the last ten
-seconds. The source needs no entry in `providers`: on Linux it is there by itself and reads
-only while a theme shows `game.*`. `game.fps`, `game.frametime`, `game.low`,
-`game.frametime_peak`, `game.app` (the program, from the log's name), `game.fps_trace` and the
-round's figures (`game.fps_1low` ...) mean what they mean above; the lows and the fine rate are
-those of MangoHud's samples (one every `log_interval` ms). There is no `game.limiter`.
+seconds, passing over the logs of the programs that never count (a browser's, one of
+*Never count as games*: see "Which program counts" above). The source needs no entry in
+`providers`: on Linux it is there by itself and reads only while a theme shows `game.*`.
+`game.fps`, `game.frametime`, `game.low`, `game.frametime_peak`, `game.app` (the program,
+from the log's name), `game.fps_trace` and the round's figures (`game.fps_1low` ...) mean what
+they mean above; the lows and the fine rate are those of MangoHud's samples (one every
+`log_interval` ms). There is no `game.limiter`.
 
 On **Windows**, where [RivaTuner Statistics Server](https://www.guru3d.com/download/rtss-rivatuner-statistics-server-download/)
 runs anyway (alone, or with MSI Afterburner), its frame rates are an alternative to
@@ -1694,7 +1711,7 @@ steam = true           # and any game installed through Steam
 launchers = true       # and the games of Epic, GOG, Ubisoft Connect, EA app, Battle.net,
                        # Rockstar, Amazon, the Xbox app, Heroic and Lutris
 # folders = ["D:\\Games", "C:\\Portable\\Doom"]  # games from no launcher
-# ignore = ["Wallpaper Engine"]  # games and tools in a library or folder that never count
+# ignore = ["Wallpaper Engine", "mytool.exe"]  # games, tools and programs that never count
 automatic = true       # switch by itself when a game runs
 force = false          # game mode on, game or not (to try the screens)
 entrance = true        # the entrance; false: a "Game mode" message and the theme's transition
@@ -1718,6 +1735,14 @@ own rate, `[video] fps`, outside it): hardly fewer frames than the default 25, h
   Linux (also Flatpak and Snap). Tools in a library, such as Proton,
   the Steam Linux Runtime or SteamVR, are not games; `ignore` adds more.
   Windows programs under Wine and Proton are found by the folder they work in.
+- **What never counts.** `ignore` (*Never count as games*) names games and
+  tools of a library or a game folder, by the name the launcher or the folder
+  gives them (`"Wallpaper Engine"`), and programs by their file name
+  (`"chrome.exe"`, case and `.exe` do not matter), whose frames then never make
+  the game's frame rate where no game was found
+  ([which program counts](#more-sensor-sources)). Browsers, video players and
+  the other programs listed there are left out of the frame rate already; the
+  list holds for the frame rates also while the service is off.
 - **Other launchers.** With `launchers`, any program of a game that another
   launcher installed counts the same way, read from the launcher's own list
   (only read, every two minutes): Epic's manifests in ProgramData; the list of

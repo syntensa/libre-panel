@@ -106,6 +106,20 @@
     shows the date without weather; while the person's choice is Sunday they show Sunday and
     say why.
   - Left at Monday, everything is drawn as before.
+- **A browser is no longer taken for the game** (#97). Where game mode had found no game, the
+  game readings (`game.fps`, `game.app` …) were those of the program with the most frames, so
+  while you browsed the browser was the game: it draws at the screen's rate while something
+  moves in it and nothing while it is still, and the game module went from the browser's
+  frame rate to "No game running" and back. Browsers, WebView2 (Libre Panel's own editor is
+  one), live wallpapers (Wallpaper Engine, Lively), Slack, Teams, WhatsApp, Telegram, Spotify,
+  Visual Studio Code, video players (VLC, mpv, MPC-HC, MPC-BE, PotPlayer), OBS and the parts
+  of Windows that draw (the Start menu, search, the widgets) are now left out of that choice,
+  through PresentMon, RTSS and MangoHud alike. The game that game mode found still counts
+  whatever it is: for a game streamed in a browser, add the browser (`chrome.exe`) to
+  *Programs that are games*. *Never count as games* (`[services.game] ignore`) now leaves out
+  programs too, by their file name (`chrome.exe` or `Chrome`), as soon as it is saved and
+  also with game mode off; its hint in Settings says so. On Linux the MangoHud log of a
+  program left out is passed over for the game's.
 
 ## 0.9.10 — 2026-12-14
 

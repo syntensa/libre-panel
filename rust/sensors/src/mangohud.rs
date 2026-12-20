@@ -116,11 +116,21 @@ pub fn config_folder(home: &Path, env: &dyn Fn(&str) -> Option<String>) -> PathB
 /// The log MangoHud writes now: the newest one written in the last few seconds before `now`
 /// (a Unix time).
 pub fn newest_log(folder: &Path, now: f64) -> Option<PathBuf> {
+    newest_log_of(folder, now, &mut |_| true)
+}
+
+/// newest_log of the programs that `counts` takes (FrameCounter::counts): with MangoHud on
+/// for every program, a browser's log is passed over for the game's.
+pub fn newest_log_of(
+    folder: &Path,
+    now: f64,
+    counts: &mut dyn FnMut(&str) -> bool,
+) -> Option<PathBuf> {
     let mut best: Option<(f64, PathBuf)> = None;
     for entry in std::fs::read_dir(folder).ok()?.flatten() {
-        if log_app(&entry.file_name().to_string_lossy()).is_none() {
+        let Some(app) = log_app(&entry.file_name().to_string_lossy()) else {
             continue;
-        }
+        };
         let changed = entry.metadata().and_then(|data| data.modified());
         let Ok(changed) = changed else {
             continue;
@@ -129,7 +139,8 @@ pub fn newest_log(folder: &Path, now: f64) -> Option<PathBuf> {
             Ok(since) => since.as_secs_f64(),
             Err(before) => -before.duration().as_secs_f64(),
         };
-        if now - changed <= FRESH_SECONDS && best.as_ref().is_none_or(|(at, _)| changed > *at) {
+        let newer = best.as_ref().is_none_or(|(at, _)| changed > *at);
+        if now - changed <= FRESH_SECONDS && newer && counts(&app) {
             best = Some((changed, entry.path()));
         }
     }
@@ -244,10 +255,13 @@ fn run(shared: &Shared) {
         if checked.is_none_or(|at| now.duration_since(at).as_secs_f64() >= LOOK_SECONDS) {
             checked = Some(now);
             let clock = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
-            let path = newest_log(
-                &shared.folder(),
-                clock.map_or(0.0, |since| since.as_secs_f64()),
-            );
+            let clock = clock.map_or(0.0, |since| since.as_secs_f64());
+            // (a browser's log passed over: the counter would leave out its frames)
+            let counts = &mut |app: &str| {
+                let counter = shared.counter.lock();
+                counter.map_or(true, |mut counter| counter.counts(app))
+            };
+            let path = newest_log_of(&shared.folder(), clock, counts);
             match path {
                 None => reader = None,
                 Some(path) if reader.as_ref().is_none_or(|reader| reader.path != path) => {
@@ -349,6 +363,13 @@ impl MangoHudSource {
             .unwrap_or_default()
     }
 
+    /// The programs the person never counts as games (FrameCounter::set_ignored).
+    pub fn set_ignored(&self, names: &[String]) {
+        if let Ok(mut counter) = self.shared.counter.lock() {
+            counter.set_ignored(names);
+        }
+    }
+
     /// What the source noted for the log since it was last asked.
     pub fn notes(&self) -> Vec<String> {
         let notes = self.shared.notes.lock();
@@ -371,5 +392,37 @@ impl MangoHudSource {
 impl Drop for MangoHudSource {
     fn drop(&mut self) {
         self.close();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_browsers_log_is_passed_over_for_the_games() {
+        let folder = std::env::temp_dir().join(format!("lp-mangohud-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let game = folder.join("Game_2026-12-20_10-00-00.csv");
+        let browser = folder.join("firefox_2026-12-20_10-00-05.csv");
+        let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+        let now = now.unwrap().as_secs_f64();
+        for (path, ago) in [(&game, 3), (&browser, 1)] {
+            let file = std::fs::File::create(path).unwrap();
+            let at = SystemTime::now() - Duration::from_secs(ago);
+            file.set_modified(at).unwrap();
+        }
+        assert_eq!(newest_log(&folder, now), Some(browser.clone()));
+        let mut counter = FrameCounter::new(false);
+        let found = newest_log_of(&folder, now, &mut |app| counter.counts(app));
+        assert_eq!(found, Some(game.clone()));
+        // the person's list too
+        counter.set_ignored(&["game".to_string()]);
+        assert_eq!(
+            newest_log_of(&folder, now, &mut |app| counter.counts(app)),
+            None
+        );
+        let _ = std::fs::remove_dir_all(&folder);
     }
 }

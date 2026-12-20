@@ -69,6 +69,26 @@ pub fn target() -> Option<String> {
     TARGET.lock().ok().and_then(|target| target.clone())
 }
 
+/// The programs the person never counts as games (`[services.game] ignore`), kept here as the
+/// target is, for every source of frame rates: the app sets them as it reads config.toml,
+/// whether the `game` service runs or not (the frame rates are there without it).
+static IGNORED: std::sync::Mutex<Option<std::sync::Arc<[String]>>> = std::sync::Mutex::new(None);
+
+/// set_ignored: the programs the person never counts as games, as config.toml names them:
+/// from now on their frames count only where one is the game the `game` service found
+/// (FrameCounter::set_ignored).
+pub fn set_ignored(names: &[String]) {
+    if let Ok(mut ignored) = IGNORED.lock() {
+        *ignored = Some(names.into());
+    }
+}
+
+/// ignored: the programs set_ignored named last.
+pub fn ignored() -> std::sync::Arc<[String]> {
+    let held = IGNORED.lock().ok().and_then(|ignored| ignored.clone());
+    held.unwrap_or_else(|| std::sync::Arc::from(Vec::new()))
+}
+
 pub fn find_presentmon(path: &str, notes: &mut Vec<String>) -> Option<PathBuf> {
     // (the program's folder as a person writes it: on Windows not `\\?\C:\...`)
     find_presentmon_beside(path, notes, lp_devices::rights::program_folder())
@@ -631,6 +651,13 @@ impl PresentMonSource {
     pub fn set_target(&self, exe: Option<&str>) {
         if let Ok(mut counter) = self.shared.counter.lock() {
             counter.set_target(exe);
+        }
+    }
+
+    /// The programs the person never counts as games (FrameCounter::set_ignored).
+    pub fn set_ignored(&self, names: &[String]) {
+        if let Ok(mut counter) = self.shared.counter.lock() {
+            counter.set_ignored(names);
         }
     }
 

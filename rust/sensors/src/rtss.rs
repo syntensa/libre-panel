@@ -289,6 +289,13 @@ impl RtssSource {
         }
     }
 
+    /// The programs the person never counts as games (FrameCounter::set_ignored).
+    pub fn set_ignored(&self, names: &[String]) {
+        if let Ok(mut counter) = self.shared.counter.lock() {
+            counter.set_ignored(names);
+        }
+    }
+
     /// Whether RTSS runs, as the last look found it; none while nothing shows `game.*`.
     pub fn status(&self) -> Option<bool> {
         let flags = self.shared.flags.lock().ok()?;

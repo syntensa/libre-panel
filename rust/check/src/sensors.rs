@@ -433,10 +433,10 @@ fn audio(case: &Value) -> Value {
     })
 }
 
-/// frames: each run of events played to a FrameCounter (["target", exe or null], ["add", app,
-/// ms, at, waits or null], ["read", now]) with what each read gave; each list of frame times
-/// as a round (its percentiles and figures); and each table of CSV lines as its columns and
-/// frames.
+/// frames: each run of events played to a FrameCounter (["target", exe or null], ["ignore",
+/// [names]], ["add", app, ms, at, waits or null], ["read", now]) with what each read gave; each
+/// list of frame times as a round (its percentiles and figures); and each table of CSV lines as
+/// its columns and frames.
 fn frames(case: &Value) -> Value {
     use lp_sensors::frames as f;
     let list = |key: &str| case[key].as_array().cloned().unwrap_or_default();
@@ -448,6 +448,12 @@ fn frames(case: &Value) -> Value {
             for event in run["events"].as_array().into_iter().flatten() {
                 match event[0].as_str().unwrap_or("") {
                     "target" => counter.set_target(event[1].as_str()),
+                    "ignore" => {
+                        let names: Vec<String> = (event[1].as_array().into_iter().flatten())
+                            .filter_map(|name| name.as_str().map(str::to_string))
+                            .collect();
+                        counter.set_ignored(&names);
+                    }
                     "add" => {
                         let waits = event[4].as_array().map(|w| {
                             let n = |i: usize| w[i].as_f64().unwrap_or(0.0);

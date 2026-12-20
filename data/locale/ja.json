@@ -2710,7 +2710,7 @@
     "Epic, GOG, Ubisoft Connect, EA app, Battle.net, Rockstar, Amazon and the Xbox app; Heroic and Lutris.": "Epic、GOG、Ubisoft Connect、EA app、Battle.net、Rockstar、Amazon、Xbox アプリ。Heroic と Lutris。",
     "Game folders": "ゲームフォルダー",
     "Games from no launcher: a game's own folder, or a folder with a game in each of its folders.": "どのランチャーにも属さないゲーム：ゲーム自体のフォルダー、または各フォルダーにゲームが 1 つずつ入ったフォルダー。",
-    "Tools and programs in a launcher's library or a game folder.": "ランチャーのライブラリやゲームフォルダー内のツールとプログラム。",
+    "Tools and programs in a launcher's library or a game folder. A program's file name, such as chrome.exe, also keeps its frame rate from being shown as the game's; browsers, video players and the like are left out already.": "ランチャーのライブラリやゲームフォルダー内のツールとプログラム。chrome.exe のようにプログラムのファイル名を書くと、そのフレームレートがゲームのものとして表示されなくなります。ブラウザーや動画プレーヤーなどは最初から除外されています。",
     "Restart panels": "パネルを再起動",
     "Opens the panels anew, for one that hangs.": "パネルを開き直します。どれかが固まったときに。",
     "opens the panels anew, for one that hangs": "パネルを開き直します（固まったときに）",

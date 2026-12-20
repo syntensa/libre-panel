@@ -2710,7 +2710,7 @@
     "Epic, GOG, Ubisoft Connect, EA app, Battle.net, Rockstar, Amazon and the Xbox app; Heroic and Lutris.": "Epic, GOG, Ubisoft Connect, EA app, Battle.net, Rockstar, Amazon y la app de Xbox; Heroic y Lutris.",
     "Game folders": "Carpetas de juegos",
     "Games from no launcher: a game's own folder, or a folder with a game in each of its folders.": "Juegos de ningún lanzador: la carpeta propia de un juego, o una carpeta con un juego en cada una de sus carpetas.",
-    "Tools and programs in a launcher's library or a game folder.": "Herramientas y programas en la biblioteca de un lanzador o en una carpeta de juegos.",
+    "Tools and programs in a launcher's library or a game folder. A program's file name, such as chrome.exe, also keeps its frame rate from being shown as the game's; browsers, video players and the like are left out already.": "Herramientas y programas en la biblioteca de un lanzador o en una carpeta de juegos. El nombre de archivo de un programa, como chrome.exe, también evita que sus fotogramas se muestren como los del juego; los navegadores, los reproductores de vídeo y similares ya quedan fuera.",
     "Restart panels": "Reiniciar paneles",
     "Opens the panels anew, for one that hangs.": "Vuelve a abrir los paneles, por si uno se cuelga.",
     "opens the panels anew, for one that hangs": "vuelve a abrir los paneles, por si uno se cuelga",

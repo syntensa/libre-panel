@@ -124,6 +124,9 @@ impl Company {
     /// The services config.toml enables, started, stopped or started anew as it says; those
     /// this build does not have yet are said once.
     pub fn follow(&self, config: &Config) {
+        // (the frame rates' sources leave out the programs `[services.game] ignore` names, the
+        // service on or not)
+        crate::sensors::follow_games(config);
         let parts = crate::services::parts();
         // (the plugins' services, run in the plugin host where plugins are installed)
         let settings = config
