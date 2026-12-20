@@ -15,6 +15,17 @@
   two seconds: its own theme, until you choose another, and Start says so; the theme stays
   open in Design as one not saved. A community theme removed is no longer counted as
   installed.
+- **Every graphics card has its readings** (#95). With several cards only the chosen one
+  (`gpu.*`) had load, video memory, power and clocks; the others had their temperature and
+  fan alone. Now each other card has what the chosen one has as `gpu2.*`, `gpu3.*` ...
+  (`gpu2.load`, `gpu2.mem.used`, `gpu2.mem.total`, `gpu2.power`, `gpu2.freq`, `gpu2.temp`,
+  `gpu2.fan` ...) and its name as `gpu2.name`: on Linux from NVIDIA's library, AMD's driver
+  and Intel's, on Windows from LibreHardwareMonitor (through the sensor service, its web
+  server or HWiNFO). They are numbered in the order the chosen card is picked by (an NVIDIA
+  card first, then the most memory of its own), so with `gpu = "..."` naming the second card
+  the first becomes `gpu2`; a card that sleeps has no readings meanwhile and keeps its
+  number. Design lists each card as a group of its own ("GPU 2"). `gpu.*` stays as it was, and
+  the sensor service reads another card only while a theme shows it.
 
 **Fixed**
 - **A Turing 5" (and the other rev. C serial panels) keeps its pace after a switch of

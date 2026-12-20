@@ -120,11 +120,11 @@ def test_sensors_become_readings_as_librehardwaremonitor_py_makes_them() -> None
     assert len(ours) == len(cases)
     # (a reading: its key, its value, unit, label, origin and device)
     keys = {row[0] for got in ours for row in got["readings"] if not row[0].startswith("lhm:")}
-    # (every kind of key was made: the aliases, the names, the mean clock's, the memory's
-    # and the cable's)
+    # (every kind of key was made: the aliases, the names, the mean clock's, the memory's,
+    # the cable's and the other graphics cards')
     for key in ("cpu.temp", "cpu.freq", "gpu.temp", "gpu.mem.used", "cpu.name", "gpu.name",
                 "mem.temp", "gpu.cable.power", "gpu.cable.pin.max",
-                "gpu.cable.pin3.voltage"):  # fmt: skip
+                "gpu.cable.pin3.voltage", "gpu2.load", "gpu2.name", "gpu3.name"):  # fmt: skip
         assert key in keys, key
     assert any(key.startswith("temp.") for key in keys)
     assert any(key.startswith("fan.") for key in keys)
@@ -823,7 +823,8 @@ def test_a_linux_pcs_sensors_are_read_as_the_linux_source_reads_them(tmp_path: A
                 seen[key] = seen.get(key, 0) + 1
     for key in ("cpu.temp", "mem.temp", "cpu.power", "gpu.temp", "gpu.load", "gpu.power",
                 "gpu.mem.used", "gpu.freq", "gpu.fan", "gpu.fan.percent", "temp.nvidia.gpu",
-                "fan.lpc.fan_1"):  # fmt: skip
+                "fan.lpc.fan_1", "gpu2.load", "gpu2.temp", "gpu2.mem.used",
+                "gpu2.name"):  # fmt: skip
         assert seen.get(key, 0) > 2, (key, sorted(seen))
 
 

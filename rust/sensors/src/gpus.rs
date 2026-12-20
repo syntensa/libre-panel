@@ -1,5 +1,5 @@
-//! The graphics cards of a Linux PC: which there are, which one is "the" GPU, what the kernel
-//! tells about each without root (sensors/gpus.py).
+//! The graphics cards of a Linux PC: which there are, which one is "the" GPU and in which order
+//! the others come, what the kernel tells about each without root (sensors/gpus.py).
 //!
 //! /sys/class/drm/card* has one folder per card, its `device` the PCI device. AMD's amdgpu
 //! driver puts the load (`gpu_busy_percent`) and the video memory (`mem_info_vram_*`) in it,
@@ -125,6 +125,19 @@ pub fn primary<'a>(cards: &'a [Card], adapters: &[Adapter], prefer: &str) -> Opt
         }
     }
     best
+}
+
+/// The cards besides the chosen one (`chosen`, its place in `cards`), as places in `cards`, in
+/// the order the choice judges them by (an NVIDIA card first, then the most memory of its own;
+/// equals by their PCI slots): the order they are numbered in, `gpu2.*`, `gpu3.*` ... A card
+/// that sleeps keeps its place, so that the numbers stay while it does.
+pub fn others(cards: &[Card], chosen: Option<usize>) -> Vec<usize> {
+    let mut others: Vec<usize> = (0..cards.len()).filter(|n| Some(*n) != chosen).collect();
+    others.sort_by(|a, b| {
+        let (a, b) = (&cards[*a], &cards[*b]);
+        b.rank().cmp(&a.rank()).then_with(|| a.slot.cmp(&b.slot))
+    });
+    others
 }
 
 /// Whether the card is powered down to save energy (a laptop's second card): reading its

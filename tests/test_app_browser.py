@@ -5823,3 +5823,34 @@ def test_a_sources_raw_readings_are_found_by_their_device_and_put_on_the_panel(a
         added = js(page, "window.libre.doc.widgets().at(-1)")
         assert added["type"] == "metric" and added["sensor"].endswith("current/3")
         assert js(page, "window.libre.store.get().selection") == [added["id"]]
+
+
+def test_each_other_graphics_card_is_a_group_of_its_own_among_the_sensors(app_url):
+    """Design's sensors: another graphics card's readings (gpu2.*, #95) in a group of their own,
+    "GPU 2", named as the chosen card's are with the card's number; one LibreHardwareMonitor
+    reads (its own label, the card as its device) is no raw reading and stays in the group."""
+    second = [
+        {"key": "gpu2.load", "unit": "%", "label": "GPU 2 load"},
+        {"key": "gpu2.mem.used", "unit": "MB", "label": "GPU 2 memory used"},
+        {"key": "gpu2.temp", "unit": "°C", "label": "GPU Core", "device": "AMD Radeon RX 7600"},
+    ]  # fmt: skip
+
+    def sensors(route, request):
+        response = route.fetch()
+        route.fulfill(response=response, json=[*response.json(), *second])
+
+    with browser_page(app_url, routes={"**/api/sensors": sensors}) as page:
+        page.wait_for_function("window.libre.store.get().sensors.some((s) => s.key == 'gpu2.load')")
+        js(page, "window.libre.doc.setSelection(['cpu-ring'])")
+        page.locator(".floating-toolbar .tool-sensor").click()
+        picker = page.locator(".sensor-picker")
+        group = picker.locator(".sensor-group[data-group='GPU 2']")
+        expect(group.locator(".sensor-group-title")).to_have_text("GPU 2")
+        expect(group.locator(".sensor-row")).to_have_count(3)
+        names = {"gpu2.temp": "GPU 2 temperature", "gpu2.mem.used": "GPU 2 memory used"}
+        for key, name in names.items():
+            expect(group.locator(f".sensor-row[data-key='{key}'] .sensor-name")).to_have_text(name)
+        picker.locator("input").fill("gpu 2 load")
+        expect(picker.locator(".sensor-row")).to_have_count(1)
+        picker.locator(".sensor-row", has_text="GPU 2 load").click()
+        assert widget(page, "cpu-ring")["sensor"] == "gpu2.load"

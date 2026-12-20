@@ -1,9 +1,9 @@
 //! LibreHardwareMonitor's sensors as readings (sensors/librehardwaremonitor.py): every sensor
 //! under its raw key (`lhm:<id>`), the common ones under friendly keys (`cpu.temp`,
-//! `gpu.load`), every temperature and fan by device and name, the hottest memory module, and
-//! what a power monitor on the graphics card's cable tells. Whichever way the sensors were
-//! read (the sensor service, the web server's tree), they end here, so they are named and
-//! grouped the same.
+//! `gpu.load`; each graphics card besides the chosen one as `gpu2.load` ...), every temperature
+//! and fan by device and name, the hottest memory module, and what a power monitor on the
+//! graphics card's cable tells. Whichever way the sensors were read (the sensor service, the
+//! web server's tree), they end here, so they are named and grouped the same.
 
 use std::sync::LazyLock;
 
@@ -207,8 +207,9 @@ pub(crate) fn slug(text: &str) -> String {
 }
 
 /// readings_from_sensors: the readings of the sensors; `gpu`: a part of the name of the
-/// graphics card to take where there is more than one; `sources`, where given, is filled with
-/// the ids of the sensors each key is made from.
+/// graphics card to take where there is more than one (its readings are `gpu.*`, the others'
+/// `gpu2.*`, `gpu3.*` ... in the order gpu_rank gives, equals in LibreHardwareMonitor's);
+/// `sources`, where given, is filled with the ids of the sensors each key is made from.
 pub fn readings_from_sensors(
     sensors: &[LhmSensor],
     gpu: Option<&str>,
@@ -241,7 +242,8 @@ pub fn readings_from_sensors(
     }
     let devices: Vec<Device> = devices.into_values().collect();
     let cpus: Vec<&Device> = devices.iter().filter(|d| d.kind == "cpu").collect();
-    let mut gpus: Vec<&Device> = devices.iter().filter(|d| d.kind == "gpu").collect();
+    let every_gpu: Vec<&Device> = devices.iter().filter(|d| d.kind == "gpu").collect();
+    let mut gpus = every_gpu.clone();
     if let Some(wanted) = gpu.filter(|name| !name.is_empty()) {
         let wanted = lp_py::lower(wanted);
         let named: Vec<&Device> = gpus
@@ -253,11 +255,19 @@ pub fn readings_from_sensors(
             gpus = named;
         }
     }
-    gpus.sort_by(|a, b| {
+    let by_rank = |a: &&Device, b: &&Device| {
         gpu_rank(b)
             .partial_cmp(&gpu_rank(a))
             .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    };
+    gpus.sort_by(by_rank);
+    // the other cards, named or not, in the same order: gpu2.*, gpu3.* ...
+    let chosen = gpus.first().copied();
+    let mut others: Vec<&Device> = every_gpu
+        .into_iter()
+        .filter(|d| chosen.is_none_or(|chosen| !std::ptr::eq(*d, chosen)))
+        .collect();
+    others.sort_by(by_rank);
 
     let firsts: [(Option<&Device>, &[Alias]); 2] = [
         (cpus.first().copied(), &CPU_ALIASES),
@@ -272,6 +282,18 @@ pub fn readings_from_sensors(
                 let r = &src.reading;
                 out.insert(
                     alias.to_string(),
+                    reading(number(r), &r.unit, &r.label, &src.key, &r.device),
+                );
+            }
+        }
+    }
+    for (place, device) in others.iter().enumerate() {
+        let prefix = format!("gpu{}", place + 2);
+        for (alias, sensor_type, names) in GPU_ALIASES {
+            if let Some(src) = device.get(sensor_type, names) {
+                let r = &src.reading;
+                out.insert(
+                    format!("{prefix}{}", alias.strip_prefix("gpu").unwrap_or(alias)),
                     reading(number(r), &r.unit, &r.label, &src.key, &r.device),
                 );
             }
@@ -308,6 +330,13 @@ pub fn readings_from_sensors(
     }
     if let Some(gpu) = gpus.first() {
         out.insert("gpu.name".into(), name(tidy_gpu(&gpu.name), "GPU"));
+    }
+    for (place, gpu) in others.iter().enumerate() {
+        let called = format!("GPU {}", place + 2);
+        out.insert(
+            format!("gpu{}.name", place + 2),
+            name(tidy_gpu(&gpu.name), &called),
+        );
     }
     temperatures_and_fans(&devices, &mut out);
     let modules = memory_temperature(&devices, &mut out);
@@ -573,4 +602,158 @@ pub fn sensors_from_tree(tree: &lp_py::Dict) -> Vec<LhmSensor> {
 /// readings_from_tree: the readings of the web server's `data.json`.
 pub fn readings_from_tree(tree: &lp_py::Dict, gpu: Option<&str>) -> Readings {
     readings_from_sensors(&sensors_from_tree(tree), gpu, None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sensor(id: &str, name: &str, sensor_type: &str, label: &str, value: f64) -> LhmSensor {
+        let parts: Vec<&str> = id.split('/').collect();
+        LhmSensor {
+            sensor_id: id.into(),
+            hardware_id: parts[..3].join("/"),
+            hardware_name: name.into(),
+            sensor_type: sensor_type.into(),
+            label: label.into(),
+            value,
+            unit: match sensor_type {
+                "Temperature" => "°C",
+                "Load" => "%",
+                "Power" => "W",
+                "Clock" => "MHz",
+                "SmallData" => "MB",
+                "Fan" => "RPM",
+                _ => "",
+            }
+            .into(),
+        }
+    }
+
+    /// A card's sensors, (type, label, value) each, numbered in their order as their ids.
+    fn card(id: &str, name: &str, rows: &[(&str, &str, f64)]) -> Vec<LhmSensor> {
+        let each = |(n, (sensor_type, label, value)): (usize, &(&str, &str, f64))| {
+            let sensor_id = format!("{id}/{}/{n}", lp_py::lower(sensor_type));
+            sensor(&sensor_id, name, sensor_type, label, *value)
+        };
+        rows.iter().enumerate().map(each).collect()
+    }
+
+    /// An NVIDIA card, an AMD one with memory of its own, and Intel's graphics in the processor,
+    /// in the order LibreHardwareMonitor lists them here: Intel's, AMD's, NVIDIA's.
+    fn three_cards() -> Vec<LhmSensor> {
+        let intel = [("Load", "D3D 3D", 3.0)];
+        let amd = [
+            ("Temperature", "GPU Core", 40.0),
+            ("Temperature", "GPU Hot Spot", 51.0),
+            ("Load", "GPU Core", 12.0),
+            ("Load", "GPU Memory", 13.0),
+            ("Power", "GPU Package", 35.0),
+            ("Clock", "GPU Core", 900.0),
+            ("SmallData", "GPU Memory Used", 1024.0),
+            ("SmallData", "GPU Memory Total", 8176.0),
+            ("Fan", "GPU Fan", 620.0),
+        ];
+        let nvidia = [
+            ("Temperature", "GPU Core", 48.0),
+            ("Load", "GPU Core", 71.0),
+            ("Load", "GPU Memory", 25.0),
+            ("Power", "GPU Package", 187.0),
+            ("Clock", "GPU Core", 2610.0),
+            ("SmallData", "GPU Memory Used", 3072.0),
+            ("SmallData", "GPU Memory Total", 12282.0),
+            ("Fan", "GPU Fan 1", 1240.0),
+        ];
+        let intel = card(
+            "/gpu-intel-integrated/0",
+            "Intel(R) UHD Graphics 770",
+            &intel,
+        );
+        let amd = card("/gpu-amd/0", "AMD Radeon RX 7600", &amd);
+        let nvidia = card("/gpu-nvidia/0", "NVIDIA GeForce RTX 4070", &nvidia);
+        [intel, amd, nvidia].concat()
+    }
+
+    fn value(readings: &Readings, key: &str) -> Option<f64> {
+        match readings.get(key).map(|reading| &reading.value) {
+            Some(Value::Float(value)) => Some(*value),
+            _ => None,
+        }
+    }
+
+    /// A text reading; "" where there is none.
+    fn text(readings: &Readings, key: &str) -> String {
+        match readings.get(key).map(|reading| &reading.value) {
+            Some(Value::Str(text)) => text.clone(),
+            _ => String::new(),
+        }
+    }
+
+    #[test]
+    fn every_graphics_card_besides_the_chosen_one_has_its_readings_numbered_by_rank() {
+        let mut sources = Sources::new();
+        let readings = readings_from_sensors(&three_cards(), None, Some(&mut sources));
+        // NVIDIA's is chosen; then the AMD card, with memory of its own, then Intel's
+        assert_eq!(value(&readings, "gpu.load"), Some(71.0));
+        assert_eq!(text(&readings, "gpu.name"), "GeForce RTX 4070");
+        let second = [
+            ("gpu2.temp", 40.0),
+            ("gpu2.hotspot", 51.0),
+            ("gpu2.load", 12.0),
+            ("gpu2.power", 35.0),
+            ("gpu2.freq", 900.0),
+            ("gpu2.mem.load", 13.0),
+            ("gpu2.mem.used", 1024.0),
+            ("gpu2.fan", 620.0),
+        ];
+        for (key, number) in second {
+            assert_eq!(value(&readings, key), Some(number), "{key}");
+            assert_eq!(readings[key].device, "AMD Radeon RX 7600", "{key}");
+        }
+        assert_eq!(readings["gpu2.load"].origin, "lhm:/gpu-amd/0/load/2");
+        assert_eq!(text(&readings, "gpu2.name"), "Radeon RX 7600");
+        assert_eq!(readings["gpu2.name"].label, "GPU 2");
+        assert_eq!(value(&readings, "gpu3.load"), Some(3.0));
+        assert_eq!(text(&readings, "gpu3.name"), "UHD Graphics 770");
+        assert!(!readings.contains_key("gpu3.temp") && !readings.contains_key("gpu4.load"));
+        // (each key is made from its own card's sensor: the sensor service is asked for that
+        // card alone while a theme shows it)
+        let ids = |key: &str| sources[key].clone();
+        assert_eq!(ids("gpu2.load"), ["/gpu-amd/0/load/2"]);
+        assert_eq!(ids("gpu3.load"), ["/gpu-intel-integrated/0/load/0"]);
+        assert_eq!(ids("gpu.load"), ["/gpu-nvidia/0/load/1"]);
+    }
+
+    #[test]
+    fn a_card_chosen_by_its_name_leaves_the_first_one_to_be_gpu2() {
+        let readings = readings_from_sensors(&three_cards(), Some("radeon"), None);
+        assert_eq!(value(&readings, "gpu.load"), Some(12.0));
+        assert_eq!(text(&readings, "gpu.name"), "Radeon RX 7600");
+        assert_eq!(value(&readings, "gpu2.load"), Some(71.0));
+        assert_eq!(value(&readings, "gpu2.mem.used"), Some(3072.0));
+        assert_eq!(value(&readings, "gpu2.fan"), Some(1240.0));
+        assert_eq!(text(&readings, "gpu2.name"), "GeForce RTX 4070");
+        assert_eq!(value(&readings, "gpu3.load"), Some(3.0));
+        // (a name that no card has picks none: the order is the one without a name)
+        let unnamed = readings_from_sensors(&three_cards(), Some("none such"), None);
+        assert_eq!(value(&unnamed, "gpu.load"), Some(71.0));
+        assert_eq!(value(&unnamed, "gpu2.load"), Some(12.0));
+    }
+
+    #[test]
+    fn cards_of_one_rank_keep_the_order_librehardwaremonitor_lists_them_in() {
+        let twin = |n: u32, load: f64| {
+            let memory = ("SmallData", "GPU Memory Total", 12288.0);
+            let rows = [("Load", "GPU Core", load), memory];
+            let id = format!("/gpu-nvidia/{n}");
+            card(&id, "NVIDIA GeForce RTX 3060", &rows)
+        };
+        let sensors = [twin(0, 10.0), twin(1, 90.0)].concat();
+        let readings = readings_from_sensors(&sensors, None, None);
+        assert_eq!(value(&readings, "gpu.load"), Some(10.0));
+        assert_eq!(value(&readings, "gpu2.load"), Some(90.0));
+        // (one card: nothing numbered)
+        let one = readings_from_sensors(&twin(0, 10.0), None, None);
+        assert!(!one.keys().any(|key| key.starts_with("gpu2")));
+    }
 }

@@ -10,6 +10,9 @@ import { html, useEffect, useMemo, useRef, useState } from "../../lib/preact.js"
 import { Icon } from "../../ui/icons.js";
 import { Popover, arrowNavigation } from "../../ui/layer.js";
 
+/** Another graphics card's reading ("gpu2.load"): its number and what follows. */
+const OTHER_GPU = /^gpu(\d+)\.(.+)$/;
+
 /** A name people know for the common sensors; others keep their own label. */
 export function sensorName(key, label = "") {
   const names = {
@@ -32,7 +35,15 @@ export function sensorName(key, label = "") {
     "game.fps": t("Game frame rate"),
     "moon.phase": t("Moon phase"),
   };
-  return names[key] || label || key;
+  const [, n, what] = OTHER_GPU.exec(key) || [];
+  const other = n && {
+    load: t("GPU {n} load", { n }),
+    temp: t("GPU {n} temperature", { n }),
+    freq: t("GPU {n} clock", { n }),
+    power: t("GPU {n} power", { n }),
+    fan: t("GPU {n} fan", { n }),
+  }[what];
+  return names[key] || other || label || key;
 }
 
 /** A shorter name still, for chips. */
@@ -175,7 +186,9 @@ export function sensorGroups(sensors, query = "") {
     const device = isRaw(sensor.key) && sensor.device ? sensor.device : "";
     if (q && !`${sensor.key} ${name} ${sensor.label} ${sensor.device || ""}`.toLowerCase().includes(q)) continue;
     const prefix = sensor.key.split(/[.:]/)[0];
-    const group = device || names[prefix] || prefix.charAt(0).toUpperCase() + prefix.slice(1);
+    // (each other graphics card a group of its own: "GPU 2")
+    const card = /^gpu(\d+)$/.exec(prefix);
+    const group = device || names[prefix] || (card && t("GPU {n}", { n: card[1] })) || prefix.charAt(0).toUpperCase() + prefix.slice(1);
     if (!found.has(group)) found.set(group, { name: group, device: Boolean(device), items: [] });
     found.get(group).items.push({ ...sensor, name });
   }

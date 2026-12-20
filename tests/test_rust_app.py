@@ -2426,6 +2426,38 @@ def test_a_machine_laid_out_in_a_folder_is_read_as_the_python_source_reads_it(
             "fan.lpc.fan_2", "temp.nvme.composite"} <= keys  # fmt: skip
 
 
+@pytest.mark.skipif(os.name == "nt", reason="a machine laid out as Linux has it")
+def test_sensors_lists_each_graphics_card_besides_the_chosen_one(tmp_path: Path) -> None:
+    """Two AMD cards laid out in a folder (#95): the one with more memory of its own gives
+    gpu.*, the other the same readings as gpu2.*."""
+    root = tmp_path / "pc"
+    files: dict[str, str] = {}
+    for card, gib, busy, edge in ((0, 8, 37, 45000), (1, 16, 61, 58000)):
+        device, chip = f"sys/class/drm/card{card}/device/", f"sys/class/hwmon/hwmon{card}/"
+        files |= {
+            device + "vendor": "0x1002", device + "device": "0x744c",
+            device + "uevent": f"DRIVER=amdgpu\nPCI_SLOT_NAME=0000:0{card + 3}:00.0",
+            device + "gpu_busy_percent": str(busy), device + "mem_info_vram_used": str(2**30),
+            device + "mem_info_vram_total": str(gib * 2**30),
+            device + f"hwmon/hwmon{card}/name": "amdgpu", chip + "name": "amdgpu",
+            chip + "temp1_input": str(edge), chip + "temp1_label": "edge",
+            chip + "power1_average": str((card + 1) * 60_000_000),
+        }  # fmt: skip
+    for name, text in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text + "\n", encoding="utf-8")
+    (tmp_path / "config.toml").write_text('[sensors]\nproviders = ["linux"]\n', encoding="utf-8")
+    done = _run(tmp_path, "sensors", LP_LINUX_ROOT=str(root))
+    assert done.returncode == 0, done.stderr
+    said = {line.split()[0]: line.split() for line in _lines(done)}
+    assert said["gpu.load"][1] == "61.00" and said["gpu.temp"][1] == "58.00"
+    assert said["gpu2.load"][1:] == ["37.00", "%", "GPU", "2", "load"]
+    assert said["gpu2.temp"][1] == "45.00" and said["gpu2.power"][1] == "60.00"
+    assert said["gpu2.mem.used"][1] == "1024.00" and said["gpu2.mem.total"][1] == "8192.00"
+    assert said["gpu2.mem.load"][1] == "12.50"
+    assert not any(key.startswith("gpu3.") for key in said)
+
+
 def test_the_card_gpu_name_names_is_the_one_the_gpu_readings_come_from(tmp_path: Path) -> None:
     """With two cards, `gpu` under `[sensors.linux]` picks the card of the gpu.* readings on
     Linux, and gpu.name names that card too (as `gpu` under `[sensors.librehardwaremonitor]`

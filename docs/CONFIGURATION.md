@@ -192,10 +192,12 @@ url = "http://127.0.0.1:8085/data.json"   # the web server (mode "webserver", an
 # stale_seconds = 5            # no answer for this long: its readings are hidden
                                # ("--" on the panel); 0 keeps the last ones
 # gpu = "RTX 4070"             # with several graphics cards: the one whose name has this
+                               # gives the gpu.* readings, the others gpu2.*, gpu3.* ...
 
 [sensors.linux]
 # gpu = "RX 7900"              # with several graphics cards: the one whose name has this
-                               # gives the gpu.* readings (default: the one gpu.name names)
+                               # gives the gpu.* readings (default: the one gpu.name names),
+                               # the others gpu2.*, gpu3.* ...
 # nvidia = "auto"              # "off" never loads NVIDIA's library (NVML)
 
 [sensors.psutil]
@@ -2319,6 +2321,13 @@ libre-panel sensors --check-service                             # does it answer
 says what the service may and may not do, and why other users of the PC can only read
 readings through it.
 
+**Several graphics cards.** `gpu.*` is one card: the one whose name has `gpu` under
+`[sensors.librehardwaremonitor]`, else an NVIDIA card, else the one with the most memory of
+its own. Each other card has the same readings as `gpu2.*`, `gpu3.*` ... (`gpu2.load`,
+`gpu2.mem.used`, `gpu2.power`, its name as `gpu2.name`), numbered in that order (equals as
+LibreHardwareMonitor lists them); the service reads a card only while a theme shows one of its
+readings.
+
 ### Without the sensor service
 
 Not set up yet (or removed), Libre Panel asks the web server of a LibreHardwareMonitor that
@@ -2375,9 +2384,10 @@ common ones under the keys LibreHardwareMonitor's give, so a theme made for one 
 with the other: `cpu.temp` (Tctl/Tdie, else the package), `cpu.load`, `cpu.power`, `cpu.freq`
 (the cores' average), `gpu.temp`, `gpu.hotspot`, `gpu.load`, `gpu.power` (the board's, else
 the chip's), `gpu.freq`, `gpu.mem.load`, `gpu.mem.used` (MB), `gpu.fan`, `cpu.name`,
-`gpu.name`, and every temperature and fan by device and name (`temp.gpu.gpu_temperature`,
-`fan.lpc.chassis1` for the mainboard's). Sources are asked in their order: with both on, the one
-earlier in `providers` gives a key the two have.
+`gpu.name` (each other graphics card's as `gpu2.*`, `gpu3.*` ...), and every temperature and
+fan by device and name (`temp.gpu.gpu_temperature`, `fan.lpc.chassis1` for the mainboard's).
+Sources are asked in their order: with both on, the one earlier in `providers` gives a key the
+two have.
 
 ```toml
 [sensors]
@@ -2407,9 +2417,12 @@ per sample; the keys of temperatures and fans are those psutil gave in 0.4.
 than made up. Several graphics cards: `gpu.*` is the card `gpu.name`
 names (an NVIDIA card first, then the one with the most memory of its own); `gpu = "RX 7900"`
 under `[sensors.linux]` (or, as on Windows, under `[sensors.librehardwaremonitor]`) picks
-another by a part of its name, and the other cards keep the keys of their chips
-(`temp.amdgpu.edge_2`). A card that is powered down to save energy, as a laptop's second one,
-is never asked: that would switch it on.
+another by a part of its name. Each other card has the same readings as `gpu2.*`, `gpu3.*`
+... (`gpu2.load`, `gpu2.mem.used`, `gpu2.power`, its name as `gpu2.name`), numbered in that
+order (equals by their PCI address), and its chip's keys as well (`temp.amdgpu.edge_2`). A
+card that is powered down to save energy, as a laptop's second one, is never asked: that would
+switch it on. Its readings are missing while it sleeps, and the cards after it keep their
+numbers.
 
 ### One click for what needs an administrator
 

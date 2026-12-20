@@ -802,6 +802,29 @@ mod tests {
     }
 
     #[test]
+    fn a_theme_that_shows_the_second_graphics_card_has_that_card_alone_read() {
+        let answer = r#"{"v": 1, "ok": true, "state": "running", "age": 0.1, "ring0": true,
+            "pawnio": "2.0.1", "sensors": [["/gpu-nvidia/0/load/0", "/gpu-nvidia/0",
+            "NVIDIA GeForce RTX 4070", "Load", "GPU Core", 71.0, "%"], ["/gpu-amd/0/load/0",
+            "/gpu-amd/0", "AMD Radeon RX 7600", "Load", "GPU Core", 12.0, "%"]]}"#;
+        let made = service(&[answer.to_string()]);
+        let said = Said::default();
+        let options = options(&["gpu2.load"], 20.0, 180.0, &said);
+        let wanted = options.wanted.clone();
+        let mut source = ServiceSource::start(options, opener(&made));
+        assert!(source.wait_ready(5.0));
+        let readings = source.read();
+        assert_eq!(value(&readings, "gpu.load"), Some(71.0));
+        assert_eq!(value(&readings, "gpu2.load"), Some(12.0));
+        let second = (vec!["/gpu-amd/0".to_string()], false);
+        assert!(until(5.0, || made.lock().unwrap().asked.last() == Some(&second)));
+        wanted.set(["gpu.load".to_string()]);
+        let first = (vec!["/gpu-nvidia/0".to_string()], false);
+        assert!(until(5.0, || made.lock().unwrap().asked.last() == Some(&first)));
+        source.close();
+    }
+
+    #[test]
     fn what_the_service_read_long_ago_is_not_shown_and_readings_that_stop_coming_go() {
         let made = service(&[running(60.0, "true", "null", "")]);
         let said = Said::default();

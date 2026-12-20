@@ -12,7 +12,9 @@
 //!   that report it (zenpower, fam15h_power, amd_energy).
 //! - **The graphics card** (`gpu.*`): AMD's amdgpu driver (temperature edge, junction and
 //!   memory, fan, power, clocks, load, video memory), Intel's i915 and xe (power, clock,
-//!   temperatures where the driver has them), NVIDIA's proprietary driver through NVML.
+//!   temperatures where the driver has them), NVIDIA's proprietary driver through NVML. A PC
+//!   with more than one card has the same readings of each other card as `gpu2.*`, `gpu3.*`
+//!   ..., with its name (`gpu2.name`), in the order gpus::others gives.
 //!
 //! Reading is cheap: the files are found once, a rescan every few seconds finds chips that
 //! appear (a module loaded by `system-setup`, a USB cooler), and a reading is one tiny file.
@@ -31,6 +33,7 @@ use lp_render::Reading;
 use crate::gpus::{self, Card};
 use crate::hardware::Adapter;
 use crate::hwmon::{self, Channel, Chip, ChipKind, Item};
+use crate::hwnames::tidy_gpu;
 use crate::lhm::Readings;
 use crate::nvml::{self, Nvml};
 use crate::rapl::{self, Joules};
@@ -65,7 +68,7 @@ const CPU_TEMP_LABELS: [&str; 4] = ["Package id 0", "Tdie", "Tctl", ""];
 /// chips with power channels of their own
 const POWER_CHIPS: [&str; 3] = ["zenpower", "zenpower3", "fam15h_power"];
 
-/// The channels of the main card's hwmon chip that make the `gpu.*` readings.
+/// The channels of a card's hwmon chip that make its `gpu.*` (`gpu2.*` ...) readings.
 #[derive(Clone, Debug)]
 struct GpuChannels {
     temp: Option<Channel>,
@@ -101,6 +104,52 @@ fn gpu_channels(chip: &Chip) -> GpuChannels {
     }
 }
 
+/// What a card's keys and labels start with: "gpu" and "GPU" for the chosen one, "gpu2" and
+/// "GPU 2" for the next ...
+#[derive(Clone, Debug)]
+struct Named {
+    prefix: String,
+    called: String,
+}
+
+impl Named {
+    fn of(number: usize) -> Named {
+        match number {
+            1 => Named {
+                prefix: "gpu".into(),
+                called: "GPU".into(),
+            },
+            number => Named {
+                prefix: format!("gpu{number}"),
+                called: format!("GPU {number}"),
+            },
+        }
+    }
+
+    /// "gpu.load", "gpu2.load"
+    fn key(&self, what: &str) -> String {
+        format!("{}.{what}", self.prefix)
+    }
+
+    /// "GPU load", "GPU 2 load"
+    fn label(&self, what: &str) -> String {
+        format!("{} {what}", self.called)
+    }
+}
+
+/// A card the readings come from: the chosen one (`gpu.*`) or another (`gpu2.*` ...).
+#[derive(Clone, Debug)]
+struct Graphics {
+    /// its place in the plan's cards
+    card: usize,
+    named: Named,
+    /// its hwmon chip's
+    channels: Option<GpuChannels>,
+    /// its name for a panel, as the hardware source names the cards (the others' only: the
+    /// chosen card's is the hardware source's own `gpu.name`)
+    name: Option<String>,
+}
+
 /// What a scan looks at to see whether anything is new.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Signature {
@@ -112,7 +161,8 @@ struct Signature {
 }
 
 /// What the last scan found: the chips with their keys, and where the `cpu.*` and `gpu.*`
-/// readings come from. Replaced as a whole, so that a reading never sees half of one.
+/// (`gpu2.*` ...) readings come from. Replaced as a whole, so that a reading never sees half of
+/// one.
 #[derive(Default)]
 struct Plan {
     signature: Option<Signature>,
@@ -127,10 +177,8 @@ struct Plan {
     cpu_temp: Option<usize>,
     memory: Vec<usize>,
     cards: Vec<Card>,
-    /// the card the gpu.* readings come from, as its place in `cards`
-    card: Option<usize>,
-    /// its hwmon chip
-    channels: Option<GpuChannels>,
+    /// the cards the readings come from: the one of the gpu.* readings first, then the others
+    graphics: Vec<Graphics>,
     nvidia: Vec<(usize, nvml::Device)>,
     /// the processor's power from RAPL ...
     package_power: Option<Joules>,
@@ -368,13 +416,38 @@ impl LinuxSource {
                 chips[items[*n].chip].kind() == ChipKind::Memory && items[*n].channel.kind == "temp"
             })
             .collect();
-        let card = gpus::primary(&cards, &(self.adapters)(), &self.prefer)
+        let adapters = (self.adapters)();
+        let card = gpus::primary(&cards, &adapters, &self.prefer)
             .and_then(|best| cards.iter().position(|card| std::ptr::eq(card, best)));
-        let channels = card
-            .map(|n| cards[n].hwmon.as_str())
-            .filter(|folder| !folder.is_empty())
-            .and_then(|folder| chips.iter().find(|chip| chip.folder() == folder))
-            .map(gpu_channels);
+        let channels = |n: usize| {
+            Some(cards[n].hwmon.as_str())
+                .filter(|folder| !folder.is_empty())
+                .and_then(|folder| chips.iter().find(|chip| chip.folder() == folder))
+                .map(gpu_channels)
+        };
+        let mut graphics: Vec<Graphics> = card
+            .map(|n| Graphics {
+                card: n,
+                named: Named::of(1),
+                channels: channels(n),
+                name: None,
+            })
+            .into_iter()
+            .collect();
+        for (place, n) in gpus::others(&cards, card).into_iter().enumerate() {
+            let slot = cards[n].slot.as_str();
+            let name = adapters
+                .iter()
+                .find(|adapter| !slot.is_empty() && adapter.slot == slot)
+                .map(|adapter| tidy_gpu(&adapter.name))
+                .filter(|name| !name.is_empty());
+            graphics.push(Graphics {
+                card: n,
+                named: Named::of(place + 2),
+                channels: channels(n),
+                name,
+            });
+        }
         let mut nvidia = Vec::new();
         if let Some(library) = &library {
             let mine = (0..cards.len())
@@ -414,8 +487,7 @@ impl LinuxSource {
             names,
             keys,
             memory,
-            card,
-            channels,
+            graphics,
             nvidia,
             package_power: (!counters.is_empty()).then(|| Joules::new(counters)),
             socket_power: (!sockets.is_empty()).then(|| Joules::new(sockets)),
@@ -588,53 +660,76 @@ impl LinuxSource {
 
     // -- the graphics card -------------------------------------------------------------
 
+    /// The chosen card's readings, then each other card's: NVIDIA's through the library (each
+    /// card's temperature and fan under keys of its own as well), the others' from their hwmon
+    /// chip and the driver's files. A card that sleeps is not asked: it has no readings then.
     fn graphics(&mut self, out: &mut Readings, now: f64) {
         let plan = &mut self.plan;
-        let mut nvidia: Vec<&str> = Vec::new();
         for (number, (n, device)) in plan.nvidia.iter().enumerate() {
-            nvidia.push(plan.cards[*n].slot.as_str());
             if gpus::suspended(&plan.cards[*n]) {
                 continue;
             }
             let values = device.read();
             nvidia_raw(out, number, &values);
-            if Some(*n) == plan.card {
-                nvidia_main(out, number, &values);
+            if let Some(gpu) = plan.graphics.iter().find(|gpu| gpu.card == *n) {
+                nvidia_main(out, &gpu.named, number, &values);
             }
         }
-        let Some(card) = plan.card.map(|n| &plan.cards[n]) else {
-            return;
-        };
-        if nvidia.contains(&card.slot.as_str()) || gpus::suspended(card) {
-            return;
-        }
-        if let Some(channels) = &mut plan.channels {
-            hwmon_graphics(channels, &plan.keys, out, now);
-        }
-        if card.driver == "amdgpu" {
-            put(out, "gpu.load", gpus::busy_percent(card), "%", "GPU load");
-            if let Some((used, total)) = gpus::video_memory(card) {
-                let (used, total) = (used as f64, total as f64);
+        for gpu in &mut plan.graphics {
+            let named = &gpu.named;
+            if let Some(name) = &gpu.name {
+                let reading = Reading {
+                    label: named.called.clone(),
+                    ..Reading::of(Value::Str(name.clone()))
+                };
+                out.insert(named.key("name"), reading);
+            }
+            let card = &plan.cards[gpu.card];
+            if plan.nvidia.iter().any(|(n, _)| *n == gpu.card) || gpus::suspended(card) {
+                continue;
+            }
+            if let Some(channels) = &mut gpu.channels {
+                hwmon_graphics(channels, named, &plan.keys, out, now);
+            }
+            if card.driver == "amdgpu" {
+                let load = gpus::busy_percent(card);
+                put(out, &named.key("load"), load, "%", &named.label("load"));
+                if let Some((used, total)) = gpus::video_memory(card) {
+                    let (used, total) = (used as f64, total as f64);
+                    put(
+                        out,
+                        &named.key("mem.used"),
+                        Some(used / MIB),
+                        "MB",
+                        &named.label("memory used"),
+                    );
+                    put(
+                        out,
+                        &named.key("mem.total"),
+                        Some(total / MIB),
+                        "MB",
+                        &named.label("memory"),
+                    );
+                    put(
+                        out,
+                        &named.key("mem.load"),
+                        Some(100.0 * used / total),
+                        "%",
+                        &named.label("memory"),
+                    );
+                }
+            }
+            let freq = named.key("freq");
+            if !out.contains_key(&freq) {
+                // Intel's drivers keep the clock in the card's folder
                 put(
                     out,
-                    "gpu.mem.used",
-                    Some(used / MIB),
-                    "MB",
-                    "GPU memory used",
-                );
-                put(out, "gpu.mem.total", Some(total / MIB), "MB", "GPU memory");
-                put(
-                    out,
-                    "gpu.mem.load",
-                    Some(100.0 * used / total),
-                    "%",
-                    "GPU memory",
+                    &freq,
+                    gpus::clock_mhz(card),
+                    "MHz",
+                    &named.label("clock"),
                 );
             }
-        }
-        if !out.contains_key("gpu.freq") {
-            // Intel's drivers keep the clock in the card's folder
-            put(out, "gpu.freq", gpus::clock_mhz(card), "MHz", "GPU clock");
         }
     }
 
@@ -645,7 +740,10 @@ impl LinuxSource {
             chips: plan.chips.len(),
             temperatures: count("temp"),
             fans: count("fan"),
-            graphics: plan.card.map(|n| plan.cards[n].driver.clone()),
+            graphics: plan
+                .graphics
+                .first()
+                .map(|gpu| plan.cards[gpu.card].driver.clone()),
             nvml: !plan.nvidia.is_empty(),
             cpu_power: if plan.package_power.is_some() {
                 Some("RAPL")
@@ -723,32 +821,29 @@ fn alias(out: &mut Readings, key: &str, label: &str, source: Option<&String>) {
 
 fn hwmon_graphics(
     channels: &mut GpuChannels,
+    named: &Named,
     keys: &HashMap<Channel, String>,
     out: &mut Readings,
     now: f64,
 ) {
     for (key, label, channel) in [
-        ("gpu.temp", "GPU temperature", &channels.temp),
-        ("gpu.hotspot", "GPU hot spot", &channels.hotspot),
-        (
-            "gpu.mem.temp",
-            "GPU memory temperature",
-            &channels.memory_temp,
-        ),
-        ("gpu.fan", "GPU Fan", &channels.fan),
+        ("temp", "temperature", &channels.temp),
+        ("hotspot", "hot spot", &channels.hotspot),
+        ("mem.temp", "memory temperature", &channels.memory_temp),
+        ("fan", "Fan", &channels.fan),
     ] {
         if let Some(channel) = channel {
-            alias(out, key, label, keys.get(channel));
+            alias(out, &named.key(key), &named.label(label), keys.get(channel));
         }
     }
     let read = |channel: &Option<Channel>| channel.as_ref().and_then(Channel::read);
     if channels.pwm.is_some() {
         put(
             out,
-            "gpu.fan.percent",
+            &named.key("fan.percent"),
             read(&channels.pwm),
             "%",
-            "GPU fan speed",
+            &named.label("fan speed"),
         );
     }
     let mut watts = read(&channels.power);
@@ -758,10 +853,17 @@ fn hwmon_graphics(
             .as_mut()
             .and_then(|energy| energy.watts(now));
     }
-    put(out, "gpu.power", watts, "W", "GPU power");
-    put(out, "gpu.freq", read(&channels.clock), "MHz", "GPU clock");
+    put(out, &named.key("power"), watts, "W", &named.label("power"));
+    let clock = read(&channels.clock);
+    put(out, &named.key("freq"), clock, "MHz", &named.label("clock"));
     let clock = read(&channels.memory_clock);
-    put(out, "gpu.mem.freq", clock, "MHz", "GPU memory clock");
+    put(
+        out,
+        &named.key("mem.freq"),
+        clock,
+        "MHz",
+        &named.label("memory clock"),
+    );
 }
 
 fn suffix(number: usize) -> String {
@@ -780,41 +882,30 @@ fn nvidia_raw(out: &mut Readings, number: usize, values: &nvml::Values) {
     put(out, &key, values.fan_rpm, "RPM", "GPU Fan");
 }
 
-fn nvidia_main(out: &mut Readings, number: usize, values: &nvml::Values) {
+/// What the library tells of a card the readings come from, as `gpu.*` (`gpu2.*` ...).
+fn nvidia_main(out: &mut Readings, named: &Named, number: usize, values: &nvml::Values) {
     let source = format!("temp.nvidia.gpu{}", suffix(number));
-    alias(out, "gpu.temp", "GPU temperature", Some(&source));
+    let label = |what: &str| named.label(what);
     alias(
         out,
-        "gpu.fan",
-        "GPU Fan",
-        Some(&format!("fan.nvidia.{number}")),
+        &named.key("temp"),
+        &label("temperature"),
+        Some(&source),
     );
-    put(
-        out,
-        "gpu.fan.percent",
-        values.fan_percent,
-        "%",
-        "GPU fan speed",
-    );
-    put(out, "gpu.power", values.power, "W", "GPU power");
-    put(out, "gpu.load", values.load, "%", "GPU load");
-    put(out, "gpu.mem.load", values.mem_load, "%", "GPU memory");
-    put(
-        out,
-        "gpu.mem.used",
-        values.mem_used,
-        "MB",
-        "GPU memory used",
-    );
-    put(out, "gpu.mem.total", values.mem_total, "MB", "GPU memory");
-    put(out, "gpu.freq", values.freq, "MHz", "GPU clock");
-    put(
-        out,
-        "gpu.mem.freq",
-        values.mem_freq,
-        "MHz",
-        "GPU memory clock",
-    );
+    let source = format!("fan.nvidia.{number}");
+    alias(out, &named.key("fan"), &label("Fan"), Some(&source));
+    for (key, value, unit, what) in [
+        ("fan.percent", values.fan_percent, "%", "fan speed"),
+        ("power", values.power, "W", "power"),
+        ("load", values.load, "%", "load"),
+        ("mem.load", values.mem_load, "%", "memory"),
+        ("mem.used", values.mem_used, "MB", "memory used"),
+        ("mem.total", values.mem_total, "MB", "memory"),
+        ("freq", values.freq, "MHz", "clock"),
+        ("mem.freq", values.mem_freq, "MHz", "memory clock"),
+    ] {
+        put(out, &named.key(key), value, unit, &label(what));
+    }
 }
 
 // (folders laid out as Linux names them: "intel-rapl:0" is no name on Windows)
@@ -906,6 +997,317 @@ mod tests {
         assert!(linux.read_at(SLOW_FRESH - 1.0).contains_key(&key));
         assert!(!linux.read_at(SLOW_FRESH + 2.0).contains_key(&key)); // (its thread hangs)
         linux.close();
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    // -- more than one graphics card ----------------------------------------------------
+
+    const GIB: i128 = 1 << 30;
+
+    /// A graphics card as the kernel lists it: `card<number>` with its PCI device (`vendor`,
+    /// the driver and slot in its uevent), awake.
+    fn card(root: &Path, number: u32, vendor: &str, driver: &str, slot: &str) -> PathBuf {
+        let card = root.join(format!("sys/class/drm/card{number}"));
+        let device = card.join("device");
+        std::fs::create_dir_all(device.join("power")).unwrap();
+        std::fs::write(device.join("vendor"), format!("{vendor}\n")).unwrap();
+        std::fs::write(device.join("device"), "0x744c\n").unwrap();
+        let uevent = format!("DRIVER={driver}\nPCI_SLOT_NAME={slot}\n");
+        std::fs::write(device.join("uevent"), uevent).unwrap();
+        sleeps(&card, false);
+        card
+    }
+
+    /// Files of a card, relative to its folder.
+    fn files(card: &Path, files: &[(&str, String)]) {
+        for (file, text) in files {
+            let path = card.join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, format!("{text}\n")).unwrap();
+        }
+    }
+
+    /// The card's hwmon chip is `hwmon<n>`.
+    fn owns(card: &Path, hwmon: u32) {
+        std::fs::create_dir_all(card.join(format!("device/hwmon/hwmon{hwmon}"))).unwrap();
+    }
+
+    fn sleeps(card: &Path, asleep: bool) {
+        let status = if asleep { "suspended" } else { "active" };
+        std::fs::write(card.join("device/power/runtime_status"), status).unwrap();
+    }
+
+    /// An AMD card with its chip: the load, the video memory (`used` of `total` GiB) and the
+    /// chip's temperatures (edge, junction, memory), fan, power and clocks, all from `base`.
+    fn amd(root: &Path, number: u32, slot: &str, hwmon: u32, used: i128, total: i128, base: i128) {
+        let card = card(root, number, "0x1002", "amdgpu", slot);
+        files(
+            &card,
+            &[
+                ("device/gpu_busy_percent", format!("{base}")),
+                ("device/mem_info_vram_used", format!("{}", used * GIB)),
+                ("device/mem_info_vram_total", format!("{}", total * GIB)),
+            ],
+        );
+        owns(&card, hwmon);
+        let temps = [base * 1000, (base + 7) * 1000, (base + 15) * 1000].map(|t| t.to_string());
+        let power = format!("{}", base * 2_000_000);
+        let (clock, memory) = (
+            format!("{}", base * 50_000_000),
+            format!("{}", base * 20_000_000),
+        );
+        let fan = format!("{}", base * 30);
+        chip(
+            root,
+            hwmon,
+            "amdgpu",
+            &[
+                ("temp1_input", &temps[0]),
+                ("temp1_label", "edge"),
+                ("temp2_input", &temps[1]),
+                ("temp2_label", "junction"),
+                ("temp3_input", &temps[2]),
+                ("temp3_label", "mem"),
+                ("fan1_input", &fan),
+                ("pwm1", "102"),
+                ("power1_average", &power),
+                ("freq1_input", &clock),
+                ("freq1_label", "sclk"),
+                ("freq2_input", &memory),
+                ("freq2_label", "mclk"),
+            ],
+        );
+    }
+
+    fn adapter(name: &str, gib: u64, discrete: bool, slot: &str) -> Adapter {
+        Adapter {
+            name: name.into(),
+            memory: gib << 30,
+            discrete,
+            slot: slot.into(),
+        }
+    }
+
+    fn cards_source(
+        root: &Path,
+        prefer: &str,
+        library: Option<Arc<Nvml>>,
+        adapters: Vec<Adapter>,
+    ) -> LinuxSource {
+        let (opener, names): (Opener, Adapters) = (
+            Box::new(move || library.clone()),
+            Box::new(move || adapters.clone()),
+        );
+        LinuxSource::at(root, prefer, "auto", Wanted::default(), opener, names)
+    }
+
+    /// A text reading; "" where there is none.
+    fn text(readings: &Readings, key: &str) -> String {
+        match readings.get(key).map(|reading| &reading.value) {
+            Some(Value::Str(text)) => text.clone(),
+            _ => String::new(),
+        }
+    }
+
+    fn label(readings: &Readings, key: &str) -> String {
+        readings[key].label.clone()
+    }
+
+    /// NVIDIA's library as a test has it: one card at a PCI address, with every value.
+    struct OneCard(&'static str);
+
+    impl nvml::Api for OneCard {
+        fn init(&self) -> Option<i32> {
+            Some(0)
+        }
+        fn shutdown(&self) {}
+        fn count(&self) -> u32 {
+            1
+        }
+        fn handle_by_slot(&self, slot: &str) -> Option<nvml::Handle> {
+            (slot == self.0).then_some(1)
+        }
+        fn handle_by_index(&self, index: u32) -> Option<nvml::Handle> {
+            (index == 0).then_some(1)
+        }
+        fn temperature(&self, _: nvml::Handle) -> Option<u32> {
+            Some(54)
+        }
+        fn fan_speed(&self, _: nvml::Handle) -> Option<u32> {
+            Some(38)
+        }
+        fn fan_rpm(&self, _: nvml::Handle) -> Option<u32> {
+            Some(1240)
+        }
+        fn power(&self, _: nvml::Handle) -> Option<u32> {
+            Some(187_340)
+        }
+        fn utilization(&self, _: nvml::Handle) -> Option<(u32, u32)> {
+            Some((71, 0))
+        }
+        fn memory(&self, _: nvml::Handle) -> Option<(u64, u64, u64)> {
+            Some((12 << 30, 9 << 30, 3 << 30))
+        }
+        fn clock(&self, _: nvml::Handle, kind: i32) -> Option<u32> {
+            Some(if kind == nvml::CLOCK_GRAPHICS {
+                2610
+            } else {
+                10501
+            })
+        }
+    }
+
+    #[test]
+    fn a_second_amd_card_has_the_readings_the_chosen_one_has_as_gpu2() {
+        let root = machine("two-amd");
+        amd(&root, 0, "0000:03:00.0", 0, 2, 8, 37);
+        amd(&root, 1, "0000:0B:00.0", 1, 4, 16, 61);
+        let adapters = vec![
+            adapter("AMD Radeon RX 7600", 8, false, "0000:03:00.0"),
+            adapter("AMD Radeon RX 7900 XT", 16, false, "0000:0b:00.0"),
+        ];
+        // (the one with more memory of its own is chosen)
+        let mut linux = cards_source(&root, "", None, adapters.clone());
+        let readings = linux.read_at(0.0);
+        assert_eq!(value(&readings, "gpu.load"), Some(61.0));
+        assert_eq!(value(&readings, "gpu.temp"), Some(61.0));
+        let second = [
+            ("gpu2.load", 37.0, "GPU 2 load"),
+            ("gpu2.temp", 37.0, "GPU 2 temperature"),
+            ("gpu2.hotspot", 44.0, "GPU 2 hot spot"),
+            ("gpu2.mem.temp", 52.0, "GPU 2 memory temperature"),
+            ("gpu2.fan", 1110.0, "GPU 2 Fan"),
+            ("gpu2.fan.percent", 40.0, "GPU 2 fan speed"),
+            ("gpu2.power", 74.0, "GPU 2 power"),
+            ("gpu2.freq", 1850.0, "GPU 2 clock"),
+            ("gpu2.mem.freq", 740.0, "GPU 2 memory clock"),
+            ("gpu2.mem.used", 2048.0, "GPU 2 memory used"),
+            ("gpu2.mem.total", 8192.0, "GPU 2 memory"),
+            ("gpu2.mem.load", 25.0, "GPU 2 memory"),
+        ];
+        for (key, number, said) in second {
+            assert_eq!(value(&readings, key), Some(number), "{key}");
+            assert_eq!(label(&readings, key), said, "{key}");
+        }
+        // (the chip's own keys: the first chip's edge is the second card's)
+        assert_eq!(readings["gpu2.temp"].origin, "temp.amdgpu.edge");
+        assert_eq!(readings["gpu.temp"].origin, "temp.amdgpu.edge_2");
+        assert_eq!(text(&readings, "gpu2.name"), "Radeon RX 7600");
+        assert_eq!(label(&readings, "gpu2.name"), "GPU 2");
+        // (the chosen card's name is the hardware source's, and there is no third card)
+        assert!(!readings.contains_key("gpu.name"));
+        assert!(!readings.keys().any(|key| key.starts_with("gpu3.")));
+        // named, the other one is chosen: the first becomes gpu2
+        let mut linux = cards_source(&root, "7600", None, adapters);
+        let readings = linux.read_at(0.0);
+        assert_eq!(value(&readings, "gpu.load"), Some(37.0));
+        assert_eq!(value(&readings, "gpu2.load"), Some(61.0));
+        assert_eq!(value(&readings, "gpu2.mem.total"), Some(16384.0));
+        assert_eq!(text(&readings, "gpu2.name"), "Radeon RX 7900 XT");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn an_nvidia_card_beside_the_chosen_one_is_read_through_its_library_and_keeps_its_number() {
+        let root = machine("nvidia-amd");
+        let nvidia = card(&root, 0, "0x10de", "nvidia", "0000:01:00.0");
+        amd(&root, 1, "0000:0c:00.0", 2, 1, 8, 40);
+        let intel = card(&root, 2, "0x8086", "i915", "0000:00:02.0");
+        files(&intel, &[("gt_cur_freq_mhz", "1150".into())]);
+        let adapters = vec![
+            adapter("NVIDIA GeForce RTX 4070", 0, true, "0000:01:00.0"),
+            adapter("AMD Radeon RX 7600", 8, false, "0000:0c:00.0"),
+            adapter("Intel(R) UHD Graphics 770", 0, false, "0000:00:02.0"),
+        ];
+        let library = || Some(Nvml::of(Box::new(OneCard("0000:01:00.0"))));
+        // NVIDIA's first: the AMD card is gpu2, Intel's gpu3
+        let mut linux = cards_source(&root, "", library(), adapters.clone());
+        let readings = linux.read_at(0.0);
+        assert_eq!(value(&readings, "gpu.load"), Some(71.0));
+        assert_eq!(value(&readings, "gpu2.load"), Some(40.0));
+        assert_eq!(value(&readings, "gpu2.mem.used"), Some(1024.0));
+        assert_eq!(value(&readings, "gpu3.freq"), Some(1150.0));
+        assert_eq!(label(&readings, "gpu3.freq"), "GPU 3 clock");
+        assert_eq!(text(&readings, "gpu3.name"), "UHD Graphics 770");
+        // the AMD card named: the NVIDIA card is gpu2, all of what its library tells
+        let mut linux = cards_source(&root, "radeon", library(), adapters);
+        let readings = linux.read_at(0.0);
+        assert_eq!(value(&readings, "gpu.load"), Some(40.0));
+        let second = [
+            ("gpu2.temp", 54.0, "GPU 2 temperature"),
+            ("gpu2.fan", 1240.0, "GPU 2 Fan"),
+            ("gpu2.fan.percent", 38.0, "GPU 2 fan speed"),
+            ("gpu2.power", 187.34, "GPU 2 power"),
+            ("gpu2.load", 71.0, "GPU 2 load"),
+            ("gpu2.mem.load", 25.0, "GPU 2 memory"),
+            ("gpu2.mem.used", 3072.0, "GPU 2 memory used"),
+            ("gpu2.mem.total", 12288.0, "GPU 2 memory"),
+            ("gpu2.freq", 2610.0, "GPU 2 clock"),
+            ("gpu2.mem.freq", 10501.0, "GPU 2 memory clock"),
+        ];
+        for (key, number, said) in second {
+            assert_eq!(value(&readings, key), Some(number), "{key}");
+            assert_eq!(label(&readings, key), said, "{key}");
+        }
+        assert_eq!(readings["gpu2.temp"].origin, "temp.nvidia.gpu");
+        assert_eq!(value(&readings, "temp.nvidia.gpu"), Some(54.0));
+        assert_eq!(text(&readings, "gpu2.name"), "GeForce RTX 4070");
+        assert_eq!(value(&readings, "gpu3.freq"), Some(1150.0));
+        // the NVIDIA card goes to sleep: no readings of it, and Intel's stays gpu3
+        sleeps(&nvidia, true);
+        for now in [1.0, RESCAN_SECONDS + 1.0] {
+            let readings = linux.read_at(now);
+            let second: Vec<&String> = readings
+                .keys()
+                .filter(|key| key.starts_with("gpu2.") && *key != "gpu2.name")
+                .collect();
+            assert!(second.is_empty(), "{second:?}");
+            assert_eq!(value(&readings, "gpu.load"), Some(40.0));
+            assert_eq!(value(&readings, "gpu3.freq"), Some(1150.0));
+        }
+        assert!(!linux.status().nvml); // (the library is not asked while it sleeps)
+        sleeps(&nvidia, false);
+        let readings = linux.read_at(2.0 * RESCAN_SECONDS + 2.0);
+        assert_eq!(value(&readings, "gpu2.load"), Some(71.0));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn an_intel_card_beside_an_amd_one_has_its_power_from_its_energy_counter() {
+        let root = machine("intel-amd");
+        amd(&root, 0, "0000:03:00.0", 0, 2, 8, 37);
+        let arc = card(&root, 1, "0x8086", "xe", "0000:04:00.0");
+        files(
+            &arc,
+            &[
+                ("lmem_total_bytes", format!("{}", 4 * GIB)),
+                ("device/tile0/gt0/freq0/cur_freq", "2000".into()),
+            ],
+        );
+        owns(&arc, 1);
+        let energy = chip(
+            &root,
+            1,
+            "xe",
+            &[
+                ("energy1_input", "1000000"),
+                ("temp1_input", "48500"),
+                ("temp1_label", "pkg"),
+            ],
+        )
+        .join("energy1_input");
+        let mut linux = cards_source(&root, "", None, Vec::new());
+        let readings = linux.read_at(0.0);
+        // (the AMD card has more memory of its own: it is chosen)
+        assert_eq!(value(&readings, "gpu.load"), Some(37.0));
+        assert_eq!(value(&readings, "gpu2.temp"), Some(48.5));
+        assert_eq!(value(&readings, "gpu2.freq"), Some(2000.0));
+        assert!(!readings.contains_key("gpu2.power")); // (one count is no power yet)
+        assert!(!readings.contains_key("gpu2.load") && !readings.contains_key("gpu2.name"));
+        std::fs::write(&energy, "31000000\n").unwrap();
+        let readings = linux.read_at(2.0);
+        assert_eq!(value(&readings, "gpu2.power"), Some(15.0));
+        assert_eq!(value(&readings, "gpu.power"), Some(74.0));
         std::fs::remove_dir_all(&root).unwrap();
     }
 }
