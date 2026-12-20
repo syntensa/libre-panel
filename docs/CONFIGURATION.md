@@ -163,7 +163,8 @@ dark_on_quit = false           # true: black and its light off when Libre Panel 
                                # at the next start; Turing 3.5" and UsbPCMonitor turn their
                                # screen off too
 dark_on_sleep = true           # dark while the computer sleeps (Windows; Linux with logind),
-                               # lit when it wakes
+                               # lit when it wakes (a panel not back on the bus yet is
+                               # waited for, as one unplugged while Libre Panel runs)
 night = false                  # true: a brightness of its own at night, from night_from to
 night_from = "22:00"           # night_to (over midnight too); 0 is dark. brightness holds
 night_to = "07:00"             # the rest of the day. "sunset" and "sunrise": the sun's at

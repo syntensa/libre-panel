@@ -17,7 +17,7 @@ use crate::base::{tf, Counters, DeviceError, Result};
 use crate::driver::{Driver, Region};
 use crate::models::{PanelModel, MODELS};
 use crate::turzx_packet::{now_stamp, wall_clock, Stamp, Transport};
-use crate::usb_link::{self, UsbIo};
+use crate::usb_link::{self, UsbError, UsbIo};
 
 pub const PROTOCOL: &str = "usb-lianli";
 pub const VENDOR_ID: u16 = 0x1CBE;
@@ -103,6 +103,22 @@ pub fn clock_args(now: [u32; 6], mode: u8) -> [u8; 8] {
     ]
 }
 
+/// in_use_hint: why a Lian Li screen cannot be opened, in the usual words (access_hint), but on
+/// Windows for one another program has open: that is L-Connect, Lian Li's own program, where it
+/// runs (it drives the HydroShift II coolers too), not the TURZX app.
+pub fn in_use_hint(error: &UsbError) -> Option<String> {
+    hint_on(error, cfg!(windows))
+}
+
+fn hint_on(error: &UsbError, windows: bool) -> Option<String> {
+    if windows && matches!(error, UsbError::Busy | UsbError::Denied) {
+        return Some(lp_i18n::t(
+            "the panel is in use by another program, usually L-Connect. Quit it and try again.",
+        ));
+    }
+    usb_link::access_hint(error)
+}
+
 /// A Lian Li screen (LianLiDisplay).
 pub struct LianLi {
     pub model: Option<&'static PanelModel>,
@@ -124,29 +140,25 @@ impl LianLi {
         }
     }
 
-    /// open on the screen of the model's product id on the bus.
+    /// open on the screen of the model's product id on the bus. One that is not there (as
+    /// for a moment after the PC woke, before it is back on the bus) is said by its name, not
+    /// as a TURZX panel; one another program has open, as such (in_use_hint).
     pub fn open(&mut self) -> Result<()> {
         let Some(model) = self.model.or_else(present_model) else {
             return Err(DeviceError(lp_i18n::t("no Lian Li screen on the USB bus")));
         };
         self.model = Some(model);
         let pid = model.usb_ids[0].1;
-        let found = usb_link::find(VENDOR_ID, &[pid])?;
-        if found.is_empty() {
-            return Err(DeviceError(lp_i18n::t(
-                "no Turing/TURZX USB panel found. Is it plugged in, and is the TURZX app closed? \
-                 (it holds the device exclusively)",
-            )));
-        }
-        let (io, _) = usb_link::take(VENDOR_ID, &[pid], &model.label()).map_err(|e| {
-            if e.0.starts_with("another panel") {
-                DeviceError(lp_i18n::t(
-                    "the panel is in use by another panel of Libre Panel",
-                ))
-            } else {
-                e
-            }
-        })?;
+        let (io, _) = usb_link::take_with(VENDOR_ID, &[pid], &model.label(), &in_use_hint)
+            .map_err(|e| {
+                if e.0.starts_with("another panel") {
+                    DeviceError(lp_i18n::t(
+                        "the panel is in use by another panel of Libre Panel",
+                    ))
+                } else {
+                    e
+                }
+            })?;
         self.open_on(Box::new(io))
     }
 
@@ -159,9 +171,11 @@ impl LianLi {
                 return Err(DeviceError(lp_i18n::t("no Lian Li screen on the USB bus")));
             }
         };
-        if let Err(e) = usb_link::claim(io.as_mut(), &[0]) {
+        if let Err(e) = io.claim(&[0]) {
             io.release();
-            return Err(e);
+            return Err(DeviceError(
+                in_use_hint(&e).unwrap_or_else(|| format!("cannot open the panel: {e}")),
+            ));
         }
         if !io.interfaces().iter().any(|i| i.number == 0) {
             io.release();
@@ -302,11 +316,12 @@ impl Drop for LianLi {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
 
     use super::*;
     use crate::models::find_model;
-    use crate::turzx_packet::packet;
+    use crate::turzx_packet::{packet, PACKET};
     use crate::usb_link::{EndpointInfo, InterfaceInfo, UsbError, UsbResult};
 
     /// The moment the tests tell: 2026-10-30 05:19:47, the reference's own capture.
@@ -319,11 +334,24 @@ mod tests {
     }
 
     /// A screen the tests make up: what was written to it, the packets it answers (all but
-    /// those `silent` names, by their place among the writes).
+    /// those `silent` names, by their place among the writes), and whether it is gone from the
+    /// bus (a handle of before the PC slept: every transfer fails).
     struct Made {
         written: Arc<Mutex<Vec<Vec<u8>>>>,
         waiting: usize,
         silent: Vec<usize>,
+        gone: Arc<AtomicBool>,
+    }
+
+    impl Made {
+        fn new(written: &Arc<Mutex<Vec<Vec<u8>>>>, silent: Vec<usize>) -> Made {
+            Made {
+                written: Arc::clone(written),
+                waiting: 0,
+                silent,
+                gone: Arc::default(),
+            }
+        }
     }
 
     impl UsbIo for Made {
@@ -346,6 +374,9 @@ mod tests {
             Ok(())
         }
         fn write(&mut self, _: u8, data: &[u8], _: u64) -> UsbResult<()> {
+            if self.gone.load(Ordering::Relaxed) {
+                return Err(UsbError::Other("the device is gone".into()));
+            }
             let mut written = self.written.lock().unwrap();
             if !self.silent.contains(&written.len()) {
                 self.waiting += 1;
@@ -354,6 +385,9 @@ mod tests {
             Ok(())
         }
         fn read(&mut self, _: u8, _: usize, _: u64) -> UsbResult<Vec<u8>> {
+            if self.gone.load(Ordering::Relaxed) {
+                return Err(UsbError::Other("the device is gone".into()));
+            }
             if self.waiting == 0 {
                 return Err(UsbError::Timeout);
             }
@@ -381,11 +415,7 @@ mod tests {
     /// The packets written as `model` was opened, the screen answering all but `silent`.
     fn opened(model: &str, silent: Vec<usize>) -> (Result<()>, Vec<Vec<u8>>) {
         let written = Arc::new(Mutex::new(Vec::new()));
-        let io = Made {
-            written: Arc::clone(&written),
-            waiting: 0,
-            silent,
-        };
+        let io = Made::new(&written, silent);
         let mut screen = LianLi::new(find_model(model));
         screen.stamp = stamp;
         screen.local_now = at_capture;
@@ -464,17 +494,103 @@ mod tests {
     #[test]
     fn without_a_time_the_8_8_is_opened_without_it() {
         let written = Arc::new(Mutex::new(Vec::new()));
-        let io = Made {
-            written: Arc::clone(&written),
-            waiting: 0,
-            silent: Vec::new(),
-        };
+        let io = Made::new(&written, Vec::new());
         let mut screen = LianLi::new(find_model("lianli-universal-8.8"));
         screen.stamp = stamp;
         screen.local_now = || None;
         assert!(screen.open_on(Box::new(io)).is_ok());
         let packets = written.lock().unwrap().clone();
         assert_eq!(packets[2], command(CMD_STOP_CLOCK, &[0]));
+    }
+
+    /// The PC slept (issue #96): the handle of before fails, the screen is let go (the main
+    /// loop does so and opens the panel again with growing pauses), and the screen back on the
+    /// bus, answers of before the sleep left in it, is opened anew with the whole opening it
+    /// gets at every start (Sync, StopPlay, the time, StopClock, the cleared PNG layer, the
+    /// frame rate) before its light and its pictures go again: its own clock of the sleep gives
+    /// way to them as at Libre Panel's start. Nothing else is sent.
+    #[test]
+    fn after_the_pc_slept_the_screen_back_on_the_bus_is_opened_anew_before_its_pictures() {
+        let model = find_model("lianli-universal-8.8").unwrap();
+        let size = (model.native_width as usize, model.native_height as usize);
+        let frame = Image::blank(Mode::RGB, size.0, size.1);
+        // (a JPEG wants libjpeg, loaded where it runs: LP_LIBJPEG; without it, no pictures)
+        let pictures = jpeg(&frame).is_ok();
+        let made = |written: &Arc<Mutex<Vec<Vec<u8>>>>| {
+            let mut screen = LianLi::new(Some(model));
+            screen.stamp = stamp;
+            screen.local_now = at_capture;
+            let io = Made::new(written, Vec::new());
+            let gone = Arc::clone(&io.gone);
+            (screen, io, gone)
+        };
+        let before = Arc::new(Mutex::new(Vec::new()));
+        let (mut screen, io, gone) = made(&before);
+        screen.open_on(Box::new(io)).unwrap();
+        screen.set_brightness(70).unwrap();
+        if pictures {
+            screen.show(&frame, None).unwrap();
+        }
+        // asleep: gone from the bus; the handle of before fails, and the screen is let go
+        gone.store(true, Ordering::Relaxed);
+        let failed = screen.set_brightness(70).unwrap_err();
+        assert!(failed.0.contains("the device is gone"), "{failed}");
+        if pictures {
+            let failed = screen.show(&frame, None).unwrap_err();
+            assert!(failed.0.contains("the device is gone"), "{failed}");
+            assert_eq!(screen.counters().usb_errors, 1);
+        }
+        screen.close();
+        assert!(screen.show(&frame, None).is_err()); // (not open: nothing goes)
+        // awake: back on the bus, two answers of before the sleep still in it
+        let after = Arc::new(Mutex::new(Vec::new()));
+        let (mut screen, mut io, _) = made(&after);
+        io.waiting = 2;
+        screen.open_on(Box::new(io)).unwrap();
+        screen.set_brightness(70).unwrap();
+        if pictures {
+            screen.show(&frame, None).unwrap();
+        }
+        let packets = after.lock().unwrap().clone();
+        let head = |packet: &Vec<u8>| packet[..PACKET].to_vec();
+        let length = |packet: &Vec<u8>| ((packet.len() - PACKET) as u32).to_be_bytes();
+        assert_eq!(packets.len(), 7 + usize::from(pictures));
+        assert_eq!(
+            packets[..4],
+            [
+                command(CMD_SYNC, &[]),
+                command(CMD_STOP_MEDIA, &[]),
+                command(CMD_SET_CLOCK, &clock_args(at_capture().unwrap(), CLOCK_ONLY)),
+                command(CMD_STOP_CLOCK, &[0]),
+            ]
+        );
+        assert_eq!(head(&packets[4]), command(CMD_PNG, &length(&packets[4])));
+        assert_eq!(packets[5..7], [command(CMD_FRAME_RATE, &[30]), command(CMD_BRIGHTNESS, &[70])]);
+        if pictures {
+            assert_eq!(head(&packets[7]), command(CMD_JPEG, &length(&packets[7])));
+        }
+        // (before the sleep it was opened the same way)
+        let first = before.lock().unwrap().clone();
+        assert_eq!(first[..7], packets[..7]);
+    }
+
+    /// A Lian Li screen another program has open is said so; on Windows it is L-Connect that
+    /// usually holds it (the panel test takes the screen from Libre Panel's own loop first:
+    /// issue #96's was "access denied" all the same), not the TURZX app the other makers'
+    /// hint names.
+    #[test]
+    fn a_screen_another_program_holds_is_said_so_with_l_connect_named_on_windows() {
+        for error in [UsbError::Busy, UsbError::Denied] {
+            let said = hint_on(&error, true).unwrap();
+            assert!(said.starts_with("the panel is in use by another program"));
+            assert!(said.contains("L-Connect") && !said.contains("TURZX"), "{said}");
+        }
+        // (elsewhere the usual words; and no hint for a timeout)
+        assert_eq!(
+            hint_on(&UsbError::Busy, false),
+            usb_link::access_hint(&UsbError::Busy)
+        );
+        assert_eq!(hint_on(&UsbError::Timeout, true), None);
     }
 
     /// The zone's time now is a real date and time.

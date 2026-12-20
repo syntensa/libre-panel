@@ -65,6 +65,8 @@ pub struct PanelService {
     ending: Arc<AtomicU8>,
     /// the loop stopped for the computer's sleep: it starts again as it wakes
     asleep: AtomicBool,
+    /// it showed on a panel as the computer went to sleep: the panel is waited for as it wakes
+    slept_on_panel: AtomicBool,
     error: Arc<Mutex<String>>,
     status: Arc<Mutex<RunStatus>>,
 }
@@ -98,6 +100,7 @@ impl PanelService {
             before: AtomicBool::new(false),
             ending: Arc::default(),
             asleep: AtomicBool::new(false),
+            slept_on_panel: AtomicBool::new(false),
             error: Arc::default(),
             status: Arc::default(),
         }
@@ -120,6 +123,12 @@ impl PanelService {
     }
 
     pub fn start(&self) {
+        self.start_with(false);
+    }
+
+    /// start; `on_panel`: a panel was in use as the computer went to sleep, and one that is not
+    /// back yet as it wakes is waited for, not replaced by the PNG file (`driver = "auto"`).
+    fn start_with(&self, on_panel: bool) {
         if self.held.load(Ordering::Relaxed) {
             say("the panel test has the panel: the panel starts after it");
             return;
@@ -130,14 +139,18 @@ impl PanelService {
         if (loops.running.as_ref()).is_some_and(|r| !r.done.load(Ordering::Relaxed)) {
             return;
         }
+        // an old loop that still has the panel's port: the new one waits until it lets go
+        let mut before = None;
         if let Some(lingering) = loops.lingering.take() {
-            // (it still has the panel's port)
-            if !wait_for(&lingering.done, LINGER_S) {
+            if wait_for(&lingering.done, LINGER_S) {
+                let _ = lingering.thread.join();
+            } else {
+                // (the new loop starts as soon as it ends: a sleep the computer went into in
+                // the middle of the loop's stop leaves one so)
                 say("the old panel loop still runs; the panel starts after it");
+                before = Some(Arc::clone(&lingering.done));
                 loops.lingering = Some(lingering);
-                return;
             }
-            let _ = lingering.thread.join();
         }
         self.paused.store(false, Ordering::Relaxed);
         let (stop, done) = (
@@ -152,11 +165,14 @@ impl PanelService {
             error: Arc::clone(&self.error),
             status: Arc::clone(&self.status),
             stop: Arc::clone(&stop),
+            on_panel,
         };
         let ended = Arc::clone(&done);
         let thread = std::thread::Builder::new().name("panel".into());
         let thread = thread.spawn(move || {
-            work.run();
+            if after_old_loop(before.as_deref(), &work.stop) {
+                work.run();
+            }
             ended.store(true, Ordering::Relaxed);
         });
         match thread {
@@ -253,6 +269,9 @@ impl PanelService {
         if !self.running() || self.paused() {
             return false;
         }
+        // (what it showed on: its loop forgets that as it ends)
+        let on_panel = self.status.lock().is_ok_and(|status| status.on_panel);
+        self.slept_on_panel.store(on_panel, Ordering::Relaxed);
         self.ending.store(Ending::Sleep.number(), Ordering::Relaxed);
         self.asleep.store(true, Ordering::Relaxed);
         self.halt();
@@ -260,12 +279,16 @@ impl PanelService {
         true
     }
 
-    /// wake: the computer woke: the loop that stopped for its sleep starts again (whether).
+    /// wake: the computer woke: the loop that stopped for its sleep starts again (whether). A
+    /// panel it showed on is waited for, as one that went away while it ran: a USB screen comes
+    /// back on the bus some seconds after the computer woke, often after the loop's first try,
+    /// and with `driver = "auto"` the PNG file would take its place until then, why it does not
+    /// open again unsaid (issue #96).
     pub fn wake(&self) -> bool {
         if !self.asleep.swap(false, Ordering::Relaxed) {
             return false;
         }
-        self.start();
+        self.start_with(self.slept_on_panel.swap(false, Ordering::Relaxed));
         true
     }
 
@@ -549,6 +572,23 @@ struct Work {
     error: Arc<Mutex<String>>,
     status: Arc<Mutex<RunStatus>>,
     stop: Arc<AtomicBool>,
+    /// a panel was in use as the computer went to sleep: it is waited for
+    on_panel: bool,
+}
+
+/// Whether a new loop may run: at once where no `old` loop still has the panel, else once that
+/// has ended (its `done`), never two loops on one panel; false where it is stopped first.
+fn after_old_loop(old: Option<&AtomicBool>, stop: &AtomicBool) -> bool {
+    let Some(old) = old else {
+        return !stop.load(Ordering::Relaxed);
+    };
+    while !old.load(Ordering::Relaxed) {
+        if stop.load(Ordering::Relaxed) {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    !stop.load(Ordering::Relaxed)
 }
 
 impl Work {
@@ -568,6 +608,9 @@ impl Work {
             let company = Arc::clone(&self.company);
             match MainLoop::with(home, asked, company, false, Arc::clone(&self.status)) {
                 Ok(mut made) => {
+                    if self.on_panel {
+                        made.waits_for_panel();
+                    }
                     self.error("");
                     let ending = || Ending::of(self.ending.load(Ordering::Relaxed));
                     // (a bug in a frame must not leave the panel standing still for good: the
@@ -1111,7 +1154,8 @@ impl BackgroundApp {
 
     /// The tests' way to the controls, until the app's server is here: lines on the standard
     /// input (`shortcut ACTION`, `press ACTION` as if its keys were pressed, `pause`,
-    /// `resume`, `restart`, `state`: the snapshot as a line of JSON on the standard output).
+    /// `resume`, `restart`, `sleep` and `wake` as the computer's (winsession.rs, logind.rs),
+    /// `state`: the snapshot as a line of JSON on the standard output).
     pub fn follow_input(self: &Arc<BackgroundApp>) {
         let app = Arc::clone(self);
         let thread = std::thread::Builder::new().name("control".into());
@@ -1123,6 +1167,16 @@ impl BackgroundApp {
                     ("press", action) => app.hotkeys.press(action),
                     ("pause", _) => app.panel.pause(),
                     ("resume", _) => app.panel.resume(),
+                    ("sleep", _) => {
+                        if app.panel.sleep() {
+                            say("the computer went to sleep; the panel stopped until it wakes");
+                        }
+                    }
+                    ("wake", _) => {
+                        if app.panel.wake() {
+                            say("the computer woke; the panel starts again");
+                        }
+                    }
                     ("restart", _) => {
                         if let Err(why) = app.panel.restart() {
                             say(&why);
@@ -1136,5 +1190,33 @@ impl BackgroundApp {
                 }
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A new loop runs once the old one that still has the panel has ended, never beside it,
+    /// and not at all where it is stopped meanwhile: an old loop that ended long after the
+    /// new one was asked for (as after a sleep the computer went into in the middle of the
+    /// loop's stop) left the panel dark, nothing starting a loop after it.
+    #[test]
+    fn a_new_loop_runs_once_the_old_one_has_let_the_panel_go() {
+        let (old, stop) = (Arc::new(AtomicBool::new(false)), AtomicBool::new(false));
+        assert!(after_old_loop(None, &stop));
+        let ends = Arc::clone(&old);
+        let ending = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            ends.store(true, Ordering::Relaxed);
+        });
+        let asked = Instant::now();
+        assert!(after_old_loop(Some(&old), &stop));
+        assert!(asked.elapsed() >= Duration::from_millis(150));
+        ending.join().unwrap();
+        // (stopped while it waits: it does not run)
+        let (old, stop) = (AtomicBool::new(false), AtomicBool::new(true));
+        assert!(!after_old_loop(Some(&old), &stop));
+        assert!(!after_old_loop(None, &stop));
     }
 }

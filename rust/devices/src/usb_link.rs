@@ -106,8 +106,8 @@ pub fn access_hint(error: &UsbError) -> Option<String> {
         *error == UsbError::Denied || text.contains("access") || text.contains("permission");
     if cfg!(windows) && (busy || denied) {
         return Some(lp_i18n::t(
-            "the panel is in use by another program, usually the TURZX app. Quit it (tray icon -> \
-             Exit) and try again.",
+            "the panel is in use by another program, usually the app of its maker. Quit it (tray \
+             icon -> Exit) and try again.",
         ));
     }
     if busy {
@@ -298,6 +298,27 @@ pub fn present(vendor: u16, products: &[u16]) -> Option<u16> {
 /// take: the first such device that no panel of this process has open, taken for this one and
 /// opened: the device, its product id and its place (left again by its release).
 pub fn take(vendor: u16, products: &[u16], label: &str) -> Result<(NusbIo, u16)> {
+    take_with(vendor, products, label, &access_hint)
+}
+
+/// take, a device that cannot be opened said with `hint`'s words where it has some (a
+/// maker's screen another program holds: its maker's program named), else as it failed.
+pub fn take_with(
+    vendor: u16,
+    products: &[u16],
+    label: &str,
+    hint: &dyn Fn(&UsbError) -> Option<String>,
+) -> Result<(NusbIo, u16)> {
+    let refused = |e: &UsbError| {
+        DeviceError(hint(e).unwrap_or_else(|| format!("cannot open the panel: {e}")))
+    };
+    // (the tests' bus has none to open: one it says another program holds is refused so)
+    if products
+        .iter()
+        .any(|&product| crate::testbus::held(vendor, product) == Some(true))
+    {
+        return Err(refused(&UsbError::Busy));
+    }
     let found = find(vendor, products)?;
     if found.is_empty() {
         return Err(DeviceError(tf(
@@ -314,9 +335,7 @@ pub fn take(vendor: u16, products: &[u16], label: &str) -> Result<(NusbIo, u16)>
             Ok(io) => Ok((io, candidate.product_id)),
             Err(e) => {
                 leave_place(&place);
-                Err(DeviceError(
-                    access_hint(&e).unwrap_or_else(|| format!("cannot open the panel: {e}")),
-                ))
+                Err(refused(&e))
             }
         };
     }
@@ -326,11 +345,40 @@ pub fn take(vendor: u16, products: &[u16], label: &str) -> Result<(NusbIo, u16)>
     )))
 }
 
+/// Windows' ERROR_ACCESS_DENIED: what opening a device another handle has open ends in, as
+/// WinUSB lets one program have a device at a time
+const WINDOWS_ACCESS_DENIED: u32 = 5;
+/// Windows' ERROR_SHARING_VIOLATION: the same, the other program having opened it unshared
+const WINDOWS_SHARING_VIOLATION: u32 = 32;
+
 fn usb_error(e: nusb::Error) -> UsbError {
-    match e.kind() {
+    refusal(e.kind(), e.os_error(), cfg!(windows), e.to_string())
+}
+
+/// What an error of nusb's (its `kind`, the system's number `os_error` and its `text`) is to
+/// the drivers. On Windows (`windows`) a device another program has open is refused with
+/// "access denied" (or a sharing violation), which nusb counts as no kind of its own: it is a
+/// device in use there, as the TURZX app or the maker's own program holds it (issue #96's
+/// panel test of a Lian Li 8.8", which Libre Panel had let go: "failed to open device (error
+/// 5)").
+pub fn refusal(
+    kind: nusb::ErrorKind,
+    os_error: Option<u32>,
+    windows: bool,
+    text: String,
+) -> UsbError {
+    match kind {
         nusb::ErrorKind::Busy => UsbError::Busy,
         nusb::ErrorKind::PermissionDenied => UsbError::Denied,
-        _ => UsbError::Other(e.to_string()),
+        _ if windows
+            && matches!(
+                os_error,
+                Some(WINDOWS_ACCESS_DENIED | WINDOWS_SHARING_VIOLATION)
+            ) =>
+        {
+            UsbError::Busy
+        }
+        _ => UsbError::Other(text),
     }
 }
 
@@ -731,6 +779,34 @@ impl Screen {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Opening a device another program has open is refused on Windows with "access denied"
+    /// (error 5) or a sharing violation (32), which nusb counts as no kind of its own: a device
+    /// in use there, said so by the hint (issue #96's panel test said "failed to open device
+    /// (error 5)"). Elsewhere the same number is no such answer.
+    #[test]
+    fn windows_access_denied_on_opening_is_a_device_in_use() {
+        let refused = |os_error, windows| {
+            let text = format!("failed to open device (error {os_error})");
+            refusal(nusb::ErrorKind::Other, Some(os_error), windows, text)
+        };
+        assert_eq!(refused(5, true), UsbError::Busy);
+        assert_eq!(refused(32, true), UsbError::Busy);
+        assert_eq!(
+            refused(5, false),
+            UsbError::Other("failed to open device (error 5)".into())
+        );
+        assert_eq!(
+            refused(2, true),
+            UsbError::Other("failed to open device (error 2)".into())
+        );
+        let busy = refusal(nusb::ErrorKind::Busy, None, false, String::new());
+        let denied = refusal(nusb::ErrorKind::PermissionDenied, Some(13), false, String::new());
+        assert_eq!((busy, denied), (UsbError::Busy, UsbError::Denied));
+        // (in use is what the hint says on Windows, whoever holds it)
+        let hint = access_hint(&refused(5, true)).expect("a hint");
+        assert!(hint.starts_with("the panel is in use by another program"), "{hint}");
+    }
 
     /// A control transfer to an interface goes through that interface, one to an endpoint
     /// through the interface it belongs to, any other through the lowest claimed, whatever

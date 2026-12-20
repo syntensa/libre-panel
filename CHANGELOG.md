@@ -56,6 +56,32 @@
   Hongtai screens' USB ids was there but could not be opened (on Windows: Libre Panel or the
   panel's own program holds it already), the doctor and the log said only that no TURZX USB
   panel was found. They now say why that port did not open (`cannot open COM3: …`).
+- **The panel shown on as the computer went to sleep is waited for as it wakes** (#96). A Lian
+  Li Universal Screen 8.8" stayed dark after the PC slept, its owner reports. Libre Panel lets
+  the panel go as the computer goes to sleep and opens it again as it wakes, with the whole
+  opening it gets at every start (on the 8.8" StopClock, as L-Connect sends it, all that is
+  known to take it from its own clock back to pictures). A USB screen comes back on the bus
+  some seconds after the computer woke, often after that first try, and with `driver = "auto"`
+  (the default) the PNG file then took the panel's place, writing a PNG picture of each frame
+  and looking for a panel every 5 seconds without a word of why each try failed (the log had
+  the first reason alone, the app said it showed on the PNG file). The panel is now waited for
+  as one unplugged while Libre Panel runs, *waiting* in the app with the reason: tried again
+  after 1, 2, 5, 10 and then every 30 seconds, each new reason in the log (`panel still not
+  available: …`), and *panel connected* once it is back. Where the computer went to sleep in
+  the middle of the loop's stop (Windows waits about two seconds) and the old loop let the
+  panel go more than 30 seconds after the wake, no loop started after it and the panel stayed
+  dark until Libre Panel was restarted; the new one now starts as soon as the old one is done.
+- **A USB screen another program holds is said so** (#96). On Windows the system refuses a
+  screen another program has open ("access denied"), and the log and the panel test said
+  `cannot open the panel: failed to open device (error 5)`: so did the panel test of the 8.8"
+  above, though Libre Panel had let the screen go for it. They now say that the panel is in
+  use by another program: for a Lian Li screen usually L-Connect (it drives the HydroShift II
+  coolers too), for the other makers' screens usually the app of its maker, where on Windows
+  it named the TURZX app, which drives none of them. With no model
+  chosen, a screen of another maker that is there but does not open is said with its own
+  reason, not as "no Turing/TURZX USB panel found", as #92 did for the Hongtai ports; a Lian
+  Li screen chosen that is not on the bus is said by its name. `libre-panel doctor` asks first
+  to close the panel maker's app (TURZX, L-Connect …), not the TURZX app alone.
 - **A theme of your own in a collection can be shared too** (#90). A theme whose `theme.json`
   names a `collection` (one written by hand or by an AI, which the format allows) went into
   that collection's group at the end of *Start → Themes*, where the cards had no globe, so it

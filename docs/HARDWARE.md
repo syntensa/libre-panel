@@ -490,6 +490,27 @@ time, it is opened as before. From the same
 light ring below; its owner saw it keep the time on an 8.8" (issue #65). The 9.2" and the
 HydroShift screens are not told the time: nothing is known of their clock.
 
+**After the PC slept** (issue #96). Libre Panel lets the screen go as the PC goes to sleep (a
+black picture and its light at 0 first, where *Dark while the computer sleeps* is on) and opens
+it again as the PC wakes, with the same opening as at every start: Sync, StopPlay, the time on
+the 8.8", StopClock, the cleared PNG layer, the frame rate, then the brightness. StopClock, as
+L-Connect and the open drivers send it, is all that is known to take the 8.8" from its own
+clock back to pictures, at Libre Panel's start and after a sleep alike. A screen not back on
+the bus yet (it comes some seconds after the PC woke) is waited for and tried again after 1, 2,
+5, 10 and then every 30 seconds, each new reason in the log, as for a screen unplugged while
+Libre Panel runs. One that another program has open cannot be opened: on Windows the system
+refuses it ("access denied"), and the log and the panel test say the screen is in use by
+another program, usually L-Connect. L-Connect drives the HydroShift II coolers too, so it may
+run beside Libre Panel; whichever of the two opens the screen first has it, and while Libre
+Panel has let it go for the sleep, L-Connect can take it. The panel test (*Diagnose*) takes the
+screen from Libre Panel's own loop first, so "in use" there is another program. Not yet seen on
+the hardware after a sleep: what an 8.8" shows then is welcome in an issue.
+
+**Two Lian Li screens on one PC** (a Universal Screen and a HydroShift II): `auto` takes the
+first of the 8.8", the 9.2", the HydroShift II LCD and its OLED, in that order, and keeps to it
+after a sleep. The other is shown on only as a panel of its own under *More panels*, with its
+model chosen (with `auto` it would look for the one in use).
+
 **The light ring around the Universal Screen** (its 60 ARGB LEDs, a USB device of its own,
 `0416:8050`) is a service: *Settings → Game mode and more → Light ring*. It lights the ring in one
 colour, breathing, as a rainbow, as a spinning light, or by a reading (green to red between

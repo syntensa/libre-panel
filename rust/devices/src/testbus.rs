@@ -1,8 +1,10 @@
 //! The tests' own bus (LP_TEST_BUS): where it names a file, the panels plugged in are those the
 //! file lists, in place of what the system lists, and none where it is not there. A line is a
 //! model's id for a panel on USB, or a port, "=" and a model's id for one on a serial port
-//! ("COM7=turing-3.5"). The file is read each time the bus is asked, so a test can plug one in
-//! and pull it out while the app runs (as the Python app's tests make up its bus in its process).
+//! ("COM7=turing-3.5"); a USB screen another program has open has " held" after its id
+//! ("lianli-universal-8.8 held": opening it is refused as the system refuses it). The file is
+//! read each time the bus is asked, so a test can plug one in and pull it out while the app runs
+//! (as the Python app's tests make up its bus in its process).
 
 use crate::models::{find_model, PanelModel};
 use crate::serial::PortInfo;
@@ -10,6 +12,11 @@ use crate::usb::Found;
 
 /// What is plugged in, where the tests make up the bus: (port, model) for each line.
 fn plugged() -> Option<Vec<(Option<String>, &'static PanelModel)>> {
+    Some(listed()?.into_iter().map(|(port, model, _)| (port, model)).collect())
+}
+
+/// Each line's port, model and whether another program has it open (" held").
+fn listed() -> Option<Vec<(Option<String>, &'static PanelModel, bool)>> {
     // (believed only where no program without this program's rights can have set it: rights)
     let file = crate::rights::believed_var_os("LP_TEST_BUS")?;
     let text = std::fs::read_to_string(file).unwrap_or_default();
@@ -19,8 +26,12 @@ fn plugged() -> Option<Vec<(Option<String>, &'static PanelModel)>> {
             Some((port, id)) => (Some(port.trim().to_string()), id.trim()),
             None => (None, line),
         };
+        let (id, held) = match id.strip_suffix(" held") {
+            Some(id) => (id.trim(), true),
+            None => (id, false),
+        };
         if let Some(model) = find_model(id) {
-            found.push((port, model));
+            found.push((port, model, held));
         }
     }
     Some(found)
@@ -47,6 +58,15 @@ pub(crate) fn usb(vendor: u16) -> Option<Vec<Found>> {
         }
     }
     Some(found)
+}
+
+/// Whether the tests' bus has the USB screen of these ids held by another program; None where
+/// the tests make up no bus.
+pub(crate) fn held(vendor: u16, product: u16) -> Option<bool> {
+    let listed = listed()?;
+    Some(listed.iter().any(|(port, model, held)| {
+        *held && port.is_none() && model.usb_ids.first() == Some(&(vendor, product))
+    }))
 }
 
 /// The ids of every device of the tests' bus, as usb::all_ids lists them.

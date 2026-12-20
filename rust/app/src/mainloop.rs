@@ -1136,6 +1136,13 @@ impl MainLoop {
         self.brightness = None;
     }
 
+    /// waits_for_panel: a panel was in use before this loop (the computer slept with it on
+    /// show): one that is not there yet is waited for, as one that went away while the loop
+    /// ran, not replaced by the PNG file (`driver = "auto"`).
+    pub fn waits_for_panel(&mut self) {
+        self.had_panel = true;
+    }
+
     /// The panel opened, where it is not; tried again a while after it failed.
     fn ensure_panel(&mut self, now: f64) -> bool {
         if self.panel.is_some() {

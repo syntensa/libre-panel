@@ -1416,6 +1416,136 @@ def test_a_hongtai_port_that_does_not_open_is_said_so_not_taken_for_no_panel(
 
 
 @draws
+def test_a_lian_li_screen_another_program_holds_is_said_so_not_taken_for_no_panel(
+    tmp_path: Path,
+) -> None:
+    """A Lian Li screen on the bus that another program has open (L-Connect, which drives the
+    HydroShift II coolers too; on Windows its opening is refused, "access denied"): `auto`
+    says that, not that no TURZX USB panel is there, and names L-Connect on Windows (issue 96
+    on GitHub: "failed to open device (error 5)"). A screen that is not there is said by its
+    name, as for a moment after the computer woke."""
+    bus = tmp_path / "bus"
+    bus.write_text("lianli-universal-8.8 held\n", encoding="utf-8")
+    (tmp_path / "config.toml").write_text(
+        '[device]\ndriver = "auto"\n[sensors]\nproviders = []\n', encoding="utf-8"
+    )
+    done = _run(tmp_path, "run", "--demo", "--frames", "2", LP_TEST_BUS=str(bus))
+    assert done.returncode == 0, done.stderr
+    assert "no panel in use (the panel is in use by another program" in done.stderr, done.stderr
+    assert "Turing/TURZX" not in done.stderr, done.stderr
+    assert ("usually L-Connect" in done.stderr) == (os.name == "nt"), done.stderr
+    # named, and not on the bus
+    bus.write_text("", encoding="utf-8")
+    (tmp_path / "config.toml").write_text(
+        '[device]\ndriver = "auto"\nmodel = "lianli-universal-8.8"\n[sensors]\nproviders = []\n',
+        encoding="utf-8",
+    )
+    done = _run(tmp_path, "run", "--demo", "--frames", "2", LP_TEST_BUS=str(bus))
+    assert done.returncode == 0, done.stderr
+    assert 'no panel in use (no Lian Li Universal Screen 8.8" on the USB bus)' in done.stderr
+    assert "Turing/TURZX" not in done.stderr, done.stderr
+
+
+def test_the_doctor_says_a_lian_li_screen_another_program_holds_is_in_use(tmp_path: Path) -> None:
+    """The panel test of a Lian Li 8.8" that another program has open (issue 96 on GitHub: in
+    the app, which had let the panel go for the test, "cannot open the panel: failed to open
+    device (error 5)", Windows' "access denied"): the step says the panel is in use by another
+    program, on Windows usually L-Connect. Started in a terminal while Libre Panel runs, the
+    doctor is refused by Libre Panel's lock and says so, as before."""
+    bus = tmp_path / "bus"
+    bus.write_text("lianli-universal-8.8 held\n", encoding="utf-8")
+    (tmp_path / "config.toml").write_text(
+        '[device]\nmodel = "lianli-universal-8.8"\n[sensors]\nproviders = []\n', encoding="utf-8"
+    )
+    report = tmp_path / "report.txt"
+    _run(tmp_path, "doctor", "--no-questions", "--report", str(report), LP_TEST_BUS=str(bus))
+    text = report.read_text("utf-8")
+    failed = re.search(r"^\[FAIL\] find and open a USB panel\n {7}(.+)$", text, re.M)
+    assert failed is not None, text
+    assert failed[1].startswith("the panel is in use by another program"), text
+    assert ("usually L-Connect" in failed[1]) == (os.name == "nt"), text
+    assert "failed to open device" not in text and "panel: lianli-universal-8.8" in text, text
+    # (in a terminal beside a Libre Panel that runs: refused, the panel left to the app)
+    report.unlink()
+    with _running_app(tmp_path / "libre-panel.lock"):
+        done = _run(tmp_path, "doctor", "--no-questions", "--report", str(report))
+    assert done.returncode != 0 and "Libre Panel is already running" in done.stderr, done.stderr
+    assert not report.exists()
+
+
+@draws
+def test_the_panel_shown_on_as_the_computer_slept_is_waited_for_as_it_wakes(rig: Rig) -> None:
+    """The computer's sleep and wake (what winsession.rs and logind.rs call, here from the
+    standard input): the panel goes dark and is let go; as the computer wakes, the panel is not
+    back on the bus yet (a USB screen comes back some seconds later). It is waited for, with
+    growing pauses, as one that went away while the loop ran, not replaced by the PNG file
+    with `driver = "auto"` (issue 96 on GitHub: why it did not open again went unsaid); once
+    it is back, it is opened anew and shows the theme again."""
+    rig.config(
+        'theme = "slate"\nfps = 2\nrefresh_ms = 200\n[device]\ndriver = "auto"\n'
+        'model = "turing-9.2-usb"\noutput = "panel.png"\n[sensors]\nproviders = []\n'
+    )
+    env = {**os.environ, "LIBRE_PANEL_HOME": str(rig.home), "LIBRE_PANEL_DATA": str(DATA),
+           "LIBRE_PANEL_CONTROL": "stdin", **_libraries(), **rig.env()}  # fmt: skip
+
+    def until(done: Any, seconds: float = 30.0) -> bool:
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if done():
+                return True
+            time.sleep(0.1)
+        return bool(done())
+
+    with subprocess.Popen([str(_program()), "start", "--port", "0", "--no-browser"], env=env,
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          encoding="utf-8") as program:  # fmt: skip
+        assert program.stdin is not None and program.stdout is not None
+        assert program.stderr is not None
+        said: list[str] = []
+        reading = threading.Thread(target=lambda: said.extend(program.stderr), daemon=True)
+        reading.start()
+        assert " running at http://127.0.0.1:" in program.stdout.readline()
+
+        def told(*lines: str) -> dict[str, Any]:
+            for line in (*lines, "state"):
+                program.stdin.write(line + "\n")
+            program.stdin.flush()
+            return json.loads(program.stdout.readline())
+
+        def log() -> str:
+            return "".join(said)
+
+        try:
+            assert until(lambda: told()["panel"]["state"] == "showing"), log()
+            assert "showing on " in log() and "PNG file" not in log(), log()
+            told("sleep")
+            assert until(lambda: "the panel stopped until it wakes" in log()), log()
+            rig.fake.unplugged = True
+            time.sleep(0.3)  # (the file that says it is on the bus is gone)
+            asleep, shown = len(said), rig.fake.commands.count(102)  # (102: a picture)
+            told("wake")
+            assert until(lambda: "the panel starts again" in log()), log()
+            assert until(lambda: "panel not available: " in "".join(said[asleep:])), log()
+            assert told()["panel"]["state"] == "waiting", log()
+            rig.fake.unplugged = False
+            assert until(lambda: "panel connected" in "".join(said[asleep:])), log()
+            assert until(lambda: told()["panel"]["state"] == "showing"), log()
+            assert until(lambda: rig.fake.commands.count(102) > shown), log()
+            alive = program.poll() is None
+        finally:
+            if os.name == "nt":
+                program.terminate()
+            else:
+                program.send_signal(signal.SIGINT)
+            program.wait(timeout=30)
+            reading.join(10)
+    woke = "".join(said[asleep:])
+    assert alive and "panicked" not in woke, woke
+    assert "no panel in use" not in woke and "PNG file" not in woke, woke
+    assert "(retrying in the background)" in woke, woke
+
+
+@draws
 def test_frames_go_to_the_engine_as_their_layers_and_it_composes_them_as_the_app_would(
     rig: Rig,
 ) -> None:
@@ -2138,7 +2268,8 @@ def test_the_doctor_says_each_step_in_the_terminal(tmp_path: Path) -> None:
     report = tmp_path / "report.txt"
     done = _run(tmp_path, "doctor", "--no-questions", "--report", str(report))
     lines = done.stdout.splitlines()
-    assert lines[0] == "Libre Panel doctor — close the TURZX app before starting."
+    first = "Libre Panel doctor — close the panel maker's app (TURZX, L-Connect …) first."
+    assert lines[0] == first
     steps = [line for line in lines if re.match(r"\[( ok|FAIL|skip|info)\] ", line)]
     assert steps and steps[0].startswith("[info] environment — ")
     # each step said is one of the report's, in its order

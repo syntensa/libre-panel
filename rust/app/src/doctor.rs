@@ -1416,7 +1416,9 @@ pub fn run_doctor(
     config_file: &Path,
 ) -> Result<bool, String> {
     use std::io::IsTerminal;
-    println!("Libre Panel doctor — close the TURZX app before starting.\n");
+    // (two programs cannot drive one panel at once; a Libre Panel that runs is refused by its
+    // lock before this)
+    println!("Libre Panel doctor — close the panel maker's app (TURZX, L-Connect …) first.\n");
     let config = lp_config::load_config(config_file, lp_config::platform()).ok();
     let device = config.as_ref().map(|config| {
         let mut device = config.device.clone();

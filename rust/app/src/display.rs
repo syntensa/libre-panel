@@ -429,11 +429,16 @@ fn any_panel(device: &DeviceConfig, settings: &Path, brightness: i64) -> Result<
         }
         None => match turzx(device, settings, brightness) {
             Ok(panel) => Ok(panel),
-            Err(why) => {
+            Err(mut why) => {
                 // another maker's USB screen, else a panel on a serial port
                 if let Some(model) = other_usb_model() {
-                    if let Some(Ok(panel)) = other(device, Some(model), model.protocol) {
-                        return Ok(panel);
+                    match other(device, Some(model), model.protocol) {
+                        Some(Ok(panel)) => return Ok(panel),
+                        // (why the screen that is there did not open, another program holding
+                        // it among them, where nothing else opens either: not the TURZX
+                        // panel's absence, as for the Hongtai ports of issue #92; issue #96)
+                        Some(Err(failed)) => why = failed,
+                        None => {}
                     }
                 }
                 // a JONSBO ZC-360 with its three screens free
