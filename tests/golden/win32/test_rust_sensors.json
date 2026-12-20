@@ -46,12 +46,12 @@
 ],
 "test_rtss_and_hwinfo_memories_are_read_as_python_reads_them": [
 [
-"5854c9b3b543"
+"d36dcf18a4e5"
 ]
 ],
 "test_sensors_become_readings_as_librehardwaremonitor_py_makes_them": [
 [
-"24b933d64b22"
+"5cad6f520c2a"
 ]
 ],
 "test_the_computers_parts_are_named_as_hardware_names_them": [
