@@ -1674,6 +1674,11 @@ mod tests {
 
     #[test]
     fn a_slot_s_cards_begin_their_week_on_the_day_the_slot_names() {
+        // (the slot's cards measure their text where this system's FreeType is at hand: the
+        // crates' tests on Windows have none; lp-check's comparison draws them there)
+        if lp_text::freetype_version().is_err() {
+            return;
+        }
         // (issue 93: the Calendar card of a card slot could not begin its week on Sunday: a
         // slot's cards are built of the slot's fields, first_day among them, but Design offered
         // none on a slot) The month of the Calendar card, and of the weather card and the
