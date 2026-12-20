@@ -1108,6 +1108,29 @@
   text-align: left;
 }
 
+/* one of your own: its buttons (the bin and the globe too) under the name, which keeps the
+   card's whole width; beside it they covered a long name and its tag */
+.theme-card.editable.shareable,
+.theme-card.editable.removable {
+  flex-direction: column;
+}
+
+.theme-card.editable.shareable .theme-card-text,
+.theme-card.editable.removable .theme-card-text {
+  padding-right: 0;
+}
+
+.theme-card.shareable .theme-card-actions,
+.theme-card.removable .theme-card-actions {
+  position: static;
+  align-self: flex-end;
+  margin: -4px 14px 14px;
+}
+
+.theme-card-remove:hover {
+  color: var(--danger-text);
+}
+
 /* narrow cards (a panel on end): "Edit" under the name */
 .theme-grid.upright .theme-card.editable {
   flex-direction: column;

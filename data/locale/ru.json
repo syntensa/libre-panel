@@ -766,6 +766,10 @@
     "Time zone": "Часовой пояс",
     "First day of the week": "Первый день недели",
     "of the month's days, which the module shows when it is large enough": "для дней месяца, которые модуль показывает, когда он достаточно велик",
+    "of the month's days the Calendar card shows, and a weather card while no weather has arrived": "для дней месяца на карточке «Календарь», а также на карточке погоды, пока не получены данные о погоде",
+    "of the month's days, which it shows while no weather has arrived, when it is large enough": "для дней месяца, которые модуль показывает, пока не получены данные о погоде, когда он достаточно велик",
+    "Of every month on the panel: the Calendar, the Calendar card of a card slot and the weather's month while there is no weather. A theme that begins its weeks on Sunday keeps that.": "Для каждого месяца на панели: Календаря, карточки «Календарь» в слоте карточек и месяца погоды, пока погоды нет. Тема, в которой недели начинаются с воскресенья, сохраняет это.",
+    "Sunday, as you chose for every screen (Settings, Panel); a theme's Monday follows your choice.": "Воскресенье, как вы выбрали для всех экранов (Настройки, Панель); понедельник темы следует вашему выбору.",
     "Timing": "Тайминг",
     "Title": "Заголовок",
     "Today": "Сегодня",
@@ -3054,7 +3058,15 @@
     "Smooth motion needs no ffmpeg: Libre Panel's engine encodes it. ffmpeg plays the videos of themes and of the Player, and shows the screen on the panel; the downloads bring it. Only if Libre Panel does not find it, name it.": "Плавному движению ffmpeg не нужен: его кодирует движок Libre Panel. ffmpeg воспроизводит видео тем и Плеера и показывает экран на панели; он есть в загрузках. Указывайте его, только если Libre Panel его не находит.",
     "The video program named under Advanced is not there": "Видеопрограммы, указанной в разделе «Дополнительно», нет на месте",
     "ffmpeg was not found: Libre Panel's downloads carry it; installed with pip, install ffmpeg yourself or name the program in video.ffmpeg (config.toml)": "ffmpeg не найден: он входит в загрузки Libre Panel; при установке через pip установите ffmpeg сами или укажите программу в video.ffmpeg (config.toml)",
-    "Videos play with {path} instead: what is named under Advanced leads nowhere.": "Видео воспроизводятся с помощью {path}: то, что указано в разделе «Дополнительно», никуда не ведёт."
+    "Videos play with {path} instead: what is named under Advanced leads nowhere.": "Видео воспроизводятся с помощью {path}: то, что указано в разделе «Дополнительно», никуда не ведёт.",
+    "Remove “{name}”…": "Удалить «{name}» …",
+    "Remove the theme “{name}”?": "Удалить тему «{name}»?",
+    "Its folder is deleted from your themes, with its pictures and fonts.": "Её папка будет удалена из ваших тем вместе с изображениями и шрифтами.",
+    "Its versions for other panel sizes go with it.": "Её версии для других размеров панелей будут удалены вместе с ней.",
+    "It is on the panel now: the panel shows its own theme instead, until you choose another.": "Сейчас она на панели: вместо неё панель покажет собственную тему, пока вы не выберете другую.",
+    "“{name}” comes with Libre Panel or a plugin: only your own themes can be removed.": "«{name}» входит в Libre Panel или в плагин: удалить можно только собственные темы.",
+    "“{name}” is a link to a folder elsewhere: remove the link by hand, if you want it gone.": "«{name}» — это ссылка на папку в другом месте: удалите ссылку вручную, если она больше не нужна.",
+    "“{name}” cannot be removed now ({error}). Where a panel shows it, put another theme on that panel first.": "«{name}» сейчас нельзя удалить ({error}). Если её показывает панель, сначала выберите для этой панели другую тему."
   },
   "fields": {
     "night": "ночь",

@@ -766,6 +766,10 @@
     "Time zone": "Strefa czasowa",
     "First day of the week": "Pierwszy dzień tygodnia",
     "of the month's days, which the module shows when it is large enough": "dni miesiąca, które blok pokazuje, gdy jest dość duży",
+    "of the month's days the Calendar card shows, and a weather card while no weather has arrived": "dni miesiąca, które pokazuje karta Kalendarz, a także karta pogody, dopóki nie dotarła pogoda",
+    "of the month's days, which it shows while no weather has arrived, when it is large enough": "dni miesiąca, które blok pokazuje, dopóki nie dotarła pogoda, gdy jest dość duży",
+    "Of every month on the panel: the Calendar, the Calendar card of a card slot and the weather's month while there is no weather. A theme that begins its weeks on Sunday keeps that.": "Każdego miesiąca na panelu: Kalendarza, karty Kalendarz w miejscu na karty i miesiąca pogody, dopóki nie ma pogody. Motyw, którego tygodnie zaczynają się w niedzielę, zachowuje to.",
+    "Sunday, as you chose for every screen (Settings, Panel); a theme's Monday follows your choice.": "Niedziela, jak wybrano dla każdego ekranu (Ustawienia, Panel); poniedziałek motywu podąża za tym wyborem.",
     "Timing": "Czasy",
     "Title": "Tytuł",
     "Today": "Dziś",
@@ -3054,7 +3058,15 @@
     "Smooth motion needs no ffmpeg: Libre Panel's engine encodes it. ffmpeg plays the videos of themes and of the Player, and shows the screen on the panel; the downloads bring it. Only if Libre Panel does not find it, name it.": "Płynny ruch nie wymaga ffmpeg: koduje go silnik Libre Panel. ffmpeg odtwarza filmy motywów i Odtwarzacza oraz pokazuje ekran na panelu; pobrane wersje go zawierają. Wskaż go tylko, jeśli Libre Panel go nie znajduje.",
     "The video program named under Advanced is not there": "Program wideo wskazany w „Zaawansowane” nie istnieje",
     "ffmpeg was not found: Libre Panel's downloads carry it; installed with pip, install ffmpeg yourself or name the program in video.ffmpeg (config.toml)": "nie znaleziono ffmpeg: pobrane wersje Libre Panel go zawierają; przy instalacji przez pip zainstaluj ffmpeg samodzielnie albo wskaż program w video.ffmpeg (config.toml)",
-    "Videos play with {path} instead: what is named under Advanced leads nowhere.": "Filmy są odtwarzane za pomocą {path}: to, co wskazano w „Zaawansowane”, prowadzi donikąd."
+    "Videos play with {path} instead: what is named under Advanced leads nowhere.": "Filmy są odtwarzane za pomocą {path}: to, co wskazano w „Zaawansowane”, prowadzi donikąd.",
+    "Remove “{name}”…": "Usuń „{name}”…",
+    "Remove the theme “{name}”?": "Usunąć motyw „{name}”?",
+    "Its folder is deleted from your themes, with its pictures and fonts.": "Jego folder zostanie usunięty z twoich motywów, razem z obrazami i czcionkami.",
+    "Its versions for other panel sizes go with it.": "Jego wersje dla innych rozmiarów paneli zostaną usunięte razem z nim.",
+    "It is on the panel now: the panel shows its own theme instead, until you choose another.": "Jest teraz na panelu: panel pokaże zamiast niego własny motyw, dopóki nie wybierzesz innego.",
+    "“{name}” comes with Libre Panel or a plugin: only your own themes can be removed.": "„{name}” pochodzi z Libre Panel albo z wtyczki: usunąć można tylko własne motywy.",
+    "“{name}” is a link to a folder elsewhere: remove the link by hand, if you want it gone.": "„{name}” to odnośnik do folderu w innym miejscu: usuń odnośnik ręcznie, jeśli ma zniknąć.",
+    "“{name}” cannot be removed now ({error}). Where a panel shows it, put another theme on that panel first.": "Nie można teraz usunąć „{name}” ({error}). Jeśli pokazuje go któryś panel, najpierw ustaw na nim inny motyw."
   },
   "fields": {
     "night": "noc",

@@ -415,8 +415,9 @@ pub fn render(
     if let Some(live) = live {
         lay_over(&mut snapshot, raw, live, all);
     }
-    let dressed = lp_theme::modules::slots::with_cards(&theme, &config.cards, "first", "light")
-        .unwrap_or_else(|| theme.clone());
+    let dressed = lp_theme::versions::with_first_day(&theme, &config.first_day);
+    let dressed = lp_theme::modules::slots::with_cards(&dressed, &config.cards, "first", "light")
+        .unwrap_or(dressed);
     let options = lp_render::Options {
         preview: true,
         animate: false,

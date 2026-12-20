@@ -205,6 +205,8 @@ fn preview_command(args: &[String]) -> Result<(), String> {
         fonts_dir: home.fonts(),
     };
     let theme = lp_theme::load_theme(&folder, &env).map_err(|e| e.msg)?;
+    // (the person's first day of the week, as the panel draws the theme)
+    let theme = lp_theme::versions::with_first_day(&theme, &config.first_day);
     let options = lp_render::Options {
         preview: true,
         animate: false,

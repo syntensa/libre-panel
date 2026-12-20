@@ -389,6 +389,56 @@ def test_a_calendar_module_s_week_begins_on_the_day_it_names(tmp_path: Path) -> 
     assert columns == {"sun": 0, "mon": 6, "own": 6}
 
 
+@no_freetype
+def test_a_card_slot_s_calendar_begins_its_week_on_the_day_the_slot_names(tmp_path: Path) -> None:
+    """Issue 93: the Calendar card in a card slot could not begin its week on Sunday either: a
+    slot's cards are built of the slot's fields, `first_day` among them, which Design did not
+    offer on a slot. The slot's `first_day` is its cards' (the Calendar's month, and the weather
+    card's while there is no weather), and a weather module's its own; Monday as before where
+    none is said. Drawn on the 1st of November 2026, a Sunday, without weather: today's dot in
+    the month's first column from Sunday, in its last from Monday."""
+    red = "#ff0000"  # (the month's today in the module's colour: nothing else of it is red)
+    modules = [
+        {"id": "sun", "module": "cards", "items": "date", "first_day": "sunday"},
+        {"id": "own", "module": "cards", "items": "date"},  # (none said: Monday)
+        {"id": "sky", "module": "cards", "items": "forecast", "first_day": "sunday"},
+        {"id": "wx", "module": "weather", "first_day": "sunday"},
+    ]
+    theme = {
+        "format": THEME_FORMAT, "name": "Weeks",
+        "display": {"model": "custom", "orientation": "landscape", "width": 1920, "height": 480},
+        "grid": {"columns": 8, "rows": 2},
+        "widgets": [{"type": "module", "col": 2 * i, "row": 0, "cols": 2, "rows": 2,
+                     "color": red, **m} for i, m in enumerate(modules)],
+    }  # fmt: skip
+    folder = tmp_path / "weeks"
+    folder.mkdir()
+    (folder / "theme.json").write_text(json.dumps(theme), encoding="utf-8")
+    case = {"op": "theme_expand", "fonts_dir": str(fonts.FONT_DIR), "locale": str(i18n.LOCALE_DIR)}
+    [laid] = run([{**case, "themes": [{"data": json.dumps(theme), "light": False,
+                                       "language": "en"}]}])  # fmt: skip
+    parts = {w["id"]: w for w in json.loads(laid["answers"][0]["widgets"])}
+    names = {"sun": "sun/c0-calendar", "own": "own/c0-calendar", "sky": "sky/c0-calendar",
+             "wx": "wx/calendar"}  # fmt: skip
+    months = {n: parts[name] for n, name in names.items()}
+    assert {n: month["first_day"] for n, month in months.items()} == {
+        "sun": "sunday", "own": "monday", "sky": "sunday", "wx": "sunday",
+    }  # fmt: skip
+    snapshot = {"readings": {}, "now": [2026, 11, 1, 12, 0, 0, 0]}
+    frames = [{"folder": str(folder), "snapshot": snapshot, "bytes": True}]
+    [drawn] = run([{"op": "render_frame", "frames": frames, "fonts_dir": str(fonts.FONT_DIR),
+                    "language": "en", "locale": str(i18n.LOCALE_DIR)}])  # fmt: skip
+    [got] = drawn["frames"]
+    assert got["warnings"] == []
+    frame = picture(got["frame"])
+    columns = {}
+    for name, month in months.items():
+        box = (month["x"], month["y"], month["x"] + month["w"], month["y"] + month["h"])
+        dot = _ink(frame, box, red)
+        columns[name] = int(((dot[0] + dot[2]) / 2 - month["x"]) // (month["w"] / 7))
+    assert columns == {"sun": 0, "own": 6, "sky": 0, "wx": 0}
+
+
 def test_the_cpu_cores_are_another_computer_s_where_the_module_names_them() -> None:
     """The CPU cores module of one's own readings (issue 54): its columns show the lines of
     `items` that name readings, as a list does, its `sensor` the whole processor's load beside

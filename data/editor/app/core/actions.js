@@ -352,6 +352,43 @@ export async function importTheme(file) {
   }
 }
 
+/**
+ * Remove one of your own themes (the bin on its card, Start → Themes), after asking: its folder
+ * goes, with its versions for other sizes (share.rs). A panel that shows it shows what it shows
+ * for a theme that is missing: its own, until another is chosen, and the launcher says so. Open
+ * in Design, it stays open as a theme not saved (Save as… brings it back). True when it is done.
+ */
+export async function removeTheme(item) {
+  const name = item.name || item.id;
+  const versions = (store.get().versions || []).some((version) => rootOf(version.id) === item.id && version.source === "user");
+  const said = [
+    t("Its folder is deleted from your themes, with its pictures and fonts."),
+    versions ? t("Its versions for other panel sizes go with it.") : "",
+    item.shown ? t("It is on the panel now: the panel shows its own theme instead, until you choose another.") : "",
+  ];
+  const sure = await confirmDialog({
+    title: t("Remove the theme “{name}”?", { name }),
+    message: said.filter(Boolean).join(" "),
+    confirm: t("Remove"),
+    danger: true,
+  });
+  if (!sure) return false;
+  try {
+    await endpoints.removeTheme(item.id);
+  } catch (error) {
+    toastError(error);
+    return false;
+  }
+  const { doc } = store.get();
+  if (doc?.id && !doc.builtin && rootOf(doc.id) === item.id) {
+    updateDoc({ id: null });
+    store.set({ dirty: true });
+  }
+  await refreshThemes();
+  toast(t("Removed “{name}”", { name }), { kind: "success" });
+  return true;
+}
+
 /** Upload a file into the theme's folder; returns its path ("assets/logo.png") or null. */
 export async function uploadAsset(accept, file) {
   const { doc } = store.get();

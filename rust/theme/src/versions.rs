@@ -426,6 +426,35 @@ pub fn with_card_opacity(theme: &Theme, percent: i64) -> Theme {
     out
 }
 
+/// The days a month's weeks may begin on: a theme's `first_day`, and the person's
+/// (config.toml `first_day`).
+pub const FIRST_DAYS: [&str; 2] = ["monday", "sunday"];
+
+/// The modules that lay out a month and take its week from their own `first_day`: the
+/// Calendar, the weather's while there is no weather, and a slot, whose cards are built of
+/// its fields.
+const MONTH_MODULES: [&str; 4] = ["date", "weather", "forecast", "cards"];
+
+/// with_first_day: the theme with its months' weeks from `day`, the person's (config.toml
+/// `first_day`), where the theme leaves them to the person. Monday is the default every
+/// theme holds once read (and every theme Design saved), chosen or not, so a month of Monday
+/// takes the person's day; a theme's Sunday stays. Monday: as it is.
+pub fn with_first_day(theme: &Theme, day: &str) -> Theme {
+    if day != "sunday" {
+        return theme.clone();
+    }
+    let mut out = theme.clone();
+    for widget in &mut out.widgets {
+        let is = |key: &str, value: &str| widget.get(key) == Some(&Value::from(value));
+        let month = is("type", "calendar")
+            || (is("type", "module") && MONTH_MODULES.iter().any(|kind| is("module", kind)));
+        if month && !is("first_day", "sunday") {
+            widget.insert("first_day".into(), "sunday".into());
+        }
+    }
+    out
+}
+
 /// with_light_colours: the theme in light colours; off: as it is.
 pub fn with_light_colours(theme: &Theme, on: bool) -> Result<Theme> {
     if on {
@@ -548,5 +577,65 @@ mod tests {
                 && !is_agents_screen("agentsx")
         );
         assert_eq!(find_ending("lumen-pair-1920x720", PAIR), Some(5));
+    }
+
+    #[test]
+    fn the_person_s_sunday_begins_the_weeks_a_theme_leaves_to_them() {
+        // (issue 93: Lumen's slot takes its cards from Start, so the week's first day is the
+        // person's too) Monday, the default a theme holds once read whether it was chosen or
+        // not, takes the person's Sunday; a theme's own Sunday stays; widgets without a month
+        // are as they were; the person's Monday leaves the theme as it is
+        let fonts_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/fonts");
+        let env = Env { fonts_dir };
+        let data = lp_py::json::loads(
+            r#"{"format": "libre-panel-theme/1", "name": "t",
+                "display": {"width": 1920, "height": 480}, "grid": {"columns": 10, "rows": 2},
+                "widgets": [
+                    {"type": "module", "id": "own", "module": "date", "cols": 2, "rows": 2},
+                    {"type": "module", "id": "mon", "module": "date", "col": 2, "cols": 2,
+                     "rows": 2, "first_day": "monday"},
+                    {"type": "module", "id": "sun", "module": "date", "col": 4, "cols": 2,
+                     "rows": 2, "first_day": "sunday"},
+                    {"type": "module", "id": "slot", "module": "cards", "col": 6, "cols": 2,
+                     "rows": 2, "items": "date"},
+                    {"type": "module", "id": "ring", "module": "ring", "col": 8},
+                    {"type": "calendar", "id": "month"},
+                    {"type": "text", "id": "words", "text": "Sunday"}]}"#,
+        )
+        .expect("a theme's data");
+        let theme = parse_theme(&data, None, &env).expect("a theme");
+        let find = |theme: &Theme, id: &str| -> Option<Dict> {
+            let id = Value::from(id);
+            theme
+                .widgets
+                .iter()
+                .find(|w| w.get("id") == Some(&id))
+                .cloned()
+        };
+        let day = |theme: &Theme, id: &str| find(theme, id)?.get("first_day").map(Value::str);
+        let monday = with_first_day(&theme, "monday");
+        assert_eq!(monday.widgets, theme.widgets);
+        let sunday = with_first_day(&theme, "sunday");
+        for id in ["own", "mon", "sun", "slot", "month"] {
+            let own = if id == "sun" { "sunday" } else { "monday" };
+            assert_eq!(day(&theme, id).as_deref(), Some(own), "{id}");
+            assert_eq!(day(&sunday, id).as_deref(), Some("sunday"), "{id}");
+        }
+        for id in ["ring", "words"] {
+            assert_eq!(find(&theme, id), find(&sunday, id), "{id}");
+        }
+        // laid out, each month is drawn from Sunday: the module's, the slot's card's
+        let expanded = crate::modules::expand(&sunday, &env).expect("its widgets");
+        let drawn: Vec<(String, String)> = (expanded.widgets.iter())
+            .filter(|w| w.get("type") == Some(&"calendar".into()))
+            .map(|w| {
+                (
+                    w.get("id").map(Value::str).unwrap_or_default(),
+                    Value::str(&w["first_day"]),
+                )
+            })
+            .collect();
+        assert_eq!(drawn.len(), 5, "{drawn:?}");
+        assert!(drawn.iter().all(|(_, day)| day == "sunday"), "{drawn:?}");
     }
 }

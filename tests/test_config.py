@@ -957,6 +957,23 @@ def test_a_card_may_have_the_time_of_its_turn_and_the_slot_its_order_and_transit
             configured(tmp_path, bad + "\n")
 
 
+def test_the_week_begins_on_monday_unless_the_person_says_sunday(tmp_path):
+    """Issue 93: the person's first day of the week, for every month a theme leaves to them
+    (Lumen's slot takes its cards from Start, so its Calendar card's week is the person's too)."""
+    assert configured(tmp_path, "").first_day == "monday"
+    assert configured(tmp_path, 'first_day = " sunday "\n').first_day == "sunday"
+    assert configured(tmp_path, 'first_day = "monday"\n').first_day == "monday"
+    for bad, says in (
+        ('first_day = "Sunday"', "first_day: must be one of monday, sunday"),
+        ('first_day = "saturday"', "first_day: must be one of monday, sunday"),
+        ("first_day = 0", "first_day: expected"),
+    ):
+        with pytest.raises(ConfigError, match=says):
+            configured(tmp_path, bad + "\n")
+    # (the commented config.toml says where it is)
+    assert '# first_day = "sunday"' in DEFAULT_CONFIG_TOML
+
+
 # -- the themes' files ----------------------------------------------------------------------------
 
 

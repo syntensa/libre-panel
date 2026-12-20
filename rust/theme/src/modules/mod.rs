@@ -1673,6 +1673,80 @@ mod tests {
     }
 
     #[test]
+    fn a_slot_s_cards_begin_their_week_on_the_day_the_slot_names() {
+        // (issue 93: the Calendar card of a card slot could not begin its week on Sunday: a
+        // slot's cards are built of the slot's fields, first_day among them, but Design offered
+        // none on a slot) The month of the Calendar card, and of the weather card and the
+        // weather module while there is no weather, from the slot's first_day; a slot that
+        // leaves it, or says Monday, gives them none: their parts as they were. And the weather
+        // module on its own takes its own.
+        let fonts_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/fonts");
+        let env = Env { fonts_dir };
+        let theme = |first_day: &str| {
+            let own = match first_day {
+                "" => String::new(),
+                day => format!(r#", "first_day": "{day}""#),
+            };
+            let data = lp_py::json::loads(&format!(
+                r#"{{"format": "libre-panel-theme/1", "name": "t",
+                    "display": {{"width": 1920, "height": 480}}, "grid": {{"columns": 8, "rows": 2}},
+                    "widgets": [{{"type": "module", "id": "s", "module": "cards", "cols": 3,
+                                  "rows": 2, "items": "date\nforecast\nweather\nclock"{own}}},
+                                {{"type": "module", "id": "w", "module": "weather", "col": 3,
+                                  "cols": 3, "rows": 2{own}}}]}}"#
+            ))
+            .expect("a theme's data");
+            crate::model::parse_theme(&data, None, &env).expect("a theme")
+        };
+        let mut style = Dict::default();
+        for (k, given) in crate::tables::STYLE_DEFAULTS {
+            style.insert((*k).into(), given.value());
+        }
+        style.insert(FRAME_U.into(), Value::Float(240.0));
+        let day = |widgets: &[Dict], name: &str| -> Option<String> {
+            let found = widgets
+                .iter()
+                .find(|w| w.get("id") == Some(&Value::from(name)));
+            found.expect(name).get("first_day").map(Value::str)
+        };
+        // (the cards with a month: the Calendar, the weather card, the weather module; each
+        // as the slot builds it, then as the grid lays it out)
+        let months = [
+            ("c0-calendar", "s/c0-calendar"),
+            ("c1-calendar", "s/c1-calendar"),
+            ("c2-calendar", "s/c2-calendar"),
+        ];
+        for (asked, built, drawn) in [
+            ("sunday", Some("sunday"), "sunday"),
+            ("monday", None, "monday"),
+            ("", None, "monday"),
+        ] {
+            let theme = theme(asked);
+            let colors = colors_of(&theme.palette).expect("its colours");
+            let expanded = expand(&theme, &env).expect("its widgets");
+            let parts = build_module(&theme.widgets[0], [0, 0, 720, 480], &colors, &style, &env)
+                .expect("its parts");
+            for (name, laid) in &months {
+                assert_eq!(day(&parts, name).as_deref(), built, "{asked:?} {name}");
+                let drawn_as = day(&expanded.widgets, laid);
+                assert_eq!(drawn_as.as_deref(), Some(drawn), "{asked:?} {laid}");
+            }
+            // (the clock has no month: the slot's first_day is no part of it)
+            let card = |i: i64| {
+                parts
+                    .iter()
+                    .filter(move |w| w.get("_card") == Some(&Value::int(i)))
+            };
+            assert!(card(3).count() > 0 && card(3).all(|w| !w.contains_key("first_day")));
+            let parts = build_module(&theme.widgets[1], [720, 0, 720, 480], &colors, &style, &env)
+                .expect("its parts");
+            assert_eq!(day(&parts, "calendar").as_deref(), built, "{asked:?}");
+            let drawn_as = day(&expanded.widgets, "w/calendar");
+            assert_eq!(drawn_as.as_deref(), Some(drawn), "{asked:?}");
+        }
+    }
+
+    #[test]
     fn formats_that_count() {
         for (fmt, want) in [
             ("{value:.0f}%", true),

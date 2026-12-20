@@ -23,10 +23,12 @@ from test_app_browser import (  # noqa: E402, F401
     clip_ready,
     game_option,
     game_theme,
+    js,
     running_app,
     server_language,
     settings_config,
     shown_themes,
+    theme_dict,
     unlock_route,
     waits_for,
     windows_download,
@@ -930,6 +932,68 @@ def test_the_community_themes_follow_the_chosen_panel_and_one_of_yours_is_shared
         dialog.get_by_role("button", name="Close").click()
         mine.get_by_role("button", name="Share “Aurora” with everyone…").click()
         expect(page.locator(".dialog").get_by_label("Made by")).to_have_value("Northern")  # kept
+
+
+def test_a_theme_opened_from_a_file_is_yours_to_share_and_to_remove(
+    app_url,  # noqa: F811
+    isolated_home,
+    tmp_path,
+):
+    """Issue 90 on GitHub: a theme.json made elsewhere (by an AI) may name a `collection`, as
+    the format allows. Opened with *Open a theme file* and saved, the theme is in that
+    collection's group, where its card had no globe. It is yours: the globe and the bin are on
+    its card there too, and on no built-in one. The bin asks first and says what goes; then the
+    theme's folder and its version's go, and the theme open in Design stays open, not saved."""
+    choose_theme(isolated_home, "lumen")
+    theme = {**theme_dict("slate"), "name": "Neon Slate", "collection": "Neon"}
+    path = tmp_path / "theme.json"
+    path.write_text(json.dumps(theme), encoding="utf-8")
+    themes = isolated_home / "themes"
+    (themes / "neon-slate-vertical").mkdir(parents=True)  # (a version of it, made before)
+    (themes / "neon-slate-vertical" / "theme.json").write_text(json.dumps(theme), "utf-8")
+    with browser_page(app_url, "home/themes", allow=PICTURE) as page:
+        page.wait_for_selector(".start-actions")
+        with page.expect_file_chooser() as chooser:
+            page.get_by_role("button", name="Open a theme file").click()
+        chooser.value.set_files(str(path))
+        page.wait_for_function("window.libre.doc.theme()?.name === 'Neon Slate'")
+        expect(page.locator(".tab[aria-current='page']")).to_have_text("Design", timeout=30000)
+        page.locator(".theme-name").click()
+        page.get_by_role("menuitem", name="Save as…").click()
+        dialog = page.locator(".dialog")
+        expect(dialog.get_by_label("Name of the theme's folder")).to_have_value("neon-slate")
+        dialog.get_by_role("button", name="Save").click()
+        waits_for(page, lambda: (themes / "neon-slate" / "theme.json").is_file())
+        saved = json.loads((themes / "neon-slate" / "theme.json").read_text(encoding="utf-8"))
+        assert saved["collection"] == "Neon"
+        page.goto(f"{app_url}#/home/themes")
+        page.locator(".theme-collection-toggle", has_text="Neon").click()
+        card = page.locator(".theme-card[data-theme='neon-slate']")
+        expect(card.get_by_role("button", name="Share “Neon Slate” with everyone…")).to_be_visible()
+        remove = card.get_by_role("button", name="Remove “Neon Slate”…")
+        expect(remove).to_be_visible()
+        # (its buttons under its name and tag: they cover nothing of them)
+        text = card.locator(".theme-card-text").bounding_box()
+        assert card.locator(".theme-card-actions").bounding_box()["y"] >= text["y"] + text["height"]
+        # (on no built-in theme: the one of yours has them)
+        assert page.locator(".theme-card-share").count() == 1
+        assert page.locator(".theme-card-remove").count() == 1
+        remove.click()
+        expect(dialog.locator(".dialog-title")).to_have_text("Remove the theme “Neon Slate”?")
+        expect(dialog).to_contain_text(
+            "Its folder is deleted from your themes, with its pictures and fonts. "
+            "Its versions for other panel sizes go with it."
+        )
+        dialog.get_by_role("button", name="Cancel").click()
+        assert (themes / "neon-slate" / "theme.json").is_file()
+        remove.click()
+        dialog.get_by_role("button", name="Remove").click()
+        expect(card).to_have_count(0)
+        expect(page.locator(".toast.success").last).to_have_text("Removed “Neon Slate”")
+        assert sorted(path.name for path in themes.iterdir()) == []
+        assert js(page, "window.libre.store.get().doc.id") is None
+        assert js(page, "window.libre.store.get().dirty") is True
+        assert js(page, "window.libre.doc.theme().name") == "Neon Slate"
 
 
 def test_offline_the_community_themes_say_so_quietly(app_url, isolated_home):  # noqa: F811

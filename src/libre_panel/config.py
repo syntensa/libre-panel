@@ -38,6 +38,8 @@ DEFAULT_THEME = "libre-default"
 SYMBOL_PACKS = ("classic", "vivid")
 # How amounts of data are said (data_unit): each in the unit that fits it, or in MB alone
 DATA_UNITS = ("auto", "mb")
+# The days a month's weeks may begin on (first_day; rust/theme's versions.rs FIRST_DAYS)
+FIRST_DAYS = ("monday", "sunday")
 # How much moves on the panel (app.calm): calm where the panel is slow, full, or calm everywhere
 MOTIONS = ("auto", "full", "calm")
 # How a TURZX USB panel takes its stills: "auto" (JPEG on the 5.2", PNG elsewhere), "png", "jpeg"
@@ -114,6 +116,12 @@ fps = 10
 # far, snow crystals that turn, the moon as it looks), or "classic", the first, calmer one.
 # A theme may give a symbol a look of its own.
 # symbols = "vivid"
+
+# The day the weeks of a month begin on, on every screen that leaves it to you: the Calendar,
+# the Calendar card of a card slot, the weather's month while there is no weather. "monday"
+# (the default) or "sunday" (or choose it in the app: Settings, Panel); a theme that begins
+# them on Sunday keeps that.
+# first_day = "sunday"
 
 [device]
 # Your panel. "auto" detects it; list all models with:  libre-panel models
@@ -724,6 +732,9 @@ class Config:
     # goes to the next ("light", "fade", "slide", "rise", "wipe", "cut", "random")
     card_order: str = "first"
     card_transition: str = "light"
+    # the day the weeks of every month a theme draws begin on, where the theme leaves it to the
+    # person (a theme's Sunday stays; theme versions.rs with_first_day): "monday" or "sunday"
+    first_day: str = "monday"
     # an accent colour for every theme instead of its own (the app's accent.rs): "" the themes'
     # own, ACCENT_SYSTEM Windows', or "#RRGGBB"
     accent: str = ""
@@ -1008,6 +1019,10 @@ def parse_config(data: dict[str, Any], path: Path | None = None) -> Config:
                 if value not in allowed:
                     raise ConfigError(f"{key}: must be one of {', '.join(allowed)}")
                 setattr(cfg, key, value)
+    if "first_day" in data:
+        cfg.first_day = _expect(data["first_day"], str, "first_day").strip()
+        if cfg.first_day not in FIRST_DAYS:
+            raise ConfigError(f"first_day: must be one of {', '.join(FIRST_DAYS)}")
     if "accent" in data:
         cfg.accent = _expect(data["accent"], str, "accent").strip()
         if cfg.accent and cfg.accent != ACCENT_SYSTEM and not ACCENT_HEX.fullmatch(cfg.accent):

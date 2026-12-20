@@ -766,6 +766,10 @@
     "Time zone": "タイムゾーン",
     "First day of the week": "週の始まり",
     "of the month's days, which the module shows when it is large enough": "月の日付の並びの始まり。モジュールが十分大きいときに表示されます",
+    "of the month's days the Calendar card shows, and a weather card while no weather has arrived": "カレンダーカードが表示する月の日付の並びの始まり。天気を受信できていない間の天気カードも同じです",
+    "of the month's days, which it shows while no weather has arrived, when it is large enough": "天気を受信できていない間に表示する月の日付の並びの始まり。モジュールが十分大きいときに表示されます",
+    "Of every month on the panel: the Calendar, the Calendar card of a card slot and the weather's month while there is no weather. A theme that begins its weeks on Sunday keeps that.": "パネル上のすべての月に適用されます：カレンダー、カードスロットのカレンダーカード、天気がない間の天気の月。週の始まりを日曜日にしているテーマはそのままです。",
+    "Sunday, as you chose for every screen (Settings, Panel); a theme's Monday follows your choice.": "すべての画面で日曜日（設定のパネルで選択）。テーマの月曜日はあなたの選択に従います。",
     "Timing": "タイミング",
     "Title": "タイトル",
     "Today": "今日",
@@ -3054,7 +3058,15 @@
     "Smooth motion needs no ffmpeg: Libre Panel's engine encodes it. ffmpeg plays the videos of themes and of the Player, and shows the screen on the panel; the downloads bring it. Only if Libre Panel does not find it, name it.": "なめらかな動きにffmpegは不要です。Libre Panelのエンジンがエンコードします。ffmpegはテーマとプレーヤーの動画を再生し、パネルに画面を表示します。ダウンロード版に含まれています。Libre Panelが見つけられない場合だけ指定してください。",
     "The video program named under Advanced is not there": "「詳細設定」で指定されたビデオプログラムが見つかりません",
     "ffmpeg was not found: Libre Panel's downloads carry it; installed with pip, install ffmpeg yourself or name the program in video.ffmpeg (config.toml)": "ffmpegが見つかりません。Libre Panelのダウンロード版には同梱されています。pipでインストールした場合は、ffmpegを自分でインストールするか、video.ffmpeg（config.toml）でプログラムを指定してください",
-    "Videos play with {path} instead: what is named under Advanced leads nowhere.": "動画は代わりに {path} で再生されます。「詳細設定」で指定されたものは見つかりません。"
+    "Videos play with {path} instead: what is named under Advanced leads nowhere.": "動画は代わりに {path} で再生されます。「詳細設定」で指定されたものは見つかりません。",
+    "Remove “{name}”…": "「{name}」を削除…",
+    "Remove the theme “{name}”?": "テーマ「{name}」を削除しますか？",
+    "Its folder is deleted from your themes, with its pictures and fonts.": "このテーマのフォルダーが、画像やフォントごと削除されます。",
+    "Its versions for other panel sizes go with it.": "ほかのパネルサイズ用のバージョンも一緒に削除されます。",
+    "It is on the panel now: the panel shows its own theme instead, until you choose another.": "このテーマは今パネルに表示されています。別のテーマを選ぶまで、パネルにはパネル本来のテーマが表示されます。",
+    "“{name}” comes with Libre Panel or a plugin: only your own themes can be removed.": "「{name}」は Libre Panel またはプラグインに付属しています。削除できるのは自分のテーマだけです。",
+    "“{name}” is a link to a folder elsewhere: remove the link by hand, if you want it gone.": "「{name}」は別の場所にあるフォルダーへのリンクです。不要な場合は、リンクを手動で削除してください。",
+    "“{name}” cannot be removed now ({error}). Where a panel shows it, put another theme on that panel first.": "「{name}」は今は削除できません（{error}）。パネルに表示されている場合は、先にそのパネルに別のテーマを表示してください。"
   },
   "fields": {
     "night": "夜",

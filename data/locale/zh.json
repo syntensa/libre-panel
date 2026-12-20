@@ -766,6 +766,10 @@
     "Time zone": "时区",
     "First day of the week": "每周第一天",
     "of the month's days, which the module shows when it is large enough": "月历中日期的排列，模块足够大时显示",
+    "of the month's days the Calendar card shows, and a weather card while no weather has arrived": "日历卡片中日期的排列；尚未收到天气时，天气卡片亦同",
+    "of the month's days, which it shows while no weather has arrived, when it is large enough": "尚未收到天气时所显示月历中日期的排列，模块足够大时显示",
+    "Of every month on the panel: the Calendar, the Calendar card of a card slot and the weather's month while there is no weather. A theme that begins its weeks on Sunday keeps that.": "适用于面板上的每个月：日历、卡片槽中的日历卡片，以及尚无天气时天气所显示的月份。每周从周日开始的主题保持不变。",
+    "Sunday, as you chose for every screen (Settings, Panel); a theme's Monday follows your choice.": "周日，即你为所有画面所选（设置，面板）；主题的周一跟随你的选择。",
     "Timing": "时间设置",
     "Title": "标题",
     "Today": "今天",
@@ -3054,7 +3058,15 @@
     "Smooth motion needs no ffmpeg: Libre Panel's engine encodes it. ffmpeg plays the videos of themes and of the Player, and shows the screen on the panel; the downloads bring it. Only if Libre Panel does not find it, name it.": "流畅动态不需要 ffmpeg：由 Libre Panel 的引擎编码。ffmpeg 用于播放主题和播放器中的视频，并在面板上显示屏幕；下载包自带 ffmpeg。仅当 Libre Panel 找不到它时才需指定。",
     "The video program named under Advanced is not there": "“高级”中指定的视频程序不存在",
     "ffmpeg was not found: Libre Panel's downloads carry it; installed with pip, install ffmpeg yourself or name the program in video.ffmpeg (config.toml)": "未找到 ffmpeg：Libre Panel 的下载包已包含它；若通过 pip 安装，请自行安装 ffmpeg，或在 video.ffmpeg（config.toml）中指定该程序",
-    "Videos play with {path} instead: what is named under Advanced leads nowhere.": "视频改用 {path} 播放：“高级”中指定的程序不存在。"
+    "Videos play with {path} instead: what is named under Advanced leads nowhere.": "视频改用 {path} 播放：“高级”中指定的程序不存在。",
+    "Remove “{name}”…": "移除“{name}”…",
+    "Remove the theme “{name}”?": "移除主题“{name}”？",
+    "Its folder is deleted from your themes, with its pictures and fonts.": "它的文件夹将从你的主题中删除，连同其中的图片和字体。",
+    "Its versions for other panel sizes go with it.": "它为其他面板尺寸制作的版本也会一起删除。",
+    "It is on the panel now: the panel shows its own theme instead, until you choose another.": "它现在显示在面板上：面板将改为显示面板自带的主题，直到你选择其他主题。",
+    "“{name}” comes with Libre Panel or a plugin: only your own themes can be removed.": "“{name}”随 Libre Panel 或插件提供：只能移除你自己的主题。",
+    "“{name}” is a link to a folder elsewhere: remove the link by hand, if you want it gone.": "“{name}”是指向别处文件夹的链接：如需移除，请手动删除该链接。",
+    "“{name}” cannot be removed now ({error}). Where a panel shows it, put another theme on that panel first.": "“{name}”现在无法移除（{error}）。如果某个面板正在显示它，请先在该面板上换一个主题。"
   },
   "fields": {
     "night": "夜晚",

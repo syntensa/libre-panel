@@ -127,6 +127,8 @@ export const endpoints = {
     withToken(`/api/themes/${enc(id)}/preview?w=${width}${size ? `&size=${size[0]}x${size[1]}` : ""}`),
   themeSizes: (id) => get(`/api/themes/${enc(id)}/sizes`),
   makeVersion: (id, [width, height]) => post(`/api/themes/${enc(id)}/version`, { width, height }),
+  // one of your own themes removed, with its versions (share.rs): `{removed: [the folders]}`
+  removeTheme: (id) => post(`/api/themes/${enc(id)}/remove`),
   fanLookUrl: (look, paint) => withToken(`/api/fan-look?look=${enc(look)}&paint=${enc(paint)}`),
   symbolsLookUrl: (pack) => withToken(`/api/symbols-look?pack=${enc(pack)}`),
   uploadAsset: (id, name, bytes) =>

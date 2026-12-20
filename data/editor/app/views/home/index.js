@@ -5,7 +5,7 @@
 // and Start goes on to the launcher: the panel's picture, then the question about smooth motion
 // (clip.js) and the first steps. Built on the shell: see ../../README.md.
 
-import { blankTheme, importTheme, openTheme, pickFile, showOnPanel, startTheme } from "../../core/actions.js";
+import { blankTheme, importTheme, openTheme, pickFile, removeTheme, showOnPanel, startTheme } from "../../core/actions.js";
 import { registerCommands, registerProvider } from "../../core/commands.js";
 import { t } from "../../core/i18n.js";
 import { usePictureWay } from "../../core/orientation.js";
@@ -212,7 +212,8 @@ function ThemesPage({ asked }) {
           onClick=${pick}><${Icon} name="upload" size=${16} /> ${t("Import…")}</button>
       </div>
     </div>
-    <${Gallery} items=${shown} asked=${asked} label=${themeLabel} onChoose=${choose} onEdit=${edit} onExport=${exportZip} onShare=${shareWithEveryone} />
+    <${Gallery} items=${shown} asked=${asked} label=${themeLabel} onChoose=${choose} onEdit=${edit} onExport=${exportZip} onShare=${shareWithEveryone}
+      onRemove=${removeTheme} />
     <${CommunityThemes} model=${model} onInstalled=${select} />
     <${StartActions} />
     ${dropping ? html`<div class="gallery-drop" aria-hidden="true"><${Icon} name="upload" size=${22} /> ${t("Drop the .zip to add the theme to yours")}</div>` : null}

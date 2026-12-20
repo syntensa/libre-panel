@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use indexmap::IndexMap;
 use lp_py::toml::{Table, Toml};
 use lp_theme::modules::slots;
+use lp_theme::versions::FIRST_DAYS;
 use num_bigint::BigInt;
 use num_traits::ToPrimitive;
 
@@ -527,6 +528,9 @@ pub struct Config {
     pub cards: Vec<String>,
     pub card_order: String,
     pub card_transition: String,
+    /// the day the weeks of every month a theme draws begin on, where the theme leaves it to
+    /// the person: "monday" or "sunday" (versions::with_first_day)
+    pub first_day: String,
     pub accent: String,
     pub card_opacity: i64,
     pub light_colours: bool,
@@ -577,6 +581,7 @@ impl Config {
             cards: DEFAULT_CARDS.iter().map(|c| c.to_string()).collect(),
             card_order: "first".into(),
             card_transition: "light".into(),
+            first_day: "monday".into(),
             accent: String::new(),
             card_opacity: 0,
             light_colours: false,
@@ -1608,6 +1613,15 @@ pub fn parse_config(data: &Table, path: Option<&Path>, platform: &str) -> Result
         match key {
             "card_order" => cfg.card_order = value.to_string(),
             _ => cfg.card_transition = value.to_string(),
+        }
+    }
+    if let Some(value) = data.get("first_day") {
+        cfg.first_day = lp_py::strip(str_of(value, "first_day")?).to_string();
+        if !FIRST_DAYS.contains(&cfg.first_day.as_str()) {
+            return Err(config_error(format!(
+                "first_day: must be one of {}",
+                listed(&FIRST_DAYS)
+            )));
         }
     }
     if let Some(value) = data.get("accent") {

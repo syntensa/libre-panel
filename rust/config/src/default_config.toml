@@ -55,6 +55,12 @@ fps = 10
 # A theme may give a symbol a look of its own.
 # symbols = "vivid"
 
+# The day the weeks of a month begin on, on every screen that leaves it to you: the Calendar,
+# the Calendar card of a card slot, the weather's month while there is no weather. "monday"
+# (the default) or "sunday" (or choose it in the app: Settings, Panel); a theme that begins
+# them on Sunday keeps that.
+# first_day = "sunday"
+
 [device]
 # Your panel. "auto" detects it; list all models with:  libre-panel models
 # e.g. "turing-3.5", "turing-5", "turing-8.8-usb", "turing-9.2-usb", "turing-2.1"

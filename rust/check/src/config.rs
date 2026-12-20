@@ -260,6 +260,7 @@ fn config(c: &Config) -> Value {
         ("cards", texts(&c.cards)),
         ("card_order", text(&c.card_order)),
         ("card_transition", text(&c.card_transition)),
+        ("first_day", text(&c.first_day)),
         ("accent", text(&c.accent)),
         ("card_opacity", whole(c.card_opacity)),
         ("light_colours", flag(c.light_colours)),

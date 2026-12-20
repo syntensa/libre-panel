@@ -129,7 +129,8 @@ VALUES = [
     '"2M\\n"', '"1.M"', '"lumen"', '"lumen\\n"', '"metric"', '"imperial"', '"normal"',
     '"slow"', '"turzx"', '"virtual"', '"landscape"', '"portrait"', '"full"', '"calm"',
     '"png"', '"jpeg"', '"limited"', '"4:2:0"', '"4:4:4"', '"noctua-g2"', '" libre "',
-    '"own"', '"theme"', '"first"', '"light"', '"classic"', '"fan.lpc.fan_1"',
+    '"own"', '"theme"', '"first"', '"light"', '"classic"', '"sunday"', '" Sunday "',
+    '"monday"', '"fan.lpc.fan_1"',
     '"a\\tb  c\\u0007d "', '"' + "é" * 100 + '"', '"' + "é" * 101 + '"', '"' + "x" * 301 + '"',
     '"' + "x" * 41 + '"', '"' + "x" * 121 + '"', '"Ctrl+Alt+P"', "[]", '[""]', '["a"]',
     '["fade", "wipe"]', '["fade", "random"]', '["playback", "ai 90s", "forecast 1h"]',
@@ -151,9 +152,9 @@ PANEL = ["theme", "on", "follow_brightness", "game_theme", "media_theme", "alarm
          "same_look", "follow", "video", "brightness_offset"]  # fmt: skip
 KEYS = [
     "theme", "language", "fps", "transition", "symbols", "cards", "card_order",
-    "card_transition", "accent", "card_opacity", "light_colours", "graph_steps", "across",
-    "refresh_ms", "check_updates", "allow_notify", "tray_icon", "switches", "hotkeys", "device",
-    "video",
+    "card_transition", "first_day", "accent", "card_opacity", "light_colours", "graph_steps",
+    "across", "refresh_ms", "check_updates", "allow_notify", "tray_icon", "switches", "hotkeys",
+    "device", "video",
     "sensors", "hardware", "weather", "services", "modes", "sequence", "panels", "scenes",
     "scene", "transitions", "shine", "nope",
     *(f"device.{key}" for key in DEVICE),

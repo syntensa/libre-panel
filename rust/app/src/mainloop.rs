@@ -337,6 +337,9 @@ pub struct MainLoop {
     /// anew
     on_disk: Option<(String, Option<std::time::SystemTime>)>,
     on_disk_watched: f64,
+    /// how many looks in a row the theme on show was not there (follow_theme): at two, a
+    /// second apart, it is gone (removed on Start), not put in its place a moment
+    away: u8,
     rotation: Rotation,
     /// the versions of themes looked up a moment ago (theme_name, every frame)
     versions: Versions,
@@ -702,6 +705,7 @@ impl MainLoop {
             look_watched: f64::NEG_INFINITY,
             on_disk: None,
             on_disk_watched: f64::NEG_INFINITY,
+            away: 0,
             rotation: Rotation::default(),
             versions: Versions::default(),
             snapshot: None,
@@ -1426,7 +1430,8 @@ impl MainLoop {
 
     /// _dressed: the theme as it is drawn: in the first panel's look (`source`, for a panel
     /// beside it with `same_look`), in the accent, in light colours where asked, its cards as
-    /// see-through as asked, with the person's cards in its card slots.
+    /// see-through as asked, its months' weeks from the person's first day where it leaves
+    /// them to the person, with the person's cards in its card slots.
     fn dressed(&self, theme: &Theme, source: Option<&Theme>) -> Result<Theme, String> {
         let config = &self.config;
         let accent = crate::accent::accent_of(&config.accent);
@@ -1435,6 +1440,7 @@ impl MainLoop {
         let dressed =
             versions::with_light_colours(&dressed, config.light_colours).map_err(|e| e.msg)?;
         let dressed = versions::with_card_opacity(&dressed, config.card_opacity);
+        let dressed = versions::with_first_day(&dressed, &config.first_day);
         Ok(lp_theme::modules::slots::with_cards(
             &dressed,
             &config.cards,
@@ -1609,7 +1615,9 @@ impl MainLoop {
     /// theme put in its place: a community theme updated, a change saved) makes the renderer
     /// again, of what is there now; where that could not be read, it is tried again at the
     /// next. Looked at every [`WATCH_S`], as config.toml is; while the theme is not there (a
-    /// moment, as it is put in its place) the one on show stays.
+    /// moment, as it is put in its place) the one on show stays. Not there at the next look
+    /// either, it is gone (removed on Start): the panel shows what it shows for a theme that
+    /// is missing, as after a start (`instead`).
     fn follow_theme(&mut self, now: f64) {
         if now - self.on_disk_watched < WATCH_S || self.shown.is_empty() {
             return;
@@ -1618,6 +1626,11 @@ impl MainLoop {
         let stamp = self.theme_stamp(&self.shown);
         let written = matches!(&self.on_disk, Some((name, before))
             if *name == self.shown && *before != stamp && stamp.is_some());
+        let away = stamp.is_none() && versions::find_theme(&self.shown, &self.places).is_err();
+        self.away = if away { self.away.saturating_add(1) } else { 0 };
+        if self.away == 2 {
+            self.relook = true;
+        }
         if written {
             self.relook = true;
             if (self.refused.as_ref()).is_some_and(|(theme, _)| *theme == self.shown) {
@@ -1625,6 +1638,13 @@ impl MainLoop {
             }
         }
         self.on_disk = Some((self.shown.clone(), stamp));
+    }
+
+    /// Whether the theme on show is gone (follow_theme): then the theme due, where it cannot
+    /// be shown, is not kept from showing what a panel shows for a theme that is missing by
+    /// the one on show.
+    fn gone(&self) -> bool {
+        self.away >= 2
     }
 
     /// _look: for a panel beside the first in its look, the theme the first panel shows now;
@@ -2225,10 +2245,10 @@ impl MainLoop {
             // (its theme.json as it is before it is read; not asked while it is refused)
             let read = refused.is_none().then(|| self.theme_stamp(&name)).flatten();
             let made = match refused {
-                // (a theme whose frame could not be drawn, with none on show: the panel's
-                // own in its place, as for one that cannot be loaded; a panel does not stay
-                // dark while there is something to show)
-                Some(why) if self.renderer.is_none() && !self.dark => {
+                // (a theme whose frame could not be drawn, with none on show or the one on
+                // show gone: the panel's own in its place, as for one that cannot be loaded; a
+                // panel does not stay dark while there is something to show)
+                Some(why) if (self.renderer.is_none() || self.gone()) && !self.dark => {
                     let made = self.instead(&name, why);
                     self.dark = made.is_none();
                     made
@@ -2238,8 +2258,11 @@ impl MainLoop {
                     Ok(Some(renderer)) => Some((renderer, name.clone(), String::new())),
                     // (the theme on show goes on while the next one's screen prepares)
                     Ok(None) => None,
-                    Err(why) if self.renderer.is_some() && !self.shown.is_empty() => {
-                        // (a half-written file, a theme taken away: the one on show stays)
+                    Err(why)
+                        if self.renderer.is_some() && !self.shown.is_empty() && !self.gone() =>
+                    {
+                        // (a half-written file, a theme taken away: the one on show stays, but
+                        // not where it is gone itself)
                         say(&format!(
                             "keeping theme {}: {why}",
                             lp_py::repr(&self.shown)
@@ -2285,6 +2308,7 @@ impl MainLoop {
                     self.refused = None;
                 }
                 self.shown = name;
+                self.away = 0;
                 // (a change from when it was read on is followed: follow_theme)
                 let read = match self.shown == due {
                     true => read,

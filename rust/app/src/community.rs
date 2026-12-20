@@ -261,6 +261,24 @@ fn mark(themes: &Path, folder: &str, sha256: &str, adapted_for: Option<&str>) {
         one.insert("adapted_for".into(), Value::from(model));
     }
     kept.insert(folder.into(), Value::Dict(one));
+    write_installed(themes, kept);
+}
+
+/// forget: the themes of `folders` (removed from the themes folder) taken off its list of the
+/// themes installed from the community, so that a theme made later under one of their names
+/// is not taken for a copy of the listed one.
+pub fn forget(themes: &Path, folders: &[String]) {
+    let _marking = MARKING.lock().unwrap_or_else(|e| e.into_inner());
+    let mut kept = installed(themes);
+    let before = kept.len();
+    kept.retain(|name, _| !folders.contains(name));
+    if kept.len() != before {
+        write_installed(themes, kept);
+    }
+}
+
+/// The list of the themes installed from the community written (`MARKING` held).
+fn write_installed(themes: &Path, kept: Dict) {
     let text = lp_py::json::dumps(&Value::Dict(kept), &lp_py::json::Dumps::file(2)) + "\n";
     let (file, part) = (
         themes.join(INSTALLED),

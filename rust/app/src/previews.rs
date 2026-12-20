@@ -35,6 +35,8 @@ pub struct Asked<'a> {
     pub cards: Vec<String>,
     pub card_opacity: i64,
     pub light: bool,
+    /// the person's first day of the week (config.toml first_day)
+    pub first_day: String,
 }
 
 /// Why no picture: the theme does not load (404), or it is not drawn (500).
@@ -234,6 +236,7 @@ fn draw_theme(
     let dressed = versions::with_accent(theme, asked.accent.as_deref());
     let dressed = versions::with_light_colours(&dressed, asked.light).map_err(|e| e.msg)?;
     let dressed = versions::with_card_opacity(&dressed, asked.card_opacity);
+    let dressed = versions::with_first_day(&dressed, &asked.first_day);
     let dressed = lp_theme::modules::slots::with_cards(&dressed, &asked.cards, "first", "light")
         .unwrap_or(dressed);
     let options = lp_render::Options {

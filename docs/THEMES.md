@@ -14,8 +14,9 @@ Built-in themes live in `data/themes/`; your own go into the user
 themes folder (`libre-panel config path` shows where `config.toml` is, themes are in
 the `themes/` folder beside it), and so do the themes you import or install from the
 community ([Sharing a theme](#sharing-a-theme)). A user theme with the same name as a
-built-in one wins. The editor writes this format for you; this page is for people who want
-to write or review themes by hand.
+built-in one wins. Your own themes can be removed again ([Removing a theme](#removing-a-theme)).
+The editor writes this format for you; this page is for people who want to write or review
+themes by hand.
 
 ## Every built-in theme
 
@@ -146,7 +147,8 @@ Also built in: the round report after a game ([Libre Panel's screens](#libre-pan
   panel or the editor's pictures none at all.
 - Optional: `"collection"` names a set the theme belongs to (themes made to
   go together), and galleries keep the set apart, at their end. Leave it out
-  for a theme on its own.
+  for a theme on its own. It says nothing of whose the theme is: one in your themes
+  folder is yours in a collection too, and is shared and removed there as anywhere.
 - Widgets are drawn in list order: later ones are on top.
 - Unknown fields are ignored with a warning, so newer themes still load.
 - Optional: `"toast"` sets how messages from services show (in the app: *Look →
@@ -263,10 +265,10 @@ the font smaller, `ellipsis` cuts the text with "…" (for hardware names).
 | `icon` | `icon`, `sensor`, `size`, `color`, `stroke` | line icons: cpu, gpu, ram, disk, network, download, upload, temperature, fan, power, clock, sun, moon, cloud, partly, rain, snow, storm, fog, humidity, wind, battery, plug, list, grid, signal, ethernet, wifi, wifi-1, wifi-2, uptime, sunrise, sunset, hourglass, image, globe, music, calendar, home, gamepad, agent, usb, stick, phone, ssd, play, pause, up, down, volume, mute, mic, mic_off — and `weather`, which follows the live weather, or the code in `sensor` (e.g. `weather.day.1.code`), by day or night; `link`, which follows the network connection: a cable's plug, or Wi-Fi with as many arcs lit as its signal is strong (`net.link.kind`, `net.wifi.signal`) |
 | `symbol` | `sensor`, `size`, `color`, `moving`, `offset`, `pack` | a weather symbol that moves (default `weather.code`), see [Weather symbols](#weather-symbols) |
 | `downloads` | `state`, `w`, `h`, `font`, `label_font`, `color`, `muted`, `color2`, `done`, `background`, `empty` | a download as the Studio's inset shows it: name, progress, rate, time left and the speed of the last minutes; it reads the state of the `downloads` service, see [Downloads](#downloads) |
-| `calendar` | `w`, `h`, `font`, `font_size`, `color`, `color2`, `muted`, `first_day` | the month as a grid of days, today marked in `color2`; weekday names in `muted` and the language; `first_day` `monday` or `sunday` |
+| `calendar` | `w`, `h`, `font`, `font_size`, `color`, `color2`, `muted`, `first_day` | the month as a grid of days, today marked in `color2`; weekday names in `muted` and the language; `first_day` `monday` or `sunday` (see [the person's first day](#cards)) |
 | `list` | `w`, `h`, `items`, `style`, `columns`, `max_items`, `sort`, `format`, `detail`, `detail_format`, `min`, `max`, `scale`, `levels`, `smooth`, `hide_unused`, `font`, `font_size`, `label_font`, `uppercase`, `color`, `muted`, `color2`, `background`, `empty`, `color_rules` | readings found by name or pattern, as many as fit, see [Lists](#lists) |
 | `rect` | `w`, `h`, `color`, `color2`, `gradient`, `radius`, `outline`, `outline_width`, `backdrop_blur` | cards, frames, separators; `backdrop_blur` gives frosted glass |
-| `module` | `module`, `col`, `row`, `cols`, `rows`, `source`, `sensor`, `format`, `min`, `max`, `title`, `text`, `color`, `fallback`, `card`, `forecast`, `step`, `items`, `fans`, `fan_items`, `sort`, `threads`, `total`, `history`, `top`, `timezone`, `first_day`, `target`, `seconds`, `speed`, `moving`, `hold`, `change`, `slide`, `order`, `turn`, `transition`, `time`, `agent` | a building block on the grid, see [Modules](#modules) and [Cards](#cards): `fans` and `fan_items` the fans of `temps`, `timezone` the place of `analog`, `first_day` the day a week of `date` begins on, `target` the day of `countdown` and the host of `ping`, `seconds` and `speed` how long each picture of `image` stays and how fast its videos play, `agent` which agent `ai` shows |
+| `module` | `module`, `col`, `row`, `cols`, `rows`, `source`, `sensor`, `format`, `min`, `max`, `title`, `text`, `color`, `fallback`, `card`, `forecast`, `step`, `items`, `fans`, `fan_items`, `sort`, `threads`, `total`, `history`, `top`, `timezone`, `first_day`, `target`, `seconds`, `speed`, `moving`, `hold`, `change`, `slide`, `order`, `turn`, `transition`, `time`, `agent` | a building block on the grid, see [Modules](#modules) and [Cards](#cards): `fans` and `fan_items` the fans of `temps`, `timezone` the place of `analog`, `first_day` the day the weeks of the month in `date` begin on (and in `weather`, `forecast` and a slot's cards while they show it), `target` the day of `countdown` and the host of `ping`, `seconds` and `speed` how long each picture of `image` stays and how fast its videos play, `agent` which agent `ai` shows |
 
 `scale` is `linear`, `sqrt` or `log`: the latter two keep small values visible
 on huge ranges such as network rates.
@@ -605,8 +607,8 @@ processor's name, temperature and power; 3×1 or 2×2 a history graph.
 | `module` | shows | `source` |
 |---|---|---|
 | `clock` | time, seconds when wide, date; hours over minutes when tall | |
-| `date` | a calendar sheet: day, weekday, month; the month's days beside or under it when large | `first_day`: the day the month's weeks begin on, `monday` (the default) or `sunday` (in Design: *First day of the week*) |
-| `weather` | symbol, temperature, sky; feels-like, humidity and wind; a forecast when there is room: as columns when long (3 × 1) or big, as rows when tall; days and hours together on a big wide one (4 × 2); a calendar while the weather is off | `fallback` (`none`: it says that no weather is set up instead of showing the date, for a screen beside one with the date) |
+| `date` | a calendar sheet: day, weekday, month; the month's days beside or under it when large | `first_day`: the day the month's weeks begin on, `monday` (the default, which gives way to the person's `first_day`) or `sunday` (in Design: *First day of the week*) |
+| `weather` | symbol, temperature, sky; feels-like, humidity and wind; a forecast when there is room: as columns when long (3 × 1) or big, as rows when tall; days and hours together on a big wide one (4 × 2); a calendar while the weather is off | `fallback` (`none`: it says that no weather is set up instead of showing the date, for a screen beside one with the date); `first_day` as for `date`, for the month it shows without weather (in Design among its fine-tuning) |
 | `outlook` | the next days, today first, at most a week: each with its name, a symbol that moves, the high and the low and the chance of rain; side by side when long, one under the other when tall or big; while the weather is off, a line that says where it is set. Lit by itself, as the cards | |
 | `ring` | a ring with the load; details, the hardware's name and a history graph as it grows | `cpu`, `gpu`, `mem`, `disk`, or `sensor`: a reading of your own, see below |
 | `stat` | a large number; a bar, a history graph and details as it grows | as `ring`, `net`, or `sensor` with `sensor` and `format` |
@@ -641,10 +643,10 @@ processor's name, temperature and power; 3×1 or 2×2 a history graph.
 | `ups` | the battery of the UPS in large numbers; its runtime, load, power and state where there is room; the history when long ([the UPS](CONFIGURATION.md#more-sensor-sources)) | |
 | `ai` | what Claude Code and Codex do: the sign of each (working, waiting for you, idle, not running), the tool at work or the model, what the session is called where there is room for it, and the plan's limits of five hours and of the week with the time until they begin anew; side by side when wide; of both, while one is not running, the other alone across the module; one alone (Claude Code) also how full its context is; `local`: a model server of your own (llama.cpp's, Ollama) with its model and the tokens of the day ([AI activity](CONFIGURATION.md#ai-activity), [a model server of your own](CONFIGURATION.md#a-model-server-of-your-own)) | `agent` (`both`, `claude`, `codex` or `local`) |
 | `playback` | the playback card of SPUR II's Studio screen: cover, state, title, artist, app and progress ([Cards](#cards)); the music module where it is small | |
-| `forecast` | the weather card of the Studio screen: a moving symbol, the temperature and the day's range, the details, the rain and the sun, the next hours ([Cards](#cards)); the weather module where it is small | |
+| `forecast` | the weather card of the Studio screen: a moving symbol, the temperature and the day's range, the details, the rain and the sun, the next hours ([Cards](#cards)); the weather module where it is small | `first_day` as for `date`, for the month it shows without weather |
 | `download` | the download card: the Studio's inset for a download ([Cards](#cards)); "No download running" otherwise | |
 | `instrument` | a ring with its number inside and the readings of the part beside or below it, or a fan with its speed ([Cards](#cards)) | `cpu`, `gpu`, `mem`, `disk`, `fan` (with `sensor`), or `sensor`: a reading of your own |
-| `cards` | a slot that shows one of several cards (`items`) and changes with the ignition line ([Cards](#cards)) | `items` |
+| `cards` | a slot that shows one of several cards (`items`) and changes with the ignition line ([Cards](#cards)) | `items`; `first_day` for the month of its cards |
 | `netcard` | a slot of a download card and the network card ([Cards](#cards)) | |
 
 - `col`, `row` place the module, `cols`, `rows` give its size in cells. A
@@ -677,7 +679,7 @@ processor's name, temperature and power; 3×1 or 2×2 a history graph.
   [list](#lists), with the readings beside each entry's (`{.cpu}`); empty: the
   module's own (`{value:.0f}°C`, `{value:.0f}%`, `auto`). The fans of `temps`
   keep theirs. For a module of a `sensor` its number's, see `source` above.
-- `timezone` (analog), `first_day` (date), `target` (countdown), `seconds` (image): see the table.
+- `timezone` (analog), `first_day` (date, weather, forecast, cards), `target` (countdown), `seconds` (image): see the table.
 - `time` (playback, music): the time at the right of the progress, `total` (the track's
   length, `3:47`; the default) or `remaining` (what is left, `-2:24`).
 - Labels follow the language: "Temp" reads "Temp." in German.
@@ -751,6 +753,22 @@ after `for` (`forecast for 5m`, `analog for 90s`, `date for 1h`; a bare number i
 person: those chosen on Start (config.toml `cards`, `card_order` and `card_transition`),
 as Lumen's do, so one choice holds for all of them; drawn without settings, `playback`,
 `ai`, `forecast` and `date`, the first with something to show, with the line of light.
+
+A card is built of the slot's fields: `color` is every card's, and `first_day` (`monday`, the
+default, or `sunday`) the day the weeks begin on in the month of the Calendar card (`date`) and
+of a weather card (`forecast`, `weather`) while there is no weather. In Design it is the slot's
+*First day of the week*, under its cards while it holds one of those.
+
+**The person's first day.** config.toml's `first_day` (*Settings → Panel → First day of the
+week*, [CONFIGURATION.md](CONFIGURATION.md#reference)) is the day the weeks begin on in every
+month a theme leaves to the person: the `date` module's, a slot's cards', `weather`'s and
+`forecast`'s while there is no weather, the `calendar` widget's. A theme's `sunday` wins.
+`monday` is the default every theme holds once it is read (and every theme Design saved), so it
+cannot be told from a Monday chosen on purpose: it gives way to the person's Sunday. A theme
+cannot hold a person to Monday; left at Monday, the person's choice changes nothing. The panel,
+Design's picture and the themes' pictures follow it; the website's panel knows no person and
+begins on Monday. In Design, while the person's choice is Sunday, *First day of the week*
+shows Sunday and says why.
 
 | card | has something to show |
 |---|---|
@@ -1123,3 +1141,23 @@ share it the same way and write the listed theme's name under *Replaces*; it the
 one's place in the list instead of being added beside it. By hand: export it, add the zip and a
 picture under `community/themes/` in a pull request, with an entry in `index.json`. How, and
 the format of the list, are in [community/themes/README.md](../community/themes/README.md).
+
+## Removing a theme
+
+On *Start → Themes* the bin on the card of one of your own themes (left of the globe) removes
+it, after asking: its folder is deleted from your themes folder with its pictures and fonts,
+and so are its versions for other panel sizes there (`aurora-vertical`, `aurora-1920x720`),
+which the gallery shows as that one theme. A built-in theme or a plugin's has no bin and is
+refused; so is anything but a folder in your themes folder, such as a link to a folder
+elsewhere (remove the link by hand), and a link inside a theme's folder goes as a link, not
+what it leads to. The folders are moved aside together first, so the theme is gone whole or
+still there whole: where a file of it is in use (on Windows, a font or a video of the theme on
+the panel) nothing is removed, and the message says to put another theme on the panel first.
+
+A panel that shows the theme shows what it shows for a theme that is missing, within two
+seconds: its own theme where `config.toml` names the one removed, and Start says so until you
+choose another; the theme `config.toml` names where the one removed was a mode's or a page's.
+Open in Design, the theme stays open as one not saved:
+*Save as…* brings it back (without the pictures and fonts that went with its folder). A
+community theme removed is taken off the list of those installed (`.community.json`), so
+*Install* shows again.

@@ -964,6 +964,86 @@ fn written_over(new: &Path, target: &Path, ways: &Ways) -> Answer<()> {
     Ok(())
 }
 
+/// remove_theme: one of the person's own themes taken out of their themes folder `themes`
+/// (Start → Themes, the bin on its card), with its versions there ("aurora-vertical",
+/// "aurora-1920x720": the lists show them as that one); the names removed. Only a folder of
+/// the themes folder goes: a built-in theme or a plugin's is refused, a name that is no theme
+/// there too, and so is a link to a folder elsewhere (what it leads to is left alone; a link
+/// inside a theme's folder goes as a link, not what it leads to). The folders are moved aside
+/// together first, hidden, so that the theme is gone whole or still there whole: where one
+/// cannot be moved (Windows, while a panel holds a font or a video of it open) the others come
+/// back and nothing is removed.
+pub fn remove_theme(themes: &Path, name: &str, places: &Places) -> Answer<Vec<String>> {
+    let ways = Ways {
+        rename: &|from, to| std::fs::rename(from, to),
+        remove: &|path| std::fs::remove_file(path),
+    };
+    remove_with(themes, name, places, &ways)
+}
+
+/// remove_theme in the `ways` given (of them, it moves folders only).
+fn remove_with(themes: &Path, name: &str, places: &Places, ways: &Ways) -> Answer<Vec<String>> {
+    let named = [("name", Value::Str(name.to_string()))];
+    let found = versions::find_theme(name, places).map_err(|e| Refused::Theme(e.msg))?;
+    if found != themes.join(name) {
+        return Err(Refused::Share(said(
+            "“{name}” comes with Libre Panel or a plugin: only your own themes can be removed.",
+            &named,
+        )));
+    }
+    // (a folder, not a link to one: a junction on Windows is a link too)
+    let folder =
+        |name: &str| std::fs::symlink_metadata(themes.join(name)).is_ok_and(|m| m.is_dir());
+    if !folder(name) {
+        return Err(Refused::Share(said(
+            "“{name}” is a link to a folder elsewhere: remove the link by hand, if you want it \
+             gone.",
+            &named,
+        )));
+    }
+    let mut gone = vec![name.to_string()];
+    let mut others: Vec<String> = (std::fs::read_dir(themes).into_iter().flatten().flatten())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|other| other != name && versions::root(other) == name)
+        .filter(|other| lp_theme::model::valid_theme_name(other) && folder(other))
+        .filter(|other| themes.join(other).join(THEME_FILENAME).is_file())
+        .collect();
+    others.sort();
+    gone.extend(others);
+    let aside = themes.join(format!(".removed-{}", token_hex(6))); // hidden: no list shows it
+    std::fs::create_dir(&aside).map_err(|e| os_refused(&e, &aside))?;
+    {
+        // (no import takes a name while its folder may still come back)
+        let _taking = TAKING.lock().unwrap_or_else(|e| e.into_inner());
+        for (n, one) in gone.iter().enumerate() {
+            if let Err(e) = (ways.rename)(&themes.join(one), &aside.join(one)) {
+                for back in gone[..n].iter().rev() {
+                    let _ = (ways.rename)(&aside.join(back), &themes.join(back));
+                }
+                let _ = std::fs::remove_dir(&aside);
+                let why = lp_theme::model::os_error_of(&e, &themes.join(one)).1;
+                return Err(Refused::Os(said(
+                    "“{name}” cannot be removed now ({error}). Where a panel shows it, put \
+                     another theme on that panel first.",
+                    &[named[0].clone(), ("error", Value::Str(why))],
+                )));
+            }
+        }
+    }
+    if let Err(e) = std::fs::remove_dir_all(&aside) {
+        crate::logs::log(
+            crate::logs::Level::Warning,
+            "libre_panel.theme.share",
+            &format!(
+                "{} is left in your themes folder, hidden: what is left of the theme {name} \
+                 removed ({e})",
+                aside.display()
+            ),
+        );
+    }
+    Ok(gone)
+}
+
 /// A folder of its own for a look at a shared theme (tempfile.TemporaryDirectory), gone when
 /// dropped.
 pub struct Place(pub PathBuf);
@@ -1415,5 +1495,132 @@ mod tests {
             Some(NEW_PICTURE.to_vec()),
         ];
         assert_eq!((glow.files(), glow.left()), (new, vec![]));
+    }
+
+    /// A themes folder of the test's own with "aurora", its versions "aurora-vertical" and
+    /// "aurora-1920x720" and "aurora-2" (a theme of its own), each with theme.json and
+    /// assets/back.png, and a built-in "lumen" beside them.
+    struct Mine {
+        root: PathBuf,
+        themes: PathBuf,
+        places: Places,
+    }
+
+    fn mine() -> Mine {
+        let root = std::env::temp_dir().join(format!("lp-remove-{}", token_hex(6)));
+        let (themes, builtin) = (root.join("themes"), root.join("builtin"));
+        let all = ["aurora", "aurora-vertical", "aurora-1920x720", "aurora-2"];
+        for folder in (all.iter().map(|n| themes.join(n))).chain([builtin.join("lumen")]) {
+            std::fs::create_dir_all(folder.join("assets")).unwrap();
+            std::fs::write(folder.join(THEME_FILENAME), "{}").unwrap();
+            std::fs::write(folder.join("assets/back.png"), b"\x89PNG back").unwrap();
+        }
+        let places = Places {
+            user: themes.clone(),
+            plugins: Vec::new(),
+            builtin,
+        };
+        Mine {
+            root,
+            themes,
+            places,
+        }
+    }
+
+    impl Mine {
+        /// What is in the themes folder, hidden folders too.
+        fn names(&self) -> Vec<String> {
+            let found = std::fs::read_dir(&self.themes).unwrap().flatten();
+            let mut names: Vec<String> = found
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect();
+            names.sort();
+            names
+        }
+    }
+
+    impl Drop for Mine {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    #[test]
+    fn a_theme_of_your_own_goes_with_its_versions_and_nothing_else_does() {
+        let mine = mine();
+        let gone = remove_theme(&mine.themes, "aurora", &mine.places).unwrap();
+        assert_eq!(gone, ["aurora", "aurora-1920x720", "aurora-vertical"]);
+        assert_eq!(mine.names(), ["aurora-2"]);
+        // a built-in theme, one gone already, a name that leaves the folder or is none
+        for name in [
+            "lumen",
+            "aurora",
+            "../builtin/lumen",
+            "..",
+            "",
+            "aurora-2/x",
+        ] {
+            let refused = remove_theme(&mine.themes, name, &mine.places);
+            match (name, refused) {
+                ("lumen", Err(Refused::Share(why))) => assert!(why.contains("lumen"), "{why}"),
+                (_, Err(Refused::Theme(_))) if name != "lumen" => {}
+                (_, other) => panic!("{name:?}: {other:?}"),
+            }
+        }
+        assert_eq!(mine.names(), ["aurora-2"]);
+        let lumen = mine.places.builtin.join("lumen");
+        assert!(lumen.join(THEME_FILENAME).is_file());
+    }
+
+    #[test]
+    fn a_theme_whose_folder_cannot_be_moved_stays_whole_with_its_versions() {
+        let mine = mine();
+        let before = mine.names();
+        // (Windows, while a panel holds a font of its version open: moved last of the three)
+        let held = mine.themes.join("aurora-vertical");
+        let rename = |from: &Path, to: &Path| match from == held {
+            true => Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied)),
+            false => std::fs::rename(from, to),
+        };
+        let remove = |path: &Path| std::fs::remove_file(path);
+        let ways = Ways {
+            rename: &rename,
+            remove: &remove,
+        };
+        match remove_with(&mine.themes, "aurora", &mine.places, &ways) {
+            Err(Refused::Os(why)) => assert!(why.contains("“aurora” cannot be removed"), "{why}"),
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(mine.names(), before);
+        for name in ["aurora", "aurora-1920x720", "aurora-vertical"] {
+            let back = mine.themes.join(name).join("assets/back.png");
+            assert!(back.is_file(), "{name}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_is_refused_and_a_link_inside_a_theme_goes_as_a_link() {
+        use std::os::unix::fs::symlink;
+        let mine = mine();
+        let elsewhere = mine.root.join("elsewhere");
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        std::fs::write(elsewhere.join(THEME_FILENAME), "{}").unwrap();
+        std::fs::write(elsewhere.join("keep.png"), b"\x89PNG keep").unwrap();
+        symlink(&elsewhere, mine.themes.join("linked")).unwrap();
+        match remove_theme(&mine.themes, "linked", &mine.places) {
+            Err(Refused::Share(why)) => assert!(why.contains("is a link"), "{why}"),
+            other => panic!("{other:?}"),
+        }
+        // (inside a theme's folder, and a version that is a link: what they lead to stays)
+        symlink(&elsewhere, mine.themes.join("aurora/assets/more")).unwrap();
+        let keep = elsewhere.join("keep.png");
+        symlink(&keep, mine.themes.join("aurora/keep.png")).unwrap();
+        symlink(&elsewhere, mine.themes.join("aurora-480x320")).unwrap();
+        let gone = remove_theme(&mine.themes, "aurora", &mine.places).unwrap();
+        assert_eq!(gone, ["aurora", "aurora-1920x720", "aurora-vertical"]);
+        assert_eq!(mine.names(), ["aurora-2", "aurora-480x320", "linked"]);
+        let kept = [THEME_FILENAME, "keep.png"].map(|rel| elsewhere.join(rel).is_file());
+        assert_eq!(kept, [true, true]);
     }
 }

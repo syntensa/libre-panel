@@ -423,6 +423,29 @@ const CARDS = ["playback", "forecast", "download", "instrument", "net"];
 /** A card's name in words (a line of a slot's items: "forecast", "date for 5m if weather.temp"). */
 const cardOf = cardOfLine;
 const cardName = (card) => (card === "net" ? t("Network") : kindName(card));
+// The cards that show the month's days: the Calendar, and the weather's while no weather has
+// arrived (rust/theme/src/modules: those whose builders lay out the date, time.rs month). Each
+// takes its week from the slot's first_day, as a card takes the slot's other fields.
+const MONTH_CARDS = ["date", "forecast", "weather"];
+
+/** The day a month's weeks begin on (first_day), Monday or Sunday, where a module shows the
+ * month's days: the Calendar, a weather module while it has no weather, a slot of such cards.
+ * The person's Sunday (config.toml first_day, Settings → Panel) begins every week a theme leaves
+ * to them, and a theme's Monday is one (theme versions.rs with_first_day): then the picture shows
+ * Sunday whatever the theme says, and so does the choice, which says why. */
+function FirstDay({ widget, change, hint }) {
+  const config = useConfig();
+  useEffect(() => {
+    if (!store.get().settings) loadSettings();
+  }, []);
+  const yours = config?.first_day === "sunday";
+  return html`<${Field} label=${t("First day of the week")}
+    hint=${yours ? t("Sunday, as you chose for every screen (Settings, Panel); a theme's Monday follows your choice.") : hint}>
+    <${Segmented} label=${t("First day of the week")} value=${yours ? "sunday" : widget.first_day || "monday"}
+      disabled=${yours} onChange=${change("first_day")}
+      options=${["monday", "sunday"].map((value) => ({ value, label: enumLabel(value) }))} />
+  <//>`;
+}
 
 /** What a card slot holds (its items, one card a line; the first with something to show is on
  * show, or each in turn for its minutes): named in words, each moved up or taken out, one more
@@ -483,7 +506,11 @@ function SlotCards({ widget, onChange, change }) {
     ${widget.module === "cards" && !follows
       ? html`<button type="button" class="link-btn" onClick=${() => onChange("")}>${t("Take the cards chosen on Start")}</button>`
       : null}
-  <//>`;
+  <//>
+  ${lines.some((line) => MONTH_CARDS.includes(cardOf(line)))
+    ? html`<${FirstDay} widget=${widget} change=${change}
+        hint=${t("of the month's days the Calendar card shows, and a weather card while no weather has arrived")} />`
+    : null}`;
 }
 
 /** The second line of a module's head: what it shows, or the cards a slot holds. */
@@ -550,6 +577,10 @@ function ModuleInspector({ widget }) {
                 <${Chips} label=${t("Without weather")} value=${widget.fallback === "none" ? "none" : "auto"} onChange=${change("fallback")}
                   options=${[["auto", t("the date")], ["none", t("say that none is set up")]].map(([value, label]) => ({ value, label }))} />
               <//>`
+            : null}
+          ${(widget.module === "weather" && widget.fallback !== "none") || widget.module === "forecast"
+            ? html`<${FirstDay} widget=${widget} change=${change}
+                hint=${t("of the month's days, which it shows while no weather has arrived, when it is large enough")} />`
             : null}
           ${widget.module === "weather" && ["hours", "both", "auto"].includes(widget.forecast)
             ? html`<${Field} label=${t("Hours between columns")}>
@@ -700,10 +731,7 @@ function ModuleInspector({ widget }) {
               : null}`
           : null}
         ${widget.module === "date"
-          ? html`<${Field} label=${t("First day of the week")} hint=${t("of the month's days, which the module shows when it is large enough")}>
-              <${Segmented} label=${t("First day of the week")} value=${widget.first_day || "monday"} onChange=${change("first_day")}
-                options=${["monday", "sunday"].map((value) => ({ value, label: enumLabel(value) }))} />
-            <//>`
+          ? html`<${FirstDay} widget=${widget} change=${change} hint=${t("of the month's days, which the module shows when it is large enough")} />`
           : null}
         ${widget.module === "analog"
           ? html`<${Field} label=${t("Time zone")} hint=${t('e.g. "Asia/Tokyo" or "America/New_York"')}>

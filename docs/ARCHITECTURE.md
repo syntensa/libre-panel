@@ -301,4 +301,8 @@ with); `GET /api/community/themes/<id>/preview` is an entry's PNG, and `POST
 /api/community/install` with `{"id": ...}` downloads its zip from beside the list, checks the
 SHA-256 and imports it, answering as an import does. `POST /api/community/update` with
 `{"id": ...}` does the same for an entry installed in an older version and puts it in place of
-that copy, in its folder; 400 for one that is not installed.
+that copy, in its folder; 400 for one that is not installed. `POST /api/themes/<id>/remove`
+with `{}` removes one of the person's own themes with its versions ([Removing a
+theme](THEMES.md#removing-a-theme)) and answers `{removed: [the folders]}`: 400 for a built-in
+theme, a plugin's or a link, 404 for a name that is no theme, 409 (nothing removed) where a
+folder cannot be moved.

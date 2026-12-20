@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+**New**
+- **A theme of your own can be removed** (#90). *Start → Themes* had no way to: the bin on
+  the card of each of your own themes (never on a built-in theme or a plugin's) asks first,
+  then deletes its folder from your themes folder with its pictures and fonts, and its
+  versions for other panel sizes with it. Only a folder in your themes folder goes: a built-in
+  theme, a plugin's, a name that leaves the folder and a link to a folder elsewhere are
+  refused, and a link inside a theme's folder goes as a link, not what it leads to. The theme
+  is gone whole or stays whole: where a file of it is in use (on Windows, a font or a video
+  the panel shows) nothing is removed, and the message says to put another theme on the panel
+  first. A panel that shows the theme shows what it shows for a theme that is missing, within
+  two seconds: its own theme, until you choose another, and Start says so; the theme stays
+  open in Design as one not saved. A community theme removed is no longer counted as
+  installed.
+
 **Fixed**
 - **A Turing 5" (and the other rev. C serial panels) keeps its pace after a switch of
   screens** (#90). Such a panel numbers the boxes it is sent from 0 after each whole frame and
@@ -31,6 +45,30 @@
   Hongtai screens' USB ids was there but could not be opened (on Windows: Libre Panel or the
   panel's own program holds it already), the doctor and the log said only that no TURZX USB
   panel was found. They now say why that port did not open (`cannot open COM3: …`).
+- **A theme of your own in a collection can be shared too** (#90). A theme whose `theme.json`
+  names a `collection` (one written by hand or by an AI, which the format allows) went into
+  that collection's group at the end of *Start → Themes*, where the cards had no globe, so it
+  could only be exported: the globe was given only to the grid of Libre Panel's own themes and
+  yours. Whose a theme is comes from where it is: one in your themes folder is yours, in a
+  collection too, with the globe and the bin there as anywhere. The collection still keeps the
+  set together.
+- **Every calendar can begin its week on Sunday, and so can the Calendar card in a card slot**
+  (#93). 0.9.10 gave the Calendar module its *First day of the week*, and the Calendar card in
+  a card slot (Lumen's, Studio's) still had none: a slot's cards are built of the slot's own
+  fields, `first_day` among them, but Design offered it on the Calendar module alone. And
+  Lumen's slot takes its cards from Start: to begin its week on Sunday, Lumen had to be saved
+  under a name of one's own, and so lose its updates.
+  - *Settings → Panel → First day of the week* (config.toml `first_day`, `monday` by default or
+    `sunday`) is the person's own, for every month a theme draws where it leaves the week to
+    the person: the Calendar, a card slot's Calendar card, the weather's month while there is no
+    weather, the month widget. The panel, Design's picture and the themes' pictures follow it.
+    A theme that begins its weeks on Sunday keeps that; Monday, the default every theme holds,
+    gives way to the person's Sunday.
+  - In Design the slot offers the theme's own choice under its cards while it holds the
+    Calendar or a weather card, and so does the weather module among its fine-tuning while it
+    shows the date without weather; while the person's choice is Sunday they show Sunday and
+    say why.
+  - Left at Monday, everything is drawn as before.
 
 ## 0.9.10 — 2026-12-14
 

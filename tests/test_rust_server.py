@@ -976,6 +976,119 @@ def test_a_theme_with_an_error_or_one_that_cannot_be_drawn_is_said_with_its_reas
     assert left_out in drawn["warnings"] and drawn["png"] and "bar" not in drawn["boxes"], body
 
 
+def test_the_person_s_first_day_begins_every_week_a_theme_leaves_to_them(tmp_path: Path) -> None:
+    """Issue 93: Lumen's card slot takes its cards from Start, so the week of its Calendar card
+    is the person's too: config.toml's first_day (Settings → Panel). Sunday begins every month
+    a theme leaves to the person (a Calendar that says nothing, or Monday, the default every
+    theme holds once read; a slot's Calendar card; the month widget) and a theme's own Sunday
+    stays, in Design's picture and in the themes' pictures alike; Monday draws them as before.
+    Design's picture is of LP_NOW, the 1st of November 2026, a Sunday; the themes' pictures of
+    the demo's moment, Tuesday the 14th of November 2023."""
+    import base64
+    import io
+    from datetime import UTC, datetime
+
+    import numpy as np
+    from PIL import Image
+    from rust_check import run
+
+    from libre_panel import fonts
+
+    red = "#ff0000"  # (today's dot: nothing else of the months is red)
+    modules = [{"id": "own"}, {"id": "mon", "first_day": "monday"},
+               {"id": "sun", "first_day": "sunday"}, {"id": "slot", "module": "cards",
+                                                      "items": "date"}]  # fmt: skip
+    theme = {
+        "format": "libre-panel-theme/1", "name": "Weeks",
+        "display": {"model": "custom", "orientation": "landscape", "width": 1920, "height": 480},
+        "grid": {"columns": 10, "rows": 2},
+        "widgets": [*({"type": "module", "module": "date", "col": 2 * i, "row": 0, "cols": 2,
+                       "rows": 2, "color": red, **m} for i, m in enumerate(modules)),
+                    {"type": "calendar", "id": "month", "x": 1560, "y": 60, "w": 336,
+                     "h": 360, "color2": red}],
+    }  # fmt: skip
+    folder = tmp_path / "themes" / "weeks"
+    folder.mkdir(parents=True)
+    (folder / "theme.json").write_text(json.dumps(theme), encoding="utf-8")
+    case = {"op": "theme_expand", "fonts_dir": str(fonts.FONT_DIR), "locale": str(i18n.LOCALE_DIR)}
+    [laid] = run([{**case, "themes": [{"data": json.dumps(theme), "light": False,
+                                       "language": "en"}]}])  # fmt: skip
+    parts = {w["id"]: w for w in json.loads(laid["answers"][0]["widgets"])}
+    months = {"own": parts["own/calendar"], "mon": parts["mon/calendar"],
+              "sun": parts["sun/calendar"], "slot": parts["slot/c0-calendar"],
+              "month": parts["month"]}  # fmt: skip
+
+    def columns(frame: Image.Image) -> dict[str, int]:
+        pixels = np.asarray(frame.convert("RGB")).astype(int)
+        found = {}
+        for name, month in months.items():
+            x, y, w, h = month["x"], month["y"], month["w"], month["h"]
+            box = pixels[y : y + h, x : x + w]
+            _, xs = np.nonzero((box[..., 0] > 200) & (box[..., 1] < 70) & (box[..., 2] < 70))
+            assert len(xs), name
+            found[name] = int((xs.min() + xs.max()) / 2 // (w / 7))
+        return found
+
+    config = tmp_path / "config.toml"
+
+    def chosen(day: str) -> None:
+        config.write_text(
+            f'theme = "slate"\nlanguage = "en"\nfirst_day = "{day}"\n[device]\n'
+            'driver = "virtual"\noutput = "panel.png"\n[sensors]\nproviders = ["demo"]\n',
+            encoding="utf-8",
+        )
+
+    chosen("sunday")
+    sunday_1 = datetime(2026, 11, 1, 12, tzinfo=UTC).timestamp()
+    env = {**os.environ, "LIBRE_PANEL_HOME": str(tmp_path), "LIBRE_PANEL_DATA": str(DATA),
+           "LP_NOW": str(sunday_1), "TZ": "UTC", **_libraries()}  # fmt: skip
+    drawn: dict[str, dict[str, int]] = {}
+    with subprocess.Popen([str(_program()), "start", "--port", "0", "--no-browser"], env=env,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          encoding="utf-8") as program:  # fmt: skip
+        try:
+            assert program.stdout is not None
+            address = program.stdout.readline().split(" running at ")[1].split()[0]
+            port, token = int(address.split(":")[2].split("/")[0]), address.split("#token=")[1]
+
+            def asked(request: str | bytes, done: bool = True) -> tuple[str, bytes]:
+                text = request if isinstance(request, bytes) else request.encode("utf-8")
+                text = text.replace(b"{host}", f"localhost:{port}".encode())
+                status, _, body = _asked(port, text.replace(b"{token}", token.encode()), done)
+                return status.split()[1], body
+
+            def pictures(day: str) -> None:
+                status, body = asked(_post("/api/render", {"theme": theme}))
+                assert status == "200", body
+                png = base64.b64decode(json.loads(body)["png"])
+                drawn[f"design {day}"] = columns(Image.open(io.BytesIO(png)))
+                # (as a browser asks for a picture: the way there open while it waits)
+                status, body = asked(_get("/api/themes/weeks/preview?w=1920", WITH), False)
+                assert status == "200", body
+                drawn[f"theme {day}"] = columns(Image.open(io.BytesIO(body)))
+
+            pictures("sunday")
+            chosen("monday")
+            pictures("monday")
+            # Settings → Panel: the person's choice, as the settings take it
+            status, body = asked(_post("/api/settings", {"set": {"first_day": "Sunday"}}))
+            assert status == "400" and b"first_day: must be one of monday, sunday" in body, body
+            status, body = asked(_post("/api/settings", {"set": {"first_day": "sunday"}}))
+            assert status == "200" and json.loads(body)["config"]["first_day"] == "sunday", body
+            assert 'first_day = "sunday"' in config.read_text(encoding="utf-8")
+        finally:
+            program.send_signal(signal.SIGINT) if os.name == "posix" else program.terminate()
+            program.communicate(timeout=30)
+    # Sunday the 1st: the first column from Sunday, the last from Monday; Tuesday the 14th:
+    # the third from Sunday, the second from Monday
+    assert drawn == {
+        "design sunday": dict.fromkeys(months, 0),
+        "theme sunday": dict.fromkeys(months, 2),
+        "design monday": {"own": 6, "mon": 6, "sun": 0, "slot": 6, "month": 6},
+        "theme monday": {"own": 1, "mon": 1, "sun": 2, "slot": 1, "month": 1},
+    }
+
+
 def test_a_theme_with_a_font_that_is_a_number_is_refused_in_its_authors_words(
     tmp_path: Path,
 ) -> None:
@@ -4694,6 +4807,109 @@ def test_a_community_theme_installed_before_is_updated_in_place_and_the_panel_sh
                                   "noon": None}  # fmt: skip
     finally:
         ended(program)
+
+
+def test_a_theme_of_your_own_is_removed_with_its_versions_and_the_panel_shows_its_own(
+    tmp_path: Path,
+) -> None:
+    """A theme of your own removed (issue 90 on GitHub: there was no way to): its folder and
+    its versions' go, nothing else, and it is no longer listed as installed from the
+    community; a built-in theme, a name that leaves the folder, one that is not there and a
+    link to a folder elsewhere are refused in words, and nothing goes. The panel that showed
+    it shows its own theme a moment later, and says why, without config.toml changing."""
+    from PIL import Image
+
+    home = tmp_path / "home"
+    themes = home / "themes"
+    red = (255, 0, 0)
+    for name in ("mine", "mine-vertical", "mine-2"):
+        (themes / name / "assets").mkdir(parents=True)
+        theme = {"format": "libre-panel-theme/1", "name": name.title(), "collection": "Neon",
+                 "display": {"model": "custom", "width": 480, "height": 320},
+                 "background": {"color": "#ff0000"}, "widgets": []}  # fmt: skip
+        (themes / name / "theme.json").write_text(json.dumps(theme), encoding="utf-8")
+        (themes / name / "assets" / "back.png").write_bytes(b"\x89PNG back")
+    installed = {"mine": {"sha256": "0" * 64}, "mine-2": {"sha256": "1" * 64}}
+    (themes / ".community.json").write_text(json.dumps(installed), encoding="utf-8")
+    elsewhere = tmp_path / "elsewhere"
+    shutil.copytree(themes / "mine-2", elsewhere)
+    linked = os.name == "posix"
+    if linked:
+        (themes / "linked").symlink_to(elsewhere, target_is_directory=True)
+    (home / "config.toml").write_text(
+        'theme = "mine"\nlanguage = "en"\nfps = 2\nrefresh_ms = 200\n[device]\n'
+        'driver = "virtual"\noutput = "panel.png"\n[sensors]\nproviders = []\n',
+        encoding="utf-8",
+    )
+    config = (home / "config.toml").read_bytes()
+    env = {**os.environ, "LIBRE_PANEL_HOME": str(home), "LIBRE_PANEL_DATA": str(DATA),
+           **_libraries()}  # fmt: skip
+
+    def colour() -> Any:
+        try:
+            with Image.open(home / "panel.png") as frame:
+                return frame.convert("RGB").getpixel((5, 5))
+        except OSError:
+            return None
+
+    with subprocess.Popen([str(_program()), "start", "--port", "0", "--no-browser"], env=env,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          encoding="utf-8") as program:  # fmt: skip
+        try:
+            assert program.stdout is not None
+            address = program.stdout.readline().split(" running at ")[1].split()[0]
+            port, token = int(address.split(":")[2].split("/")[0]), address.split("#token=")[1]
+
+            def ask(request: str | bytes) -> tuple[str, Any]:
+                text = request if isinstance(request, bytes) else request.encode("utf-8")
+                text = text.replace(b"{host}", f"localhost:{port}".encode())
+                status, _, body = _asked(port, text.replace(b"{token}", token.encode()))
+                return status.split()[1], json.loads(body)
+
+            def remove(name: str) -> tuple[str, Any]:
+                return ask(_post(f"/api/themes/{name}/remove", {}))
+
+            assert _waited(lambda: colour() == red or None, 30), colour()
+            status, listed = ask(_get("/api/themes", WITH))
+            mine = next(theme for theme in listed if theme["id"] == "mine")
+            assert (mine["builtin"], mine["source"], mine["collection"]) == (False, "user", "Neon")
+            before = sorted(path.name for path in themes.iterdir())
+            refused = {
+                "slate": ("400", "“slate” comes with Libre Panel or a plugin: only your own "
+                                 "themes can be removed."),
+                "..": ("404", "invalid theme name '..'"),
+                "..%2Fmine": ("404", "invalid theme name '..%2Fmine'"),
+                "gone": ("404", "theme 'gone' not found"),
+            }  # fmt: skip
+            if linked:
+                refused["linked"] = ("400", "“linked” is a link to a folder elsewhere: remove "
+                                            "the link by hand, if you want it gone.")  # fmt: skip
+            for name, (code, said) in refused.items():
+                assert remove(name) == (code, {"error": said}), name
+            assert sorted(path.name for path in themes.iterdir()) == before
+            assert (DATA / "themes" / "slate" / "theme.json").is_file()
+            assert sorted(path.name for path in elsewhere.iterdir()) == ["assets", "theme.json"]
+            assert remove("mine") == ("200", {"removed": ["mine", "mine-vertical"]})
+            left = sorted(path.name for path in themes.iterdir())
+            assert left == sorted([".community.json", "mine-2", *(["linked"] * linked)]), left
+            kept = json.loads((themes / ".community.json").read_text(encoding="utf-8"))
+            assert kept == {"mine-2": {"sha256": "1" * 64}}
+            assert remove("mine") == ("404", {"error": "theme 'mine' not found"})
+            # the panel's own in its place, said as for a theme that is missing at a start
+            assert _waited(lambda: colour() not in (red, None) or None, 10), colour()
+
+            def panel() -> Any:
+                return ask(_get("/api/plugins/control/panel", WITH))[1]["panel"]
+
+            shown = _waited(lambda: panel() if panel()["missing_theme"] else None, 10)
+            assert shown and shown["missing_theme"] == "mine", shown
+            assert shown["theme"] == shown["default_theme"] != "mine", shown
+            assert shown["notice"].startswith("The theme “mine” is no longer installed"), shown
+            assert (home / "config.toml").read_bytes() == config
+        finally:
+            program.send_signal(signal.SIGINT) if os.name == "posix" else program.terminate()
+            said = program.communicate(timeout=30)[1]
+    assert "panicked" not in said, said
 
 
 def _upload(name: str, data: bytes | None) -> bytes:

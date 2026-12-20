@@ -242,6 +242,7 @@ pub fn round_picture(
     let dressed = lp_theme::versions::with_light_colours(&dressed, config.light_colours)
         .map_err(|why| failed(why.msg))?;
     let dressed = lp_theme::versions::with_card_opacity(&dressed, config.card_opacity);
+    let dressed = lp_theme::versions::with_first_day(&dressed, &config.first_day);
     let options = lp_render::Options {
         preview: true,
         animate: false,

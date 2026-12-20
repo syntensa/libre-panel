@@ -10,7 +10,7 @@ import { endpoints } from "../../core/api.js";
 import { control, usePolled } from "../../core/console.js";
 import { statTiles } from "../../core/stats.js";
 import { pictureWayOf, versionBase } from "../../core/orientation.js";
-import { formatNumber, t } from "../../core/i18n.js";
+import { enumLabel, formatNumber, t } from "../../core/i18n.js";
 import {
   loadClipQuestion,
   loadPanelInfo,
@@ -522,6 +522,7 @@ function DisplayCard() {
     <${LightColours} on=${Boolean(config.light_colours)} />
     <${GraphSteps} on=${Boolean(config.graph_steps)} />
     <${DataUnit} unit=${config.data_unit || "auto"} />
+    <${FirstDay} day=${config.first_day === "sunday" ? "sunday" : "monday"} />
     ${mounting
       ? html`<${SettingRow}
           title=${t("How the panel is mounted")}
@@ -694,6 +695,27 @@ function DataUnit({ unit }) {
       value=${unit}
       onChange=${(value) => saveSettings({ data_unit: value })}
       options=${[{ value: "auto", label: t("Automatic") }, { value: "mb", label: t("In MB") }]}
+    />
+  <//>`;
+}
+
+/**
+ * The day the weeks of every month begin on (config.toml first_day, issue 93): the Calendar's,
+ * the Calendar card's of a card slot (Lumen's takes its cards from Start, so its week is the
+ * person's too), the weather's while there is no weather, where a theme leaves it to the person;
+ * a theme that begins them on Sunday keeps that.
+ */
+function FirstDay({ day }) {
+  return html`<${SettingRow}
+    class="first-day-row"
+    title=${t("First day of the week")}
+    hint=${t("Of every month on the panel: the Calendar, the Calendar card of a card slot and the weather's month while there is no weather. A theme that begins its weeks on Sunday keeps that.")}
+  >
+    <${Segmented}
+      label=${t("First day of the week")}
+      value=${day}
+      onChange=${(value) => saveSettings({ first_day: value })}
+      options=${["monday", "sunday"].map((value) => ({ value, label: enumLabel(value) }))}
     />
   <//>`;
 }

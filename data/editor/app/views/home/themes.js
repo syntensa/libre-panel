@@ -1,7 +1,9 @@
 // The themes Start shows: the theme list (/api/themes) in the order that helps most, and the
 // cards and rows they come in. Nothing here names a theme: what is installed is what shows. A
 // theme that names a `collection` (a set that belongs together) is kept apart: Libre Panel's own
-// themes and yours come first, each collection waits closed at the end.
+// themes and yours come first, each collection waits closed at the end. Whose a theme is comes
+// from where it is, not from its theme.json: one in your themes folder is yours (`own`), in a
+// collection too, and is shared and removed there as anywhere.
 
 import { endpoints } from "../../core/api.js";
 import { t } from "../../core/i18n.js";
@@ -90,13 +92,16 @@ function Picture({ item, width }) {
 /**
  * A theme as a card with its picture: a click chooses it (`onChoose`: it goes on the panel), and
  * `onEdit` (if given) adds a button that says so and opens it for editing, `onExport` one that
- * saves it as a file to share. `item.selected` marks the card (a theme just added).
+ * saves it as a file to share; on one of your own `onShare` one that shares it with everyone and
+ * `onRemove` one that removes it. `item.selected` marks the card (a theme just added).
  */
-export function ThemeCard({ item, big = false, label, onChoose, onEdit, onExport, onShare }) {
+export function ThemeCard({ item, big = false, label, onChoose, onEdit, onExport, onShare, onRemove }) {
   const name = item.name || item.id;
   const actions = onEdit || onExport;
   const sharing = onShare && item.own; // (your own: with everyone, through GitHub's form)
-  const kind = `${item.shown ? " current" : ""}${big ? " big" : ""}${actions ? " editable" : ""}${onExport ? " exportable" : ""}${item.selected ? " selected" : ""}`;
+  const removing = onRemove && item.own; // (never a built-in theme nor a plugin's)
+  const kind = `${item.shown ? " current" : ""}${big ? " big" : ""}${actions ? " editable" : ""}${onExport ? " exportable" : ""}${item.selected ? " selected" : ""}` +
+    `${sharing ? " shareable" : ""}${removing ? " removable" : ""}`;
   return html`<article class=${`theme-card${kind}`} data-theme=${item.id}>
     <button type="button" class="theme-card-main" aria-label=${label} aria-current=${item.shown ? "true" : undefined} onClick=${() => onChoose(item)}>
       <span class="theme-card-picture">
@@ -117,6 +122,12 @@ export function ThemeCard({ item, big = false, label, onChoose, onEdit, onExport
     </button>
     ${actions
       ? html`<span class="theme-card-actions">
+          ${removing
+            ? html`<button type="button" class="btn theme-card-export theme-card-remove" aria-label=${t("Remove “{name}”…", { name })}
+                title=${t("Remove “{name}”…", { name })} onClick=${() => onRemove(item)}>
+                <${Icon} name="trash" size=${14} />
+              </button>`
+            : null}
           ${sharing
             ? html`<button type="button" class="btn theme-card-export theme-card-share" aria-label=${t("Share “{name}” with everyone…", { name })}
                 title=${t("Share “{name}” with everyone…", { name })} onClick=${() => onShare(item)}>
@@ -154,12 +165,13 @@ export function ThemeRow({ item, label, onChoose }) {
   </button>`;
 }
 
-function Grid({ items, big, onChoose, onEdit, onExport, onShare, label, name }) {
+function Grid({ items, big, onChoose, onEdit, onExport, onShare, onRemove, label, name }) {
   const upright = usePictureWay() === "portrait"; // tall pictures: narrow cards
   return html`<div class=${`theme-grid${big ? " big" : ""}${upright ? " upright" : ""}`} role="list" aria-label=${name || t("Themes")}>
     ${items.map(
       (item) => html`<div role="listitem" key=${item.id} class="theme-grid-item">
-        <${ThemeCard} item=${item} big=${big} label=${label(item)} onChoose=${onChoose} onEdit=${onEdit} onExport=${onExport} onShare=${onShare} />
+        <${ThemeCard} item=${item} big=${big} label=${label(item)} onChoose=${onChoose} onEdit=${onEdit} onExport=${onExport} onShare=${onShare}
+          onRemove=${onRemove} />
       </div>`,
     )}
   </div>`;
@@ -198,15 +210,18 @@ function Collection({ name, items, alone, asked, ...more }) {
 /**
  * The cards: Libre Panel's own themes and yours in a grid, then one closed group for each
  * collection the themes name (A to Z; `asked` opens one). `big` makes the cards of the grid large.
+ * A collection's cards have the same buttons: one of yours there (a theme.json made elsewhere may
+ * name one) is shared and removed as any of yours.
  */
-export function Gallery({ items, big = false, asked = "", onChoose, onEdit, onExport, onShare, label }) {
+export function Gallery({ items, big = false, asked = "", onChoose, onEdit, onExport, onShare, onRemove, label }) {
   const own = items.filter((item) => !item.collection);
   const names = collectionsOf(items).map((set) => set.name);
+  const buttons = { onChoose, onEdit, onExport, onShare, onRemove, label };
   return html`<div class="theme-gallery">
-    ${own.length ? html`<${Grid} items=${own} big=${big} onChoose=${onChoose} onEdit=${onEdit} onExport=${onExport} onShare=${onShare} label=${label} />` : null}
+    ${own.length ? html`<${Grid} items=${own} big=${big} ...${buttons} />` : null}
     ${names.map(
       (name) => html`<${Collection} key=${name} name=${name} items=${items.filter((item) => item.collection === name)}
-        alone=${!own.length && names.length === 1} asked=${name === asked} onChoose=${onChoose} onEdit=${onEdit} onExport=${onExport} label=${label} />`,
+        alone=${!own.length && names.length === 1} asked=${name === asked} ...${buttons} />`,
     )}
   </div>`;
 }

@@ -164,6 +164,55 @@ def test_the_calendar_s_week_begins_on_the_day_chosen_and_is_saved(app_url, isol
         expect(inspector.get_by_role("radiogroup", name="First day of the week")).to_have_count(0)
 
 
+def test_a_card_slot_s_calendar_begins_its_week_on_the_day_chosen(app_url, isolated_home):  # noqa: F811
+    """Issue 93: the Calendar card in a card slot could not begin its week on Sunday: its cards
+    are built of the slot's fields, and Design offered the first day of the week on the Calendar
+    module only. Lumen's slot offers it while it holds a card with a month (the Calendar, the
+    weather's while there is no weather), keeps the cards chosen on Start, and the theme keeps
+    the choice; without such a card it is not offered. A weather module offers it among its
+    fine-tuning while it shows the date without weather."""
+    choose_theme(isolated_home, "lumen")
+    with browser_page(app_url) as page:
+        js(page, "window.libre.doc.setSelection(['card'])")
+        inspector = page.locator(".inspector")
+        week = inspector.get_by_role("radiogroup", name="First day of the week")
+        expect(week.get_by_role("radio", name="Monday")).to_be_checked()
+        hint = inspector.locator(".field-hint", has_text="the Calendar card shows")
+        expect(hint).to_have_count(1)
+        week.get_by_role("radio", name="Sunday").click()
+        assert widget(page, "card")["first_day"] == "sunday"
+        assert items(page, "card") == ""  # (still the cards chosen on Start)
+        expect(week.get_by_role("radio", name="Sunday")).to_be_checked()
+        # the Calendar and the weather card out: no card shows a month, and none is offered
+        for name in ("Calendar", "Weather card"):
+            card = inspector.locator(".slot-card", has_text=name)
+            card.get_by_role("button", name="Take out").click()
+        assert items(page, "card") == "playback\nai"
+        expect(week).to_have_count(0)
+        inspector.get_by_role("combobox", name="Add a card…").select_option("date")
+        expect(week.get_by_role("radio", name="Sunday")).to_be_checked()
+        page.keyboard.press("Control+s")  # a built-in theme: asks for a new name
+        dialog = page.locator(".dialog")
+        dialog.locator("input").fill("my-slot")
+        dialog.locator("button[type='submit']").click()
+        page.wait_for_function("!window.libre.store.get().dirty")
+        saved = saved_theme(isolated_home / "themes" / "my-slot")
+        slot = next(w for w in saved.widgets if w["id"] == "card")
+        assert (slot["first_day"], slot["items"]) == ("sunday", "playback\nai\ndate")
+        # a weather module: among its fine-tuning, while it shows the date without weather
+        page.locator('.tile[data-item="module:weather"]').click()
+        added = js(page, "window.libre.doc.single().id")
+        expect(week).to_have_count(0)
+        inspector.locator(".details-button").click()
+        expect(week.get_by_role("radio", name="Monday")).to_be_checked()
+        week.get_by_role("radio", name="Sunday").click()
+        assert widget(page, added)["first_day"] == "sunday"
+        without = inspector.get_by_role("group", name="Without weather")
+        without.get_by_role("button", name="say that none is set up").click()
+        assert widget(page, added)["fallback"] == "none"
+        expect(week).to_have_count(0)
+
+
 def test_a_format_field_says_what_it_takes_and_links_every_format(app_url, isolated_home):  # noqa: F811
     """A reading's format (issue 54: "is this Python's format syntax?"): the field says so,
     what its parts mean in words, and leads to the list of every format; the list opens apart,

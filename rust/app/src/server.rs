@@ -681,6 +681,9 @@ const ROUTES: &[Route] = &[
             crate::editing::make_version(m[0], payload, places, env)
         })
     }),
+    private("POST", "/api/themes/{theme}/remove", |s, x, m, _| {
+        remove_theme(s, x, m[0])
+    }),
     private("POST", "/api/themes/{theme*}", |s, x, m, _| {
         save_theme(s, x, m[0])
     }),
@@ -1521,6 +1524,27 @@ fn refused(exchange: &mut Exchange, refused: crate::share::Refused) {
     }
 }
 
+/// `POST /api/themes/{theme}/remove` (`{}`): one of the person's own themes removed from their
+/// themes folder with its versions (share.rs), and taken off the list of those installed from
+/// the community; `{"removed": [the folders]}`. A panel that shows it then shows what it shows
+/// for a theme that is missing (mainloop.rs, follow_theme).
+fn remove_theme(state: &State, exchange: &mut Exchange, theme_id: &str) {
+    if exchange.read_json(MAX_JSON).is_none() {
+        return;
+    }
+    let places = state.home.places();
+    match crate::share::remove_theme(&places.user, theme_id, &places) {
+        Ok(removed) => {
+            crate::community::forget(&places.user, &removed);
+            let removed = removed.into_iter().map(Value::Str).collect();
+            let mut told = Dict::default();
+            told.insert("removed".into(), Value::List(removed));
+            exchange.json(&Value::Dict(told), 200);
+        }
+        Err(why) => refused(exchange, why),
+    }
+}
+
 /// _export_theme: a theme as one .zip to give to someone (share.rs).
 fn export_theme(state: &State, exchange: &mut Exchange, theme_id: &str) {
     let env = lp_theme::Env {
@@ -1604,10 +1628,11 @@ fn theme_preview(state: &State, exchange: &mut Exchange, theme_id: &str, url: &U
         cards: config.cards.clone(),
         card_opacity: config.card_opacity,
         light: config.light_colours,
+        first_day: config.first_day.clone(),
     };
     // (and how amounts of data are said, as the language: the process's)
     let key = format!(
-        "{theme_id}\0{stamp:?}\0{width}\0{}\0{}\0{:?}\0{:?}\0{:?}\0{}\0{size:?}\0{}\0{}",
+        "{theme_id}\0{stamp:?}\0{width}\0{}\0{}\0{:?}\0{:?}\0{:?}\0{}\0{size:?}\0{}\0{}\0{}",
         lp_i18n::language().code(),
         asked.symbols,
         asked.chosen,
@@ -1616,6 +1641,7 @@ fn theme_preview(state: &State, exchange: &mut Exchange, theme_id: &str, url: &U
         asked.card_opacity,
         asked.light,
         lp_i18n::data_in_mb(),
+        asked.first_day,
     );
     let env = lp_theme::Env {
         fonts_dir: state.home.fonts(),

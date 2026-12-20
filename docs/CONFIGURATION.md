@@ -36,7 +36,7 @@ the reason, and nothing is written.
 
 | Section | What it changes in `config.toml` |
 |---|---|
-| Panel | `accent`, `card_opacity`, `light_colours`, `graph_steps`, `[device]` (`model`, `brightness`, `orientation`, `rotate`, `motion`, `dark_on_quit`, `dark_on_sleep`, `night`, `night_from`, `night_to`, `night_brightness`, `dark_when_away`, `away_brightness`, `at` (*More panels*: where it stands); under *Advanced* `driver`, `output`, `still` (TURZX USB panels), `port`; `jpeg_quality` (a udisp USB display's *Picture quality*); `jpeg` is written by the panel test) and `[video]` (`mode`, `fps` (also for a udisp USB display), `local_clip` while smooth motion lacks it; under *Advanced* `ffmpeg`, and `local_clip` once it is set) |
+| Panel | `accent`, `card_opacity`, `light_colours`, `graph_steps`, `data_unit`, `first_day`, `[device]` (`model`, `brightness`, `orientation`, `rotate`, `motion`, `dark_on_quit`, `dark_on_sleep`, `night`, `night_from`, `night_to`, `night_brightness`, `dark_when_away`, `away_brightness`, `at` (*More panels*: where it stands); under *Advanced* `driver`, `output`, `still` (TURZX USB panels), `port`; `jpeg_quality` (a udisp USB display's *Picture quality*); `jpeg` is written by the panel test) and `[video]` (`mode`, `fps` (also for a udisp USB display), `local_clip` while smooth motion lacks it; under *Advanced* `ffmpeg`, and `local_clip` once it is set) |
 | Sensors | `[sensors] providers` (which sources, and their order; those not in use under *More sources*), the hardware's names, and under *Advanced* `refresh_ms` and `[sensors.librehardwaremonitor]` (`mode`, `url`) |
 | Game mode and more | `[services] enabled` and the options of each `[services.<name>]` table: switches, numbers, texts and lists of texts or numbers. The rules of the autopilot have their own page (*Edit*, under the autopilot), the warnings of `notices` and the limits of `cooling` are still written here |
 | Weather and place | `[weather]` (`enabled`, `latitude`, `longitude`, `place`, `units`, `update_minutes`) |
@@ -96,6 +96,12 @@ fps = 10                       # 1-60; values glide between readings
                                # in cards (else 5 minutes), those with nothing passed over
 # card_transition = "fade"     # from one card to the next: "light" (the default, a line of
                                # light), "fade", "slide", "rise", "wipe", "cut", "random"
+# first_day = "sunday"         # the day the weeks of a month begin on, on every screen
+                               # that leaves it to you: the Calendar, a card slot's Calendar
+                               # card (Lumen's), the weather's month while there is no
+                               # weather, the month widget (Settings → Panel → First day of
+                               # the week); "monday" or left out: from Monday. A theme that
+                               # begins its weeks on Sunday keeps that (THEMES.md, first_day)
 
 # [transitions]                # how the panel goes from one screen to the next
 # default = "fade"             # (see "Transitions"; Settings → Panel → Transitions)

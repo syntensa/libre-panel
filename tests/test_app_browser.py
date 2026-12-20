@@ -5665,6 +5665,38 @@ def test_amounts_of_data_in_mb_alone_on_every_screen(app_url, isolated_home):
         waits_for(page, lambda: settings_config().data_unit == "auto")
 
 
+def test_every_week_begins_on_the_day_one_chooses(app_url, isolated_home):
+    """Settings → Panel → First day of the week (issue 93: Lumen's slot takes its cards from
+    Start, so the week of its Calendar card is the person's too): config.toml's first_day,
+    Monday until Sunday is chosen. Design then shows Sunday on the theme's months, says why and
+    leaves the theme as it was; Monday again, and it offers the theme's own choice."""
+    choose_theme(isolated_home, "lumen")
+    with browser_page(app_url, "settings/panel") as page:
+        expect(page.locator(".first-day-row")).to_contain_text("the Calendar card of a card slot")
+        monday = radio(page, "First day of the week", "Monday")
+        assert monday.get_attribute("aria-checked") == "true"
+        radio(page, "First day of the week", "Sunday").click()
+        waits_for(page, lambda: settings_config().first_day == "sunday")
+        assert 'first_day = "sunday"' in (isolated_home / "config.toml").read_text(encoding="utf-8")
+    with browser_page(app_url) as page:
+        js(page, "window.libre.doc.setSelection(['card'])")
+        inspector = page.locator(".inspector")
+        week = inspector.get_by_role("radiogroup", name="First day of the week")
+        expect(week.get_by_role("radio", name="Sunday")).to_be_checked()
+        expect(week.get_by_role("radio", name="Monday")).to_be_disabled()
+        why = inspector.locator(".field-hint", has_text="as you chose for every screen")
+        expect(why).to_have_count(1)
+        assert widget(page, "card")["first_day"] == "monday"  # (the theme's own, as it was)
+    with browser_page(app_url, "settings/panel") as page:
+        radio(page, "First day of the week", "Monday").click()
+        waits_for(page, lambda: settings_config().first_day == "monday")
+    with browser_page(app_url) as page:
+        js(page, "window.libre.doc.setSelection(['card'])")
+        week = page.locator(".inspector").get_by_role("radiogroup", name="First day of the week")
+        expect(week.get_by_role("radio", name="Monday")).to_be_checked()
+        expect(week.get_by_role("radio", name="Sunday")).to_be_enabled()
+
+
 def test_a_backup_is_saved_and_restored_from_settings(app_url, isolated_home, tmp_path):
     """Settings → System → Backup: the file to keep, and one put back (after a question)."""
     choose_theme(isolated_home)
