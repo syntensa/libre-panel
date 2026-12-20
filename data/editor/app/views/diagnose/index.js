@@ -118,6 +118,9 @@ function questionText(question) {
   if (key === "card-jpeg") return [t("The panel shows the test picture once more, as the other usual kind of JPEG."), t("Do you see it now?")];
   if (key === "brightness-watch") return [t("Now the panel goes dark, then bright. Watch it and click Go on.")];
   if (key === "brightness") return [t("Did the panel go dark and then bright?")];
+  // (a panel whose brightness goes into the picture: its backlight stays on, #89)
+  if (key === "brightness-picture-watch") return [t("Now the white picture goes dark, then bright: this panel's brightness goes into the picture, its backlight stays on. Watch it and click Go on.")];
+  if (key === "brightness-picture") return [t("Did the white picture go dark and then bright?")];
   if (key === "size") return [t("Its USB ids fit several panels. Which one is it?")];
   if (key === "gadget") return [t("A device has the USB ids of a Turing panel (rev. C), which other USB devices have too. Is it one of these panels?")];
   if (key.startsWith("ruler-") && EDGES[key.slice(6)]) {

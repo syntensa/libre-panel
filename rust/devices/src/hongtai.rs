@@ -62,7 +62,8 @@
 //! firmware as the MAJESTY is. What goes before that answer is the family's opening,
 //! FF D9 FF D9 00 00 00 00 in one write (the same bytes; the MAJESTY of issues #40 and #54 was
 //! opened so too). Its model is the MAJESTY 9.16" where none is chosen, and its port is listed
-//! so for the rest of the run (heard_majesty). Not yet seen on that panel with Libre Panel.
+//! so for the rest of the run (heard_majesty). Seen so on that panel with 0.9.10: its owner's
+//! test cards showed both ways up, and the app's slider dims it.
 //!
 //! Never sent: 01 (restart), 0C (firmware update), 14, 15 (but the MAJESTY's setting up), 20
 //! (the region preset), 23 (the serial number), 25 (the pump's motor), 26 (but the V2's setting
@@ -940,6 +941,12 @@ impl<L: Link + 'static> HongtaiDisplay<L> {
                 None => Ok(()),
             },
         }
+    }
+
+    /// Whether its brightness goes into its pictures: the MAJESTY's and the V2's (their
+    /// backlight stays at MAJESTY_LIGHT), on either USB ids once the panel said what it is.
+    pub fn brightness_in_picture(&self) -> bool {
+        self.kind == Kind::Majesty
     }
 
     /// The MAJESTY's (the V2's) picture at `percent` of its brightness, without the 11 before
@@ -1970,6 +1977,23 @@ mod majesty {
             assert_eq!(writes[..2], opening, "{name}");
             assert!(!writes.contains(&majesty_setup()), "{name}");
             assert_eq!(writes.last(), Some(&frame(CMD_CLOSE, &[]).unwrap()), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_brightness_goes_into_the_pictures_of_the_majesty_on_either_ids_not_the_family_s() {
+        // (issue #89: the doctor shows such a panel a white card for its brightness check)
+        for (kind, model, version, in_picture) in [
+            (Kind::Majesty, MODEL, "3.1", true),
+            (Kind::Family, MODEL, "3.1", true),
+            (Kind::Majesty, "AW_F101-NOR-FL7707N-9.16inch-hor", "5.3", true),
+            (Kind::Family, "TXW818-ST7701S-5.5inch-hor", "3.1", false),
+        ] {
+            let made = Made::new(Some(version), model);
+            let port = format!("a port of the brightness of {model} as {kind:?}");
+            let (mut display, _) = HongtaiDisplay::open(made, kind, None, &port, TIMING).unwrap();
+            assert_eq!(display.brightness_in_picture(), in_picture, "{model} as {kind:?}");
+            display.close();
         }
     }
 

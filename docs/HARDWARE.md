@@ -258,7 +258,8 @@ it by what it calls itself when it is opened (`D215-…`, as the MAJESTY does; t
 `the panel on COM5 calls itself "D215-NOR-FL7707N-9.16inch-hor", …, firmware 3.1`) and from
 then on drives it as the MAJESTY, as `majesty-9.16` with `auto` or a Hongtai screen's model
 chosen for it before; the other screens on those
-ids are driven as before. Not yet seen on that panel with Libre Panel. `libre-panel devices`
+ids are driven as before. Its owner saw it so with 0.9.10: the test cards both ways up, and
+the brightness slider dims it. `libre-panel devices`
 opens no port, so it still names such a panel by its ids: `hongtai-480x960` or
 `hongtai-1920x462`.
 
@@ -743,6 +744,10 @@ many pixels deep as its number (2, 4, … 40). Enter the smallest number whose
 bar you can still see; the report lists the hidden pixels per edge (that
 number minus 2), so layouts can keep clear of them. Before the brightness
 check `doctor` waits for Enter, so you are watching the panel when it dims.
+On a panel whose brightness goes into the picture (the MAJESTY, whose backlight
+stays at 95, and the screens without backlight control) it shows a white
+picture first and asks whether that went dark and then bright: the black of
+the cards would stay as black as the backlight leaves it (issue #89).
 
 Known so far: the 9.2" hides 18 px at the top in landscape. On end, in the
 panel's video, its owner sees the whole width: portrait layouts keep 9 px

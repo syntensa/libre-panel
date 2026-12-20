@@ -288,6 +288,10 @@ impl Driver for Ds916 {
         Ok(())
     }
 
+    fn brightness_in_picture(&self) -> bool {
+        true
+    }
+
     fn counters(&self) -> Counters {
         self.keeper.with(|kept| kept.inner.counters)
     }

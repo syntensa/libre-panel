@@ -17,9 +17,11 @@ use lp_devices::models::{models_for_usb, PanelModel};
 use lp_devices::turzx::{brightness_arg, encode_frame, to_native, FileLink, CMD_BRIGHTNESS};
 use lp_pixels::Image;
 use lp_py::{Dict, Value};
-use lp_render::doctor_cards::{ruler_card, test_card, RULER_EDGES};
+use lp_render::doctor_cards::{brightness_card, ruler_card, test_card, RULER_EDGES};
 
 const QUESTION_TIMEOUT_S: f64 = 600.0;
+/// how long the panel stays dark, then bright, in the brightness check
+const BRIGHTNESS_SECONDS: f64 = 1.5;
 /// whole frames for the speed: fewer than in a terminal, as a slow serial panel takes up to
 /// half a minute for one, and the app waits with the person
 pub const FRAMES: usize = 8;
@@ -282,6 +284,8 @@ pub struct Options {
     pub config_file: PathBuf,
     pub frames: usize,
     pub seconds_per_card: f64,
+    /// how long each step of the brightness check stays (dark, then bright)
+    pub brightness_seconds: f64,
     pub speed_seconds: f64,
     /// the temperatures-and-power step (None: not asked)
     pub sensors: Option<Sensors>,
@@ -719,6 +723,72 @@ impl<'a> Doctor<'a> {
         Ok(())
     }
 
+    /// The brightness check: dark, bright, then as config.toml has it, each set as the app sets
+    /// it (Display::set_brightness). Where the brightness goes into the picture (the MAJESTY,
+    /// the screens of other makers without backlight control), the panel is shown a white card
+    /// first and asked of the picture: the ruler's card is black but for thin bars, its black
+    /// stays as the backlight leaves it, so the panel did not go dark (issue #89: "no change",
+    /// while the app's slider dims the theme).
+    fn brightness(&mut self, model: &PanelModel, usb: bool) -> Result<(), Stop> {
+        let in_picture = matches!(&self.panel,
+            Some(Opened::Serial(display)) if display.brightness_in_picture());
+        let (watch, asked) = if in_picture {
+            let (w, h) = model.size("landscape");
+            self.send(&brightness_card(w, h, "Brightness")?)?;
+            (
+                (
+                    "brightness-picture-watch",
+                    "\nBrightness: the white picture goes dark, then bright (this panel's \
+                     brightness goes into the picture, its backlight stays on). Watch it and \
+                     press Enter. ",
+                ),
+                (
+                    "brightness-picture",
+                    "Did the white picture go dark and then bright?",
+                ),
+            )
+        } else {
+            (
+                (
+                    "brightness-watch",
+                    "\nBrightness: the panel goes dark, then bright. Watch it and press Enter. ",
+                ),
+                ("brightness", "Did the panel go dark and then bright?"),
+            )
+        };
+        if let Some(questions) = self.questions {
+            questions.wait(watch.0, watch.1)?;
+        }
+        for percent in [10, 100] {
+            self.set_brightness(percent)?;
+            Self::pause(self.options.brightness_seconds);
+        }
+        self.set_brightness(self.options.brightness)?;
+        let name = if usb {
+            "brightness (command 14)"
+        } else {
+            "brightness"
+        };
+        self.question(asked.0, name, asked.1)?;
+        let backlight = if model.protocol == "usb-udisp" {
+            // (Waveshare's USB display: #33)
+            "not set over USB: the brightness dims the picture. The backlight is set on the \
+             display's card, at full by the script in docs/HARDWARE.md (Waveshare USB Monitor)"
+                .to_string()
+        } else if in_picture && model.protocol == "serial-hongtai" {
+            format!(
+                "kept at {}, as its maker's application keeps it: the brightness dims the picture",
+                lp_devices::hongtai::MAJESTY_LIGHT
+            )
+        } else if in_picture {
+            "not set: the brightness dims the picture".to_string()
+        } else {
+            return Ok(());
+        };
+        self.step("backlight", "info", &backlight);
+        Ok(())
+    }
+
     fn handshake(&mut self) -> bool {
         let Some(Opened::Usb { link, .. }) = &self.panel else {
             return true;
@@ -785,33 +855,7 @@ impl<'a> Doctor<'a> {
         if !round_panel {
             self.ruler(model, 2)?;
         }
-        if let Some(questions) = self.questions {
-            questions.wait(
-                "brightness-watch",
-                "\nBrightness: the panel goes dark, then bright. Watch it and press Enter. ",
-            )?;
-        }
-        for percent in [10, 100] {
-            self.set_brightness(percent)?;
-            Self::pause(1.5);
-        }
-        self.set_brightness(self.options.brightness)?;
-        let name = if usb {
-            "brightness (command 14)"
-        } else {
-            "brightness"
-        };
-        self.question("brightness", name, "Did the panel go dark and then bright?")?;
-        if model.protocol == "usb-udisp" {
-            // (Waveshare's USB display: #33)
-            self.step(
-                "backlight",
-                "info",
-                "not set over USB: the brightness dims the picture. The backlight is set on the \
-                 display's card, at full by the script in docs/HARDWARE.md (Waveshare USB \
-                 Monitor)",
-            );
-        }
+        self.brightness(model, usb)?;
         let (w, h) = model.size("landscape");
         let cards = [
             test_card(
@@ -1288,6 +1332,7 @@ fn run(shared: Arc<Shared>, answers: Receiver<Dict>, mut start: Start) {
         config_file: start.config_file.clone(),
         frames: FRAMES,
         seconds_per_card: 6.0,
+        brightness_seconds: BRIGHTNESS_SECONDS,
         speed_seconds: 20.0,
         sensors: None,
         said: false,
@@ -1390,6 +1435,7 @@ pub fn run_doctor(
         config_file: config_file.to_path_buf(),
         frames,
         seconds_per_card: 6.0,
+        brightness_seconds: BRIGHTNESS_SECONDS,
         speed_seconds: 20.0,
         sensors: Some({
             let file = config_file.to_path_buf();
@@ -1597,6 +1643,7 @@ mod tests {
             config_file: folder.join("config.toml"),
             frames: 2,
             seconds_per_card: 0.0,
+            brightness_seconds: 0.0,
             speed_seconds: 0.0,
             sensors: None,
             said: false,
@@ -1609,6 +1656,148 @@ mod tests {
         doctor.other_jpeg(&card, "test card, landscape").unwrap();
         let (layout, shown) = held.lock().unwrap().clone();
         (doctor.report, shown, layout, folder)
+    }
+
+    /// A screen whose brightness goes into its pictures, or to its backlight: in turn, the
+    /// colour of each picture it was shown (a quarter down its middle) and each brightness.
+    struct Dims {
+        in_picture: bool,
+        log: Arc<std::sync::Mutex<Vec<String>>>,
+    }
+
+    impl lp_devices::driver::Driver for Dims {
+        fn model(&self) -> Option<&'static PanelModel> {
+            None
+        }
+        fn describe(&self) -> String {
+            "dims".into()
+        }
+        fn show(
+            &mut self,
+            frame: &Image,
+            _region: Option<lp_devices::driver::Region>,
+        ) -> lp_devices::base::Result<()> {
+            let seen = frame.pixel(frame.width() / 2, frame.height() / 4);
+            self.log.lock().unwrap().push(format!("shown {seen:?}"));
+            Ok(())
+        }
+        fn set_brightness(&mut self, percent: i64) -> lp_devices::base::Result<()> {
+            self.log
+                .lock()
+                .unwrap()
+                .push(format!("brightness {percent}"));
+            Ok(())
+        }
+        fn brightness_in_picture(&self) -> bool {
+            self.in_picture
+        }
+        fn counters(&self) -> lp_devices::base::Counters {
+            lp_devices::base::Counters::default()
+        }
+        fn close(&mut self) {}
+    }
+
+    /// The keys of the questions asked and the waits, in turn (each answered yes).
+    #[derive(Default)]
+    struct Keys(std::sync::Mutex<Vec<String>>);
+
+    impl Questions for Keys {
+        fn confirm(&self, key: &str, _question: &str) -> Result<(bool, String), Stop> {
+            self.0.lock().unwrap().push(key.to_string());
+            Ok((true, String::new()))
+        }
+        fn number(&self, key: &str, _question: &str) -> Result<Option<i64>, Stop> {
+            self.0.lock().unwrap().push(key.to_string());
+            Ok(None)
+        }
+        fn wait(&self, key: &str, _text: &str) -> Result<(), Stop> {
+            self.0.lock().unwrap().push(key.to_string());
+            Ok(())
+        }
+    }
+
+    /// The brightness check on a screen of `model` whose brightness goes into its pictures or
+    /// not: the steps of the report, the keys asked, what the screen was shown and set to.
+    fn brightness_check(model: &str, in_picture: bool) -> (Vec<Step>, Vec<String>, Vec<String>) {
+        let log = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let dims = Dims {
+            in_picture,
+            log: Arc::clone(&log),
+        };
+        let display = crate::display::Display::of_driver(Box::new(dims));
+        let keys = Keys::default();
+        let folder = std::env::temp_dir();
+        let options = Options {
+            brightness: 60,
+            device: None,
+            settings: folder.clone(),
+            config_file: folder.join("lp-doctor-brightness-none.toml"),
+            frames: 2,
+            seconds_per_card: 0.0,
+            brightness_seconds: 0.0,
+            speed_seconds: 0.0,
+            sensors: None,
+            said: false,
+        };
+        let mut doctor = Doctor::new(Some(&keys), options);
+        doctor.panel = Some(Opened::Serial(Box::new(display)));
+        let model = lp_devices::models::find_model(model).expect("(in the catalog)");
+        doctor.brightness(model, false).unwrap();
+        let steps = doctor.report.steps.clone();
+        drop(doctor);
+        let shown = log.lock().unwrap().clone();
+        (steps, keys.0.into_inner().unwrap(), shown)
+    }
+
+    #[test]
+    fn the_brightness_check_shows_a_white_card_where_the_brightness_goes_into_the_picture() {
+        // (issue #89: the MAJESTY, its backlight at 95, was dimmed on the ruler's black card
+        // and its owner saw no change; the app's slider dims the theme)
+        let (steps, keys, shown) = brightness_check(lp_devices::hongtai::MAJESTY_MODEL, true);
+        assert_eq!(keys, ["brightness-picture-watch", "brightness-picture"]);
+        let white = "shown [255, 255, 255]";
+        assert_eq!(
+            shown,
+            [white, "brightness 10", "brightness 100", "brightness 60"]
+        );
+        let said: Vec<(&str, &str, &str)> = (steps.iter())
+            .map(|s| (s.name.as_str(), s.result, s.detail.as_str()))
+            .collect();
+        let kept = "kept at 95, as its maker's application keeps it: the brightness dims the \
+                    picture";
+        assert_eq!(
+            said,
+            [
+                ("brightness", "ok", "confirmed by looking at the panel"),
+                ("backlight", "info", kept),
+            ]
+        );
+        // another maker's screen without backlight control; Waveshare's USB display (#33)
+        let (steps, keys, shown) = brightness_check("thermalright-trofeo-9.16", true);
+        assert_eq!((keys.len(), shown[0].as_str()), (2, white));
+        let backlight = (steps[1].name.as_str(), steps[1].detail.as_str());
+        assert_eq!(
+            backlight,
+            ("backlight", "not set: the brightness dims the picture")
+        );
+        let (steps, _, shown) = brightness_check("waveshare-2.8-udisp", true);
+        assert_eq!(shown[0], white);
+        assert!(steps[1]
+            .detail
+            .starts_with("not set over USB: the brightness dims the picture."));
+    }
+
+    #[test]
+    fn the_brightness_check_is_as_before_where_the_brightness_goes_to_the_backlight() {
+        // (the Hongtai family's backlight: 03; nothing shown, no note of the backlight)
+        let (steps, keys, shown) = brightness_check("hongtai-480x960", false);
+        assert_eq!(keys, ["brightness-watch", "brightness"]);
+        assert_eq!(shown, ["brightness 10", "brightness 100", "brightness 60"]);
+        assert_eq!(steps.len(), 1);
+        assert_eq!(
+            (steps[0].name.as_str(), steps[0].result),
+            ("brightness", "ok")
+        );
     }
 
     #[test]

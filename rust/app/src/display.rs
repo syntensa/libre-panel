@@ -457,6 +457,10 @@ fn any_panel(device: &DeviceConfig, settings: &Path, brightness: i64) -> Result<
                             None => hongtai(device).map_err(|_| why),
                         }
                     }
+                    // (a port with the Hongtai family's USB ids: why that panel did not open,
+                    // its port held by another program among them, not the TURZX panel's
+                    // absence: issue #92's doctor said only that)
+                    Ok(Some(_)) => hongtai(device),
                     Err(e) if !device.port.is_empty() => Err(e.0),
                     _ => hongtai(device).map_err(|_| why),
                 }
@@ -949,7 +953,19 @@ impl Display {
     pub fn picture(&self) -> String {
         match &self.panel {
             Panel::Other { driver, .. } => driver.picture(),
+            Panel::Hongtai { .. } => "JPEG".into(),
             _ => "RGB565".into(),
+        }
+    }
+
+    /// Whether the panel's brightness goes into its pictures rather than to a backlight (the
+    /// MAJESTY's, and other makers' screens without backlight control): set_brightness sends
+    /// the picture on show again, dimmed.
+    pub fn brightness_in_picture(&self) -> bool {
+        match &self.panel {
+            Panel::Hongtai { display, .. } => display.brightness_in_picture(),
+            Panel::Other { driver, .. } => driver.brightness_in_picture(),
+            Panel::File { .. } | Panel::Turzx(_) => false,
         }
     }
 

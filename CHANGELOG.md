@@ -15,6 +15,22 @@
   2.5 MB a second, motion full and cut transitions: Lumen after Contrast at 0.6 frames a
   second, every box left out, where it now goes on at 5 to 6, as it does after the panel is
   opened again.
+- **The doctor's brightness check shows a change on a panel whose brightness goes into the
+  picture** (#89). The MAJESTY 9.16" keeps its backlight at 95 and is dimmed in its
+  pictures, as the app's slider dims the theme; screens of other makers without backlight
+  control are dimmed so too. The doctor dimmed the picture on show, the ruler's card: black
+  but for thin bars and numbers, and its black stays as the backlight leaves it, so the
+  panel did not go dark and its owner answered "no change" while the slider worked. On such
+  a panel the check now shows a white picture first, dims it to 10 %, brings it to full and
+  back to the panel's brightness, as before, and asks whether the white picture went dark
+  and then bright; the report says that the backlight is kept (at 95 on the MAJESTY, on
+  either USB ids) and the brightness dims the picture. Panels with a backlight are checked
+  as before. The speed step names a Hongtai panel's pictures JPEG, as they go, not RGB565.
+  The MAJESTY on the Hongtai screens' USB ids passed the doctor's other checks with 0.9.10.
+- **A Hongtai panel whose port does not open is said so** (#92). Where a port with the
+  Hongtai screens' USB ids was there but could not be opened (on Windows: Libre Panel or the
+  panel's own program holds it already), the doctor and the log said only that no TURZX USB
+  panel was found. They now say why that port did not open (`cannot open COM3: …`).
 
 ## 0.9.10 — 2026-12-14
 

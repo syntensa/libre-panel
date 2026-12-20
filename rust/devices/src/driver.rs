@@ -25,6 +25,12 @@ pub trait Driver: Send {
     }
     /// 0-100; drivers without brightness control take it into the pixels or leave it.
     fn set_brightness(&mut self, percent: i64) -> Result<()>;
+    /// Whether the brightness goes into the pixels (set_brightness sends the picture on show
+    /// again, dimmed) rather than to a backlight: a dark picture then hardly changes, so the
+    /// doctor shows a bright one for its brightness check.
+    fn brightness_in_picture(&self) -> bool {
+        false
+    }
     fn counters(&self) -> Counters;
     /// Every frame at `stream_fps`, changed or not (a display that takes whole pictures fast).
     fn streaming(&self) -> bool {

@@ -1396,6 +1396,26 @@ def test_a_turing_3_5_turns_its_screen_off_as_libre_panel_quits_and_on_at_the_ne
 
 
 @draws
+def test_a_hongtai_port_that_does_not_open_is_said_so_not_taken_for_no_panel(
+    tmp_path: Path,
+) -> None:
+    """A port with the Hongtai family's USB ids that cannot be opened (on Windows one that
+    Libre Panel or the panel's own program holds already): the log says why that port did not
+    open. Before, it said only that no TURZX USB panel was there (issue 92 on GitHub, its
+    doctor report)."""
+    port = tmp_path / "a port that does not open"
+    bus = tmp_path / "bus"
+    bus.write_text(f"{port}=hongtai-480x960\n", encoding="utf-8")
+    (tmp_path / "config.toml").write_text(
+        '[device]\ndriver = "auto"\n[sensors]\nproviders = []\n', encoding="utf-8"
+    )
+    done = _run(tmp_path, "run", "--demo", "--frames", "2", LP_TEST_BUS=str(bus))
+    assert done.returncode == 0, done.stderr
+    assert f"no panel in use (cannot open {port}: " in done.stderr, done.stderr
+    assert "Turing/TURZX" not in done.stderr, done.stderr
+
+
+@draws
 def test_frames_go_to_the_engine_as_their_layers_and_it_composes_them_as_the_app_would(
     rig: Rig,
 ) -> None:

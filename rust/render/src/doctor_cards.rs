@@ -320,3 +320,27 @@ pub fn ruler_card(width: i64, height: i64, step: i64, depth: i64) -> Result<Imag
     }
     Ok(img)
 }
+
+/// brightness_card: white all over but for its title in the middle, for the brightness check
+/// of a panel whose brightness goes into the picture (issue #89): dimmed, all of the glass goes
+/// dark, where the black of the other cards stays as black as the backlight leaves it and only
+/// their thin lines dim.
+pub fn brightness_card(width: i64, height: i64, title: &str) -> Result<Image, String> {
+    let mut img = Image::new(
+        Mode::RGB,
+        width.max(0) as usize,
+        height.max(0) as usize,
+        &[255, 255, 255],
+    );
+    let unit = 8.max(width.min(height) / 12);
+    let (cx, cy) = (width / 2, height / 2);
+    text(
+        &mut img,
+        (cx, cy),
+        title,
+        &font(unit)?,
+        [0, 0, 0, 255],
+        "mm",
+    )?;
+    Ok(img)
+}
