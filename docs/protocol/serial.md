@@ -63,6 +63,14 @@ bytes the drivers of the Python app sent, on ports the test scripts.
   asks which panel it is; nothing is sent to it before.
 - **Partial updates.** Libre Panel sends only the box that changed; the
   reference does the same for its widgets.
+- **Rev. C box numbers.** UPDATE_BITMAP carries the box's number. The panel
+  counts the boxes from 0 after each whole frame and leaves out a box of
+  another number; it then answers `needReSend:1` to every box until a whole
+  frame comes (f4ww4z found it for the reference, its pull request 1149, on
+  a 2.1"). The reference counts on across whole frames, which it sends only
+  at its start; Libre Panel sends one at each switch of screens, and starts
+  counting from 0 again after each (issue 90 on GitHub: counted on, a 5"
+  got only whole frames after a switch, a frame or two a second).
 - **Rev. C sizes.** The HELLO answer does not tell the size reliably (a 2.1"
   says 5inch). Libre Panel takes it from the config, from the serial number
   of the sleeping panel, or from the size of the first frame.

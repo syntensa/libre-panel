@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+- **A Turing 5" (and the other rev. C serial panels) keeps its pace after a switch of
+  screens** (#90). Such a panel numbers the boxes it is sent from 0 after each whole frame and
+  leaves out a box of another number, asking for every one after it again until a whole frame
+  comes (found by f4ww4z for turing-smart-screen-python). Libre Panel counted on from where it
+  was: after the first frame of a new theme or page, which goes whole, the panel took no box
+  any more, and every frame went whole, 1.5 MB on the 5": a frame or two a second, until the
+  panel was opened again (as *Smooth motion* switched off and on does). With calm motion, the
+  default on these panels, the pictures went whole as well, a part of one left out now and
+  then. The boxes are counted from 0 again after each whole frame. On a simulated 5" taking
+  2.5 MB a second, motion full and cut transitions: Lumen after Contrast at 0.6 frames a
+  second, every box left out, where it now goes on at 5 to 6, as it does after the panel is
+  opened again.
+
 ## 0.9.10 — 2026-12-14
 
 Installed in a folder whose name is not plain ASCII (on Windows for a user named in Cyrillic),

@@ -13,6 +13,11 @@
 //!   width, pixels as BGRA, or BGR on the 2.1" and ROM 88 and older), EF 69, then a status
 //!   query. A box whose data would end where the panel loses it goes out as two; a panel that
 //!   asks for it again ("needReSend:1") gets the whole next frame.
+//! - UPDATE_BITMAP carries the box's number, counted from 0 again after each whole frame, as
+//!   the panel counts them: a box of another number it leaves out and asks for every box
+//!   after it again, until a whole frame (found by f4ww4z for turing-smart-screen-python, PR
+//!   1149). Counted on across a whole frame, a switch of screens left a 5" at a whole frame
+//!   or two a second (issue 90 on GitHub).
 //! - The 8" (the Nox Hummer case's screen, issue 76 on GitHub) goes as Hummer, its maker's
 //!   program, drives it in its owner's USB captures: after STOP_MEDIA, 0x81 with 2 and the
 //!   brightness at full (not Hummer's OPTIONS after them: it stores the panel's settings, and
@@ -182,6 +187,7 @@ pub struct RevC {
     /// whether the model's size is known (else: from the first frame)
     pub sized: bool,
     pub rom: u32,
+    /// the boxes sent since the last whole frame (the next box's number)
     pub count: u32,
     /// the panel lost a box: the next frame goes out whole
     pub resync: bool,
@@ -494,6 +500,8 @@ impl Family for RevC {
         let (width, height) = model.size(ctx.orientation.unwrap_or("portrait"));
         if (x0, y0, x1, y1) == (0, 0, width - 1, height - 1) {
             self.resync = false;
+            // (the panel counts the boxes after it from 0, as after the first)
+            self.count = 0;
             self.full(ctx, image)
         } else {
             self.send_box(ctx, image, x0, y0)
@@ -907,5 +915,147 @@ mod tests {
                 .collect();
             assert_eq!(got, want);
         }
+    }
+
+    // -- a switch of screens on the 5" of issue 90 on GitHub ------------------------------------
+
+    /// A Turing 5" with ROM 88 the test makes up, which counts the boxes as turing-smart-screen-
+    /// python's PR 1149 found the family's panels do: from 0 again after each whole frame; a box
+    /// of another number it leaves out, and its status says needReSend:1 until a whole frame.
+    #[derive(Clone, Default)]
+    struct Counting(Arc<Mutex<Five>>);
+
+    #[derive(Default)]
+    struct Five {
+        /// what came of it: the bytes over the link both ways, the whole frames and the boxes
+        /// it showed, the boxes it left out
+        went: (usize, usize, usize, usize),
+        /// the number of the box it takes next, and whether it asks for a whole frame
+        next: u32,
+        resend: bool,
+        /// what the next write is: a whole frame's pixels, a box's rows
+        pixels: bool,
+        rows: bool,
+        input: Vec<u8>,
+    }
+
+    impl Five {
+        fn status(&mut self) {
+            let said = format!("needReSend:{}|renderCnt:{}", u8::from(self.resend), self.next);
+            let at = self.input.len();
+            self.input.extend_from_slice(said.as_bytes());
+            self.input.resize(at + STATUS_SIZE, 0);
+        }
+    }
+
+    impl Link for Counting {
+        fn write(&mut self, data: &[u8]) -> Result<()> {
+            let mut five = self.0.lock().unwrap();
+            five.went.0 += data.len();
+            if std::mem::take(&mut five.pixels) {
+                (five.next, five.resend) = (0, false);
+                five.went.1 += 1;
+                five.status();
+            } else if std::mem::take(&mut five.rows) {
+                // (the box's rows: taken or left out by its number)
+            } else if data == padded(&HELLO, 0) {
+                five.input.extend_from_slice(b"chs_5inch.dev1_rom1.88\0");
+            } else if data == padded(&STOP_MEDIA, 0) || data == padded(&QUERY_STATUS, 0) {
+                five.status();
+            } else if data.starts_with(&[0xC8, 0xEF, 0x69, 0x00]) {
+                five.pixels = true;
+            } else if data.starts_with(&UPDATE_BITMAP) {
+                five.rows = true;
+                let number = u32::from_be_bytes(data[10..14].try_into().unwrap());
+                if five.resend || number != five.next {
+                    five.resend = true;
+                    five.went.3 += 1;
+                } else {
+                    five.next += 1;
+                    five.went.2 += 1;
+                }
+            }
+            Ok(())
+        }
+        fn read(&mut self, size: usize) -> Result<Vec<u8>> {
+            let mut five = self.0.lock().unwrap();
+            let n = size.min(five.input.len());
+            five.went.0 += n;
+            Ok(five.input.drain(..n).collect())
+        }
+        fn drain_input(&mut self) {
+            self.0.lock().unwrap().input.clear();
+        }
+        fn close(&mut self) {}
+    }
+
+    #[test]
+    fn after_a_switch_of_screens_the_5_inch_goes_on_in_boxes_at_its_frame_rate() {
+        let made = Counting::default();
+        let model = find_model("turing-5").unwrap();
+        let mut panel = panel(Some(model), true, "");
+        panel.family.pauses = false;
+        let found = FoundPort {
+            device: "COM5".into(),
+            model,
+            serial_number: None,
+            candidates: Vec::new(),
+        };
+        panel
+            .open_on(Box::new(made.clone()), &found, String::new())
+            .unwrap();
+        assert_eq!(panel.family.rom, 88);
+        // a screen of 800 x 480 on its ground: its clock, and a bar far from it, change at every
+        // frame
+        let screen = |ground: u8, n: usize| {
+            let mut frame = Image::new(Mode::RGB, 800, 480, &[ground; 3]);
+            let lit = [(37 * n % 256) as u8, 200, 90];
+            for (x0, y0, x1, y1) in [(100, 200, 220, 260), (600, 400, 760, 420)] {
+                for y in y0..y1 {
+                    for x in x0..x1 {
+                        let at = (y * 800 + x) * 3;
+                        frame.as_bytes_mut()[at..at + 3].copy_from_slice(&lit);
+                    }
+                }
+            }
+            frame
+        };
+        // each frame as the app's loop shows it on a slow link (display.rs): the parts that
+        // changed since the frame before, each on its own
+        let mut before: Option<Image> = None;
+        let mut show = |panel: &mut SerialPanel<RevC>, frame: Image| {
+            let parts = crate::changes::changed_regions(before.as_ref(), &frame, 24, 4);
+            let parts: Vec<Option<Region>> = parts.into_iter().map(Some).collect();
+            panel.show_parts(&frame, &parts).unwrap();
+            before = Some(frame);
+        };
+        for n in 0..10 {
+            show(&mut panel, screen(20, n));
+        }
+        // (the first frame whole, then the two boxes of each frame)
+        let opened = made.0.lock().unwrap().went;
+        assert_eq!((opened.1, opened.2, opened.3), (1, 18, 0));
+        // the switch, a cut: the new screen's first frame goes whole
+        show(&mut panel, screen(200, 10));
+        let at_switch = made.0.lock().unwrap().went;
+        assert_eq!(at_switch.1, 2);
+        for n in 11..31 {
+            show(&mut panel, screen(200, n));
+        }
+        let went = made.0.lock().unwrap().went;
+        let (bytes, wholes, boxes, left_out) = (
+            went.0 - at_switch.0,
+            went.1 - at_switch.1,
+            went.2 - at_switch.2,
+            went.3 - at_switch.3,
+        );
+        // every part of the 20 frames after it a box the panel shows, none a whole frame
+        assert_eq!((boxes, wholes, left_out), (40, 0, 0));
+        assert!(!panel.family.resync);
+        // at the 5"'s pace, as the report has it (a whole frame of 1.5 MB at one or two a
+        // second: some 2 MB a second), the frames a second the link lets through: at least the
+        // 10 the app draws at, where whole frames left one or two
+        let fps = 20.0 / (bytes as f64 / 2e6);
+        assert!(fps >= 10.0, "{fps:.1} frames a second after the switch");
     }
 }
