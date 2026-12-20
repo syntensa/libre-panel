@@ -334,13 +334,10 @@ pub fn brightness_card(width: i64, height: i64, title: &str) -> Result<Image, St
     );
     let unit = 8.max(width.min(height) / 12);
     let (cx, cy) = (width / 2, height / 2);
-    text(
-        &mut img,
-        (cx, cy),
-        title,
-        &font(unit)?,
-        [0, 0, 0, 255],
-        "mm",
-    )?;
+    // (the title where a font is at hand: the white is what the check needs, and it is shown
+    // without one, as in the crates' own tests on Windows, which have no FreeType)
+    if let Ok(font) = font(unit) {
+        text(&mut img, (cx, cy), title, &font, [0, 0, 0, 255], "mm")?;
+    }
     Ok(img)
 }
