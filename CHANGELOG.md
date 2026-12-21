@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.9.11 — 2026-12-21
+
+Your own themes can be removed, and every graphics card has its readings (gpu2.*, gpu3.* ...).
+A browser is no longer taken for the game, and reading PresentMon's frames costs a tenth of
+what it did. The panel on show as the computer went to sleep is waited for as it wakes, and a
+screen another program holds is said so. JONSBO's DS360 is a panel of its own, a Turing 5"
+keeps its pace after a switch of screens, and every calendar can begin its week on Sunday.
 
 **New**
 - **A theme of your own can be removed** (#90). *Start → Themes* had no way to: the bin on
