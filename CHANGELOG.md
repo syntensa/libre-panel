@@ -121,6 +121,19 @@
   also with game mode off; its hint in Settings says so. On Linux the MangoHud log of a
   program left out is passed over for the game's.
 
+**Faster**
+- **Reading PresentMon's frames takes a tenth of the time it did.** PresentMon prints a line
+  for every frame of every program that shows one: the desktop's compositor and a browser at
+  the screen's rate, overlays and the game, hundreds a second while a theme shows the game's
+  frame rate. Libre Panel made a string of each of a line's some 30 columns and copied the
+  program's name five times for every frame it kept, only to throw most lines away. It now
+  reads only the columns a frame needs, where they are in the line; a line of a program that
+  never counts is passed over after its first column, and a frame is kept without copying its
+  program's name. With the compositor and a browser at 144 frames a second, a game at 117 and
+  an overlay at 60, a line takes 0.20 to 0.21 µs where it took 2.3 to 2.5; a line passed over
+  0.10 to 0.11 µs where it took 2.3 to 2.4, and a frame of the game 0.46 to 0.48 µs where it
+  took 2.5 to 2.7. The same frames count as before.
+
 ## 0.9.10 — 2026-12-14
 
 Installed in a folder whose name is not plain ASCII (on Windows for a user named in Cyrillic),

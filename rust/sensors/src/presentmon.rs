@@ -16,6 +16,7 @@
 //! ends the session it is not started again, nor to stop its recording session: Windows
 //! refuses new programs then, with a box that names PresentMon.
 
+use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -25,7 +26,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use crate::frames::{csv_row, Columns, FrameCounter};
+use crate::frames::{csv_row, Columns, FrameCounter, Noted};
 use crate::lhm::Readings;
 use crate::service::{wanted, Wanted};
 
@@ -315,17 +316,34 @@ fn end(process: &mut Child) {
     }
 }
 
+/// PresentMon's lines as frames. It prints one for every frame of every program that shows
+/// any, hundreds a second, most of them of programs that never count (the compositor, a
+/// browser): such a line costs a look at its first field, and a frame that counts no string.
 fn read_frames(shared: &Shared, told: &Told, out: impl std::io::Read) {
     let mut columns: Option<Columns> = None;
-    for line in BufReader::new(out).split(b'\n') {
-        let Ok(line) = line else {
-            break; // the pipe closed under us
-        };
+    let mut noted = Noted::default();
+    let mut out = BufReader::new(out);
+    let mut line = Vec::new(); // (the one buffer of every line)
+    loop {
+        line.clear();
+        match out.read_until(b'\n', &mut line) {
+            Ok(0) => break,
+            Ok(_) => {}
+            Err(_) => break, // the pipe closed under us
+        }
+        if line.last() == Some(&b'\n') {
+            line.pop();
+        }
         if shared.stopped() || told.ended_by_us.load(Ordering::Relaxed) {
             break;
         }
-        let row = csv_row(&String::from_utf8_lossy(&line));
+        // (what from_utf8_lossy gives, without its slow look at each byte where all is UTF-8)
+        let text = match std::str::from_utf8(&line) {
+            Ok(text) => Cow::Borrowed(text),
+            Err(_) => String::from_utf8_lossy(&line),
+        };
         let Some(known) = &columns else {
+            let row = csv_row(&text);
             columns = Columns::of(&row);
             if columns.is_some() {
                 told.header.store(true, Ordering::Relaxed);
@@ -341,7 +359,8 @@ fn read_frames(shared: &Shared, told: &Told, out: impl std::io::Read) {
             }
             continue;
         };
-        if let Some((app, ms, waits)) = known.frame_of(&row) {
+        let counts = |app: &str| noted.counts(app, &shared.counter);
+        if let Some((app, ms, waits)) = known.frame_in(&text, counts) {
             if let Ok(mut counter) = shared.counter.lock() {
                 counter.add(&app, ms, shared.now(), waits);
             }
@@ -968,5 +987,329 @@ exec sleep 30"#,
         let said = "PresentMon not found: set path in [sensors.presentmon]";
         assert!(until(10.0, || missing.problem().as_deref() == Some(said)));
         missing.close();
+    }
+
+    /// read_frames as it was at f4a9e052: a new buffer and a string for every field of every
+    /// line, and every frame's program copied into five maps (frames::add_before): what the
+    /// tests and the benchmark hold the new one against.
+    fn read_frames_before(shared: &Shared, told: &Told, out: impl std::io::Read) {
+        let mut columns: Option<Columns> = None;
+        let mut kinds = crate::frames::KindsBefore::default();
+        for line in BufReader::new(out).split(b'\n') {
+            let Ok(line) = line else {
+                break; // the pipe closed under us
+            };
+            if shared.stopped() || told.ended_by_us.load(Ordering::Relaxed) {
+                break;
+            }
+            let row = csv_row(&String::from_utf8_lossy(&line));
+            let Some(known) = &columns else {
+                columns = Columns::of(&row);
+                if columns.is_some() {
+                    told.header.store(true, Ordering::Relaxed);
+                } else if row.iter().any(|column| column == "Application") {
+                    // a header, but not one with a frame time
+                    let shown: Vec<&String> = row.iter().take(12).collect();
+                    shared.say(
+                        &format!("PresentMon: no frame time column in {shown:?}"),
+                        "",
+                    );
+                    told.ended_by_us.store(true, Ordering::Relaxed);
+                    break;
+                }
+                continue;
+            };
+            if let Some((app, ms, waits)) = known.frame_of(&row) {
+                if let Ok(mut counter) = shared.counter.lock() {
+                    let at = shared.now();
+                    crate::frames::add_before(&mut counter, &mut kinds, &app, ms, at, waits);
+                }
+            }
+        }
+    }
+
+    /// The pieces of a pipe's output (`Pipe`).
+    type Pieces<'a> = Vec<(Option<Change>, &'a [u8])>;
+
+    /// What changes in the counter before a piece of the output is read.
+    #[derive(Clone)]
+    enum Change {
+        Target(Option<&'static str>),
+        Ignore(&'static [&'static str]),
+    }
+
+    /// PresentMon's output as its pipe gives it: piece by piece (a read never gives more than
+    /// one), what changes before a piece, and, at the end, the pipe that closes under the
+    /// reader (`broken`) or its end. What the counter held before each change is kept in
+    /// `held`.
+    struct Pipe {
+        pieces: VecDeque<(Option<Change>, Vec<u8>)>,
+        shared: Arc<Shared>,
+        broken: bool,
+        held: Arc<Mutex<String>>,
+    }
+
+    impl std::io::Read for Pipe {
+        fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
+            let Some((change, piece)) = self.pieces.front_mut() else {
+                return match self.broken {
+                    true => Err(std::io::ErrorKind::BrokenPipe.into()),
+                    false => Ok(0),
+                };
+            };
+            if let Some(change) = change.take() {
+                let mut counter = self.shared.counter.lock().unwrap();
+                *self.held.lock().unwrap() += &counter.summary(false);
+                match change {
+                    Change::Target(exe) => counter.set_target(exe),
+                    Change::Ignore(names) => {
+                        let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+                        counter.set_ignored(&names);
+                    }
+                }
+            }
+            let n = piece.len().min(into.len());
+            into[..n].copy_from_slice(&piece[..n]);
+            piece.drain(..n);
+            if piece.is_empty() {
+                self.pieces.pop_front();
+            }
+            Ok(n)
+        }
+    }
+
+    /// What a reader of lines made of `pieces`: what the counter held before each change and
+    /// holds at the end (but when the frames came), whether a header came and whether it
+    /// ended PresentMon, and what it said.
+    fn read_with(
+        read: fn(&Shared, &Told, Pipe),
+        pieces: &[(Option<Change>, &[u8])],
+        broken: bool,
+    ) -> String {
+        let source = PresentMonSource::new("", Wanted::default());
+        let told = Told::default();
+        let pipe = Pipe {
+            pieces: pieces
+                .iter()
+                .map(|(c, p)| (c.clone(), p.to_vec()))
+                .collect(),
+            shared: source.shared.clone(),
+            broken,
+            held: Arc::default(),
+        };
+        let before = pipe.held.clone();
+        read(&source.shared, &told, pipe);
+        let held = source.shared.counter.lock().unwrap().summary(false);
+        let header = told.header.load(Ordering::Relaxed);
+        let ended = told.ended_by_us.load(Ordering::Relaxed);
+        let before = before.lock().unwrap();
+        format!(
+            "{before}{held}header {header}, ended {ended}, said {:?}",
+            source.notes()
+        )
+    }
+
+    #[test]
+    fn its_lines_reach_the_counter_as_they_did_before() {
+        let head: &[u8] =
+            b"Application,ProcessID,MsBetweenPresents,MsCPUBusy,MsCPUWait,MsGPUBusy,MsGPUWait\n";
+        let lines: &[u8] = b"warning: not a header\n\
+            Game.exe,12,16.6,5,1,9,0.5\n\
+            dwm.exe,4,6.9,0.3,6.6,0.1,0.2\n\
+            \"My, Game.exe\",12, 8.25 ,NA,1,9,0.5\n\
+            \"a\"\"b\",1,1e1,1,2,3,4\n\
+            Game.exe,12,\"16.6\",5,1,9,0.5\n\
+            Game.exe,12,16.6,5,1,9,0.5\r\n\
+            Gam\xffe.exe,12,16.6,5,1,9,0.5\n\
+            Game.exe,12,1\xff6.6,5,1,9,0.5\n\
+            Game.exe,12,16.6,5,1,9,0.5,\xfe\xff\n\
+            Application,ProcessID,MsBetweenPresents,MsCPUBusy,MsCPUWait,MsGPUBusy,MsGPUWait\n\
+            Game.exe,12,16.6\n\
+            Game.exe,12\n\
+            ,12,16.6,5,1,9,0.5\n\
+            \n\
+            \r\n\
+            Game.exe,12,NA,5,1,9,0.5\n\
+            Game.exe,12,0,5,1,9,0.5\n\
+            Game.exe,12,5000,5,1,9,0.5\n\
+            Other,1,33.3,1_0,\xd9\xa3,9,0.5\n\
+            Game.exe,12,16.7,5,1,9,0.5";
+        let all = [head, lines].concat();
+        let cases: Vec<(Pieces, bool)> = vec![
+            // as one piece (the last line without a newline), and a byte at a time
+            (vec![(None, &all[..])], false),
+            (all.chunks(1).map(|b| (None, b)).collect(), false),
+            // the pipe closes in the middle of a line, and after a line
+            (vec![(None, &all[..all.len() - 9])], true),
+            (
+                vec![(None, head), (None, b"Game.exe,12,16.6,5,1,9,0.5\n")],
+                true,
+            ),
+            // lines with "\r\n" from the header on
+            (
+                vec![(
+                    None,
+                    &b"Application,ProcessID,MsBetweenPresents\r\nGame.exe,1,16.6\r\n\
+                            dwm.exe,2,6.9\r\nGame.exe,1,17\r"[..],
+                )],
+                false,
+            ),
+            // a header without a frame time: it ends PresentMon
+            (
+                vec![(
+                    None,
+                    &b"warning: x\nApplication,ProcessID,Foo\nGame.exe,1,2\n"[..],
+                )],
+                false,
+            ),
+        ];
+        // the game found, the person's list changed between lines: the notes go with them
+        let chrome: &[u8] = b"chrome.exe,7,6.9,1,2,3,4\nGame.exe,12,16.6,5,1,9,0.5\n";
+        let changes = vec![
+            (None, head),
+            (None, chrome),
+            (Some(Change::Target(Some("Chrome.exe"))), chrome),
+            (Some(Change::Ignore(&["game", "chrome"])), chrome),
+            (Some(Change::Target(None)), chrome),
+            (Some(Change::Ignore(&[])), chrome),
+            (Some(Change::Target(Some("game.exe"))), chrome),
+        ];
+        for (pieces, broken) in cases.into_iter().chain([(changes, false)]) {
+            let now = read_with(read_frames, &pieces, broken);
+            let before = read_with(read_frames_before, &pieces, broken);
+            assert_eq!(now, before);
+            assert!(
+                now.contains("frames") || now.contains("ended true"),
+                "{now}"
+            );
+        }
+    }
+
+    /// PresentMon 2.x's lines (its default columns since 2.6) for `seconds` of the programs
+    /// `drawing` (name, process, present mode, frames a second), in the order they come.
+    fn presentmon_lines(drawing: &[(&str, u32, &str, f64)], lines: usize) -> Vec<u8> {
+        const HEAD: &str = "Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,\
+            PresentFlags,AllowsTearing,PresentMode,FrameType,CPUStartTime,\
+            MsBetweenSimulationStart,MsPCLatency,MsBetweenPresents,MsBetweenAppStart,MsCPUBusy,\
+            MsCPUWait,MsInPresentAPI,MsGPULatency,MsGPUTime,MsGPUBusy,MsGPUWait,MsVideoBusy,\
+            MsAnimationError,AnimationTime,MsFlipDelay,MsBetweenDisplayChange,MsUntilDisplayed,\
+            MsRenderPresentLatency,MsAllInputToPhotonLatency,MsClickToPhotonLatency";
+        let mut dice = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut jitter = move || {
+            dice ^= dice << 13;
+            dice ^= dice >> 7;
+            dice ^= dice << 17;
+            (dice % 2001) as f64 / 1000.0 - 1.0 // -1 to 1
+        };
+        let mut out = format!("{HEAD}\n");
+        let mut next: Vec<f64> = drawing.iter().map(|d| 1000.0 / d.3).collect();
+        for _ in 0..lines {
+            let (k, at) = next
+                .iter()
+                .copied()
+                .enumerate()
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .unwrap();
+            let (app, process, mode, rate) = drawing[k];
+            let ms = 1000.0 / rate * (1.0 + 0.08 * jitter());
+            next[k] = at + ms;
+            let gpu = ms * (0.55 + 0.2 * jitter());
+            let cpu = ms * (0.35 + 0.1 * jitter());
+            let (runtime, sync, flags, tearing) = match app {
+                "dwm.exe" => ("Other", 0, 0, 0),
+                "Cyberpunk2077.exe" => ("DXGI", 0, 512, 1),
+                _ => ("DXGI", 1, 0, 0),
+            };
+            out += &format!(
+                "{app},{process},0x0000{process:012X}0,{runtime},{sync},{flags},{tearing},{mode},\
+                 Application,{:.4},NA,NA,{ms:.4},{:.4},{cpu:.4},{:.4},{:.4},{:.4},{:.4},\
+                 {gpu:.4},{:.4},0.0000,{:.4},{:.4},NA,{ms:.4},{:.4},{:.4},NA,NA\n",
+                at / 1000.0,
+                ms * (1.0 + 0.01 * jitter()),
+                ms - cpu,
+                0.05 + 0.02 * jitter(),
+                cpu * 0.9,
+                gpu + 0.2,
+                (ms - gpu).max(0.0),
+                0.1 * jitter(),
+                at,
+                ms * 1.2,
+                ms * 1.4,
+            );
+        }
+        out.into_bytes()
+    }
+
+    /// How long a line of PresentMon takes to read: before (f4a9e052) and now, the median of
+    /// 9 runs of each and their spread, per line of a mix of the compositor and a browser
+    /// (144 a second each), a game (117) and an overlay (60); of the lines of the programs that
+    /// never count alone; and of the game's alone. Run it with `cargo test --release -p
+    /// lp-sensors what_a_line_of_presentmon_costs -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn what_a_line_of_presentmon_costs() {
+        const LINES: usize = 300_000;
+        let (dwm, chrome, game, overlay) = (
+            ("dwm.exe", 1468, "Composed: Flip", 144.0),
+            (
+                "chrome.exe",
+                10236,
+                "Hardware Composed: Independent Flip",
+                144.0,
+            ),
+            (
+                "Cyberpunk2077.exe",
+                8840,
+                "Hardware: Independent Flip",
+                117.0,
+            ),
+            ("NVIDIA Overlay.exe", 7712, "Composed: Flip", 60.0),
+        );
+        let mixes = [
+            ("mix", vec![dwm, chrome, game, overlay]),
+            ("dropped", vec![dwm, chrome, overlay]),
+            ("counted", vec![game]),
+        ];
+        for (name, drawing) in mixes {
+            let data = presentmon_lines(&drawing, LINES);
+            let lines = LINES + 1;
+            let mut took: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
+            let mut held: [String; 2] = [String::new(), String::new()];
+            for run in 0..18 {
+                let new = (run % 2 == 0) == (run % 4 < 2); // (each first as often)
+                let source = PresentMonSource::new("", Wanted::default());
+                let told = Told::default();
+                let start = Instant::now();
+                if new {
+                    read_frames(&source.shared, &told, &data[..]);
+                } else {
+                    read_frames_before(&source.shared, &told, &data[..]);
+                }
+                let ns = start.elapsed().as_secs_f64() * 1e9 / lines as f64;
+                took[usize::from(new)].push(ns);
+                held[usize::from(new)] = source.shared.counter.lock().unwrap().summary(false);
+            }
+            assert_eq!(held[0], held[1], "the same frames counted");
+            let said = |times: &mut Vec<f64>| {
+                times.sort_by(f64::total_cmp);
+                let median = times[times.len() / 2];
+                (median, times[0], times[times.len() - 1])
+            };
+            let (before, now) = (said(&mut took[0]), said(&mut took[1]));
+            println!(
+                "{name:>8}: {} lines, {:.0} bytes each; ns per line, median (min-max) of {}: \
+                 before {:.0} ({:.0}-{:.0}), now {:.1} ({:.1}-{:.1}): {:.1}x",
+                lines,
+                data.len() as f64 / lines as f64,
+                took[0].len(),
+                before.0,
+                before.1,
+                before.2,
+                now.0,
+                now.1,
+                now.2,
+                before.0 / now.0
+            );
+        }
     }
 }

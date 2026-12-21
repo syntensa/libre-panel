@@ -510,19 +510,17 @@ fn frames(case: &Value) -> Value {
             let mut columns: Option<f::Columns> = None;
             let mut found = Vec::new();
             for line in &lines {
-                let row = f::csv_row(line);
                 match &columns {
                     None => {
-                        columns = f::Columns::of(&row);
+                        columns = f::Columns::of(&f::csv_row(line));
                         found.push(json!(columns
                             .as_ref()
                             .map(|c| json!([c.app, c.frame, c.waits]))));
                     }
-                    Some(columns) => {
-                        found.push(json!(columns.frame_of(&row).map(|(app, ms, waits)| {
-                            json!([app, float(ms), waits.map(|w| w.map(float))])
-                        })))
-                    }
+                    // (as PresentMon's reader reads a line: every program counts here)
+                    Some(columns) => found.push(json!(columns.frame_in(line, |_| true).map(
+                        |(app, ms, waits)| json!([app, float(ms), waits.map(|w| w.map(float))])
+                    ))),
                 }
             }
             json!(found)

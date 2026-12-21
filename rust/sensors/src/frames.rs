@@ -16,7 +16,11 @@
 //! person never counts as a game (`set_ignored`). The desktop compositor and known overlays
 //! never count.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::hash::{BuildHasherDefault, Hasher};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
 use lp_py::Value;
@@ -311,6 +315,176 @@ impl Columns {
         });
         Some((app, ms, waits))
     }
+
+    /// `frame_of(&csv_row(line))` with much less work, where the program's frames count
+    /// (`counts`, asked of the program's field before any number is read): none where they do
+    /// not. The fields a frame needs are taken where they are in the line, a string made for
+    /// none of them; a line where a field before them, or one of them, begins with a double
+    /// quote, or one of them has a CR or LF in it (PresentMon writes none), is read by
+    /// `csv_row`.
+    pub fn frame_in<'l>(
+        &self,
+        line: &'l str,
+        counts: impl FnOnce(&str) -> bool,
+    ) -> Option<(Cow<'l, str>, f64, Option<Waits>)> {
+        let wanted = self.wanted();
+        let mut found = [None; WANTED];
+        let mut counts = Some(counts);
+        let mut plain = Plain::new(line);
+        // the columns wanted from the first on (the program's: PresentMon's first)
+        while let Some(next) = wanted
+            .iter()
+            .copied()
+            .filter(|at| *at >= plain.column)
+            .min()
+        {
+            if next == usize::MAX {
+                break;
+            }
+            let field = match plain.field_at(next) {
+                Ok(Some(field)) => field,
+                Ok(None) => break, // (the line has no more columns)
+                Err(NotPlain) => return self.frame_in_row(line, found[0], counts),
+            };
+            for (place, at) in found.iter_mut().zip(wanted) {
+                if at == next {
+                    *place = Some(field);
+                }
+            }
+            if next == self.app && !counts.take().is_some_and(|counts| counts(field)) {
+                return None;
+            }
+        }
+        let app = found[0]?;
+        let ms = number(found[1]?)?;
+        let waits = self.waits.and_then(|_| {
+            Some([
+                number(found[2]?)?,
+                number(found[3]?)?,
+                number(found[4]?)?,
+                number(found[5]?)?,
+            ])
+        });
+        Some((Cow::Borrowed(app), ms, waits))
+    }
+
+    /// `frame_in` of a line that `csv_row` reads; `app`: the program, where it was taken (and
+    /// `counts` asked) before.
+    fn frame_in_row<'l>(
+        &self,
+        line: &'l str,
+        app: Option<&'l str>,
+        counts: Option<impl FnOnce(&str) -> bool>,
+    ) -> Option<(Cow<'l, str>, f64, Option<Waits>)> {
+        let mut row = csv_row(line);
+        let app = match (app, counts) {
+            (Some(app), _) => Cow::Borrowed(app),
+            (None, Some(counts)) => {
+                if !counts(row.get(self.app)?) {
+                    return None;
+                }
+                Cow::Owned(std::mem::take(&mut row[self.app]))
+            }
+            (None, None) => return None,
+        };
+        let number = |column: usize| number(row.get(column)?);
+        let ms = number(self.frame)?;
+        let waits = self.waits.and_then(|at| {
+            Some([
+                number(at[0])?,
+                number(at[1])?,
+                number(at[2])?,
+                number(at[3])?,
+            ])
+        });
+        Some((app, ms, waits))
+    }
+
+    /// The columns a frame needs, in this order: program, frame time, the four waits
+    /// (`usize::MAX` where there are none).
+    fn wanted(&self) -> [usize; WANTED] {
+        let [cpu_busy, cpu_wait, gpu_busy, gpu_wait] = self.waits.unwrap_or([usize::MAX; 4]);
+        [self.app, self.frame, cpu_busy, cpu_wait, gpu_busy, gpu_wait]
+    }
+}
+
+/// how many columns a frame needs (`Columns::wanted`)
+const WANTED: usize = 6;
+
+/// A line that only `csv_row` reads right.
+struct NotPlain;
+
+/// The fields of a line of CSV one after the other, borrowed from it. They are those of
+/// `csv_row` for as long as none begins with a double quote (a field in quotes may have commas
+/// in it), and where the one taken has no CR or LF (`csv_row` leaves them out; a quote within
+/// a field it keeps). (The CRs and LFs at the end of the line are left out as it leaves them
+/// out.)
+struct Plain<'l> {
+    /// the line from the next field on; none past its last field
+    rest: Option<&'l str>,
+    /// the next field's column
+    column: usize,
+}
+
+impl<'l> Plain<'l> {
+    fn new(line: &'l str) -> Plain<'l> {
+        Plain {
+            rest: Some(line.trim_end_matches(['\r', '\n'])),
+            column: 0,
+        }
+    }
+
+    /// The field at `column` (from the next one on), the fields before it passed over; none
+    /// where the line has fewer columns.
+    fn field_at(&mut self, column: usize) -> Result<Option<&'l str>, NotPlain> {
+        loop {
+            let Some(rest) = self.rest else {
+                return Ok(None);
+            };
+            let bytes = rest.as_bytes();
+            // (a quote after a CR or LF at a field's beginning begins a quoted field too)
+            if matches!(bytes.first(), Some(b'"' | b'\r' | b'\n')) {
+                return Err(NotPlain);
+            }
+            let taken = self.column == column;
+            let end = if taken {
+                bytes
+                    .iter()
+                    .position(|byte| matches!(byte, b',' | b'\r' | b'\n'))
+            } else {
+                bytes.iter().position(|byte| *byte == b',')
+            };
+            let field = match end {
+                Some(at) if bytes[at] != b',' => return Err(NotPlain),
+                Some(at) => {
+                    self.rest = Some(&rest[at + 1..]);
+                    &rest[..at]
+                }
+                None => {
+                    self.rest = None;
+                    rest
+                }
+            };
+            self.column += 1;
+            if taken {
+                return Ok(Some(field));
+            }
+        }
+    }
+}
+
+/// lp_py::float_of_str, without its two strings where the text has only printable ASCII and
+/// no underscore (PresentMon's numbers and `NA`): it takes such a text as it is, the whole of
+/// it a number in Rust's grammar, which is what `parse` reads.
+fn number(text: &str) -> Option<f64> {
+    if text
+        .bytes()
+        .all(|byte| byte.is_ascii_graphic() && byte != b'_')
+    {
+        text.parse().ok()
+    } else {
+        lp_py::float_of_str(text)
+    }
 }
 
 /// A line of CSV as its fields (csv.reader's default dialect: commas, fields in double quotes
@@ -384,6 +558,90 @@ fn judge(app: &str, target: Option<&str>, never: &[String]) -> Kind {
     Kind::Other
 }
 
+/// The hash of the maps that are asked a program's name at every line or frame (`Noted`,
+/// `FrameCounter::kinds`): FNV-1a, a few instructions a byte, where the standard one (SipHash,
+/// made to withstand keys chosen to collide) takes some hundreds a name. Their keys are the
+/// names of the programs that show frames, at most `KINDS_HELD` of them.
+#[derive(Clone, Copy)]
+struct NameHash(u64);
+
+impl Default for NameHash {
+    fn default() -> NameHash {
+        NameHash(0xcbf2_9ce4_8422_2325)
+    }
+}
+
+impl Hasher for NameHash {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for byte in bytes {
+            self.0 = (self.0 ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+}
+
+type ByName = BuildHasherDefault<NameHash>;
+
+/// `map[app]`, made by `new` and put at the end the first time (as `entry(app.to_string())`
+/// puts it), without a copy of the name each time.
+fn held<'m, T>(map: &'m mut IndexMap<String, T>, app: &str, new: impl FnOnce() -> T) -> &'m mut T {
+    let at = match map.get_index_of(app) {
+        Some(at) => at,
+        None => map.insert_full(app.to_string(), new()).0,
+    };
+    &mut map[at]
+}
+
+/// Which programs' frames count (`FrameCounter::counts`), as a reader of PresentMon's lines
+/// notes it for itself, for one counter: a line of one that never counts (the compositor, a
+/// browser, an overlay: most lines) is then passed over without the counter's lock. The notes
+/// go as soon as the counter judges its programs anew (the target or the person's list
+/// changed); a line read just as that happens counts as it would have a moment before.
+#[derive(Default)]
+pub struct Noted {
+    /// the counter's count of its judgements (`FrameCounter::judged`), and its value when
+    /// these were noted
+    judged: Option<(Arc<AtomicU64>, u64)>,
+    counts: HashMap<Box<str>, bool, ByName>,
+}
+
+impl Noted {
+    /// Whether `app`'s frames count in `counter`: as noted, or asked of it under its lock
+    /// (false where that is poisoned: nothing would be added to it either).
+    pub fn counts(&mut self, app: &str, counter: &Mutex<FrameCounter>) -> bool {
+        if let Some((judged, then)) = &self.judged {
+            if judged.load(Ordering::Acquire) == *then {
+                if let Some(counts) = self.counts.get(app) {
+                    return *counts;
+                }
+            }
+        }
+        let Ok(mut locked) = counter.lock() else {
+            return false;
+        };
+        let counts = locked.counts(app);
+        // (under the lock: what that answer was judged with)
+        let now = locked.judged.load(Ordering::Acquire);
+        let same = self
+            .judged
+            .as_ref()
+            .is_some_and(|(judged, then)| Arc::ptr_eq(judged, &locked.judged) && *then == now);
+        if !same {
+            self.counts.clear();
+            self.judged = Some((locked.judged.clone(), now));
+        }
+        drop(locked);
+        if self.counts.len() >= KINDS_HELD {
+            self.counts.clear();
+        }
+        self.counts.insert(app.into(), counts);
+        counts
+    }
+}
+
 fn float(value: f64, unit: &str, label: &str) -> Reading {
     Reading {
         unit: unit.into(),
@@ -429,7 +687,10 @@ pub struct FrameCounter {
     never: Vec<String>,
     /// app -> what its frames are: judged at its first frame and kept, and judged anew when
     /// the target or the person's list changes, so that a frame costs a look-up
-    kinds: HashMap<String, Kind>,
+    kinds: HashMap<String, Kind, ByName>,
+    /// how often the programs were judged anew (`rejudge`): what a reader of lines has noted
+    /// of them (`Noted`) holds while this stays
+    judged: Arc<AtomicU64>,
     /// the program that counted, when, and what its frames said then (held for a moment
     /// while they stall: HOLD_SECONDS)
     last: Option<(String, f64, Readings)>,
@@ -447,7 +708,8 @@ impl FrameCounter {
             target: None,
             given: Vec::new(),
             never: Vec::new(),
-            kinds: HashMap::new(),
+            kinds: HashMap::default(),
+            judged: Arc::new(AtomicU64::new(0)),
             last: None,
         }
     }
@@ -517,6 +779,7 @@ impl FrameCounter {
     /// program whose frames count no more goes: its frames would keep it the game.
     fn rejudge(&mut self) {
         self.kinds.clear();
+        self.judged.fetch_add(1, Ordering::Release);
         let (target, never) = (self.target.as_deref(), self.never.as_slice());
         let counts = |app: &String| judge(app, target, never) != Kind::Never;
         self.frames.retain(|app, _| counts(app));
@@ -539,14 +802,15 @@ impl FrameCounter {
             return;
         }
         let is_target = kind == Kind::Target;
-        let frames = self.frames.entry(app.to_string()).or_default();
+        // (a program's name is copied into the maps at its first frame only)
+        let frames = held(&mut self.frames, app, VecDeque::new);
         if frames.back().is_some_and(|last| at - last.0 > LOWS_WINDOW) && !is_target {
             self.rounds.shift_remove(app); // half a minute without a frame: another round
         }
         frames.push_back((at, ms, waits));
-        let peak = self.peaks.entry(app.to_string()).or_insert(0.0);
+        let peak = held(&mut self.peaks, app, || 0.0);
         *peak = peak.max(ms);
-        self.rounds.entry(app.to_string()).or_default().add(ms);
+        held(&mut self.rounds, app, FrameTimes::default).add(ms);
         while frames
             .front()
             .is_some_and(|first| at - first.0 > LOWS_WINDOW)
@@ -554,7 +818,7 @@ impl FrameCounter {
             frames.pop_front();
         }
         let placed = self.placed(app, ms, at);
-        let shown = self.shown.entry(app.to_string()).or_default();
+        let shown = held(&mut self.shown, app, VecDeque::new);
         // (in their order)
         let placed = shown.back().map_or(placed, |last| placed.max(last.0));
         shown.push_back((placed, ms));
@@ -576,13 +840,12 @@ impl FrameCounter {
         if !self.every_frame {
             return at;
         }
-        let (mut total, mut zero) = self.sums.get(app).copied().unwrap_or((0.0, at));
-        total += ms / 1000.0;
-        if at - total < zero || at - (zero + total) > TRACE_SLACK_S {
-            zero = at - total;
+        let (total, zero) = held(&mut self.sums, app, || (0.0, at));
+        *total += ms / 1000.0;
+        if at - *total < *zero || at - (*zero + *total) > TRACE_SLACK_S {
+            *zero = at - *total;
         }
-        self.sums.insert(app.to_string(), (total, zero));
-        zero + total
+        *zero + *total
     }
 
     /// What the frames say at `now`. Called once per reading of the sensors: the peak is the
@@ -804,6 +1067,131 @@ impl FrameCounter {
     }
 }
 
+/// FrameCounter::kinds as it was at f4a9e052 (with the standard hash), for `add_before`: kept
+/// beside the counter, forgotten where it judged anew.
+#[cfg(test)]
+#[derive(Default)]
+pub(crate) struct KindsBefore {
+    kinds: HashMap<String, Kind>,
+    judged: u64,
+}
+
+#[cfg(test)]
+impl KindsBefore {
+    /// FrameCounter::kind as it was.
+    fn kind(&mut self, counter: &FrameCounter, app: &str) -> Kind {
+        let judged = counter.judged.load(Ordering::Acquire);
+        if judged != self.judged {
+            self.kinds.clear();
+            self.judged = judged;
+        }
+        if let Some(kind) = self.kinds.get(app) {
+            return *kind;
+        }
+        let kind = judge(app, counter.target.as_deref(), &counter.never);
+        if self.kinds.len() >= KINDS_HELD {
+            self.kinds.clear();
+        }
+        self.kinds.insert(app.to_string(), kind);
+        kind
+    }
+}
+
+/// FrameCounter::add as it was at f4a9e052, a copy of every program's name into five maps at
+/// every frame: what the tests and the benchmark (presentmon.rs) hold the new one against.
+#[cfg(test)]
+pub(crate) fn add_before(
+    counter: &mut FrameCounter,
+    kinds: &mut KindsBefore,
+    app: &str,
+    ms: f64,
+    at: f64,
+    waits: Option<Waits>,
+) {
+    if !(0.0 < ms && ms < 5000.0) {
+        return;
+    }
+    let kind = kinds.kind(counter, app);
+    if kind == Kind::Never {
+        return;
+    }
+    let is_target = kind == Kind::Target;
+    let frames = counter.frames.entry(app.to_string()).or_default();
+    if frames.back().is_some_and(|last| at - last.0 > LOWS_WINDOW) && !is_target {
+        counter.rounds.shift_remove(app);
+    }
+    frames.push_back((at, ms, waits));
+    let peak = counter.peaks.entry(app.to_string()).or_insert(0.0);
+    *peak = peak.max(ms);
+    counter.rounds.entry(app.to_string()).or_default().add(ms);
+    while frames
+        .front()
+        .is_some_and(|first| at - first.0 > LOWS_WINDOW)
+    {
+        frames.pop_front();
+    }
+    let placed = if counter.every_frame {
+        let (mut total, mut zero) = counter.sums.get(app).copied().unwrap_or((0.0, at));
+        total += ms / 1000.0;
+        if at - total < zero || at - (zero + total) > TRACE_SLACK_S {
+            zero = at - total;
+        }
+        counter.sums.insert(app.to_string(), (total, zero));
+        zero + total
+    } else {
+        at
+    };
+    let shown = counter.shown.entry(app.to_string()).or_default();
+    let placed = shown.back().map_or(placed, |last| placed.max(last.0));
+    shown.push_back((placed, ms));
+    while let (Some(first), Some(last)) = (shown.front(), shown.back()) {
+        if last.0 - first.0 > TRACE_S + 1.0 {
+            shown.pop_front();
+        } else {
+            break;
+        }
+    }
+}
+
+#[cfg(test)]
+impl FrameCounter {
+    /// All that the counter holds, in its order, to hold two counters against each other;
+    /// without `times` only what does not depend on when the frames came (the clock's).
+    pub(crate) fn summary(&self, times: bool) -> String {
+        let mut out = format!(
+            "target {:?}, never {:?}, last {:?}\n",
+            self.target,
+            self.never,
+            self.last
+                .as_ref()
+                .map(|(app, at, _)| (app, times.then_some(*at)))
+        );
+        for (app, frames) in &self.frames {
+            let frames: Vec<_> = frames
+                .iter()
+                .map(|(at, ms, waits)| (times.then_some(*at), ms, waits))
+                .collect();
+            out += &format!("frames {app:?} {frames:?}\n");
+        }
+        for (app, peak) in &self.peaks {
+            out += &format!("peak {app:?} {peak:?}\n");
+        }
+        for (app, round) in &self.rounds {
+            out += &format!(
+                "round {app:?} {:?} {:?} {:?} {:?}\n",
+                round.counts, round.frames, round.total_ms, round.longest
+            );
+        }
+        for (app, shown) in &self.shown {
+            out += &format!("shown {app:?} {:?}\n", times.then_some(shown));
+        }
+        for (app, sum) in &self.sums {
+            out += &format!("sum {app:?} {:?}\n", times.then_some(sum));
+        }
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1015,5 +1403,253 @@ mod tests {
         counter.set_target(Some("dwm.exe"));
         draw(&mut counter, &[("DWM.exe", 60.0)], 10.0);
         assert!(!counter.readings(10.0).contains_key("game.fps"));
+    }
+
+    /// A small random number source of the tests' own (xorshift).
+    struct Dice(u64);
+
+    impl Dice {
+        fn below(&mut self, n: usize) -> usize {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            (self.0 % n as u64) as usize
+        }
+
+        fn pick<'a, T>(&mut self, of: &'a [T]) -> &'a T {
+            &of[self.below(of.len())]
+        }
+    }
+
+    const HEADERS: [&str; 6] = [
+        "Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,PresentFlags,\
+         AllowsTearing,PresentMode,FrameType,CPUStartTime,MsBetweenSimulationStart,MsPCLatency,\
+         MsBetweenPresents,MsBetweenAppStart,MsCPUBusy,MsCPUWait,MsInPresentAPI,MsGPULatency,\
+         MsGPUTime,MsGPUBusy,MsGPUWait,MsVideoBusy,MsAnimationError,AnimationTime,MsFlipDelay,\
+         MsBetweenDisplayChange,MsUntilDisplayed,MsRenderPresentLatency,\
+         MsAllInputToPhotonLatency,MsClickToPhotonLatency",
+        "Application,ProcessID,MsBetweenPresents,MsCPUBusy,MsCPUWait,MsGPUBusy,MsGPUWait",
+        "Application,FrameTime,CPUBusy,CPUWait,GPUBusy,GPUWait,Application",
+        "MsGPUWait,MsGPUBusy,MsCPUWait,MsCPUBusy,MsBetweenPresents,ProcessID,Application",
+        "ProcessID,msBetweenPresents,Application",
+        "Application,MsBetweenPresents,CPUBusy,CPUWait,GPUBusy",
+    ];
+
+    /// The pieces random lines are made of: what PresentMon writes, and what it never does.
+    const PIECES: [&str; 36] = [
+        "Game.exe",
+        "dwm.exe",
+        "chrome.exe",
+        "",
+        " ",
+        "NVIDIA Overlay.exe",
+        "16.6",
+        "6.9443",
+        "NA",
+        "nan",
+        "-1",
+        "0",
+        "5000",
+        "1e1",
+        " 8.25 ",
+        "1_0",
+        "_1",
+        "\u{663}",
+        "\u{a0}2",
+        "Gam\u{e9}.exe",
+        "\u{fffd}",
+        ",",
+        ",",
+        ",",
+        ",",
+        "\"",
+        "\"\"",
+        "\"My, Game.exe\"",
+        "\r",
+        "\n",
+        "\r\n",
+        "x",
+        "0x000001F2A3B4C5D0",
+        "Composed: Flip",
+        "\t",
+        "1.",
+    ];
+
+    fn line_of(dice: &mut Dice) -> String {
+        (0..dice.below(24))
+            .map(|_| *dice.pick(&PIECES))
+            .collect::<String>()
+    }
+
+    #[test]
+    fn a_line_is_read_as_csv_row_and_frame_of_read_it() {
+        let mut dice = Dice(0x5EED);
+        let mut lines: Vec<String> = vec![
+            "Game.exe,12,16.6,5,1,9,0.5".into(),
+            "Game.exe,12,NA,5,1,9,0.5".into(),
+            "\"My, Game.exe\",12, 8.25 ,NA,1,9,0.5".into(),
+            "Game.exe,12,16.6,5,\"1\",9,0.5".into(),
+            "Game.exe,12,16.6,5,1,9,0.5,\"later\"".into(),
+            "Game.exe,12,16.6,5,1,9,0.5\r".into(),
+            "Game.exe,12,16.6,5,1,9,0.5\r\r\n".into(),
+            "Game.exe,12,16.6,5,1\r,9,0.5".into(),
+            "Ga\rme.exe,12,16.6,5,1,9,0.5".into(),
+            "\"Game.exe,12,16.6".into(),
+            "a\"b,12,16.6,5,1,9,0.5".into(),
+            "\"a\"\"b\",1,1e1,1,2,3,4".into(),
+            ",12,16.6,5,1,9,0.5".into(),
+            "Game.exe,12".into(),
+            "Game.exe".into(),
+            "short".into(),
+            String::new(),
+            "\r".into(),
+            "Application,ProcessID,MsBetweenPresents,MsCPUBusy,MsCPUWait,MsGPUBusy,MsGPUWait"
+                .into(),
+            "g.exe,_1_0,1_0,1__0,\u{663}.5,\u{a0}2\u{a0},inf".into(),
+            "Game\u{fffd}.exe,12,16.6,5,1,9,0.5".into(),
+        ];
+        lines.extend((0..20_000).map(|_| line_of(&mut dice)));
+        for header in HEADERS {
+            let columns = Columns::of(&csv_row(header)).unwrap();
+            for line in &lines {
+                for never in [&["dwm.exe", "chrome.exe", ""][..], &[]] {
+                    let counts = |app: &str| !never.contains(&app);
+                    let before = columns
+                        .frame_of(&csv_row(line))
+                        .filter(|(app, _, _)| counts(app));
+                    let mut asked = None;
+                    let now = columns.frame_in(line, |app| {
+                        asked = Some(app.to_string());
+                        counts(app)
+                    });
+                    let now = now.map(|(app, ms, waits)| (app.into_owned(), ms, waits));
+                    // (NaN is no number like itself: compared as text)
+                    assert_eq!(
+                        format!("{now:?}"),
+                        format!("{before:?}"),
+                        "{header} | {line:?}"
+                    );
+                    let program = csv_row(line).get(columns.app).cloned();
+                    assert_eq!(asked, program, "{header} | {line:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_number_is_read_as_float_of_str_reads_it() {
+        let mut dice = Dice(0xF10A7);
+        let bits = [
+            "1", "2", "0", ".", "-", "+", "e", "E", "_", " ", "\t", "\r", "\n", "\u{b}", "\u{c}",
+            "\0", "\u{7f}", "\u{a0}", "\u{663}", "\u{2003}", "x", "inf", "INF", "nan", "NA",
+            "infinity", "\u{fffd}", "\u{e9}",
+        ];
+        let mut texts: Vec<String> = ["16.6", " 8.25 ", "NA", "", "1_0", "_1", "1__0", "1e", ".e1"]
+            .iter()
+            .map(|text| text.to_string())
+            .collect();
+        texts.extend((0..50_000).map(|_| {
+            (0..dice.below(7))
+                .map(|_| *dice.pick(&bits))
+                .collect::<String>()
+        }));
+        for text in &texts {
+            let (now, before) = (number(text), lp_py::float_of_str(text));
+            assert_eq!(format!("{now:?}"), format!("{before:?}"), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_frame_is_held_as_it_was_before() {
+        let mut dice = Dice(0xADD);
+        let apps = [
+            "Game.exe",
+            "game.EXE",
+            "Launcher.exe",
+            "dwm.exe",
+            "Other",
+            "",
+            "chrome.exe",
+            "Tool",
+        ];
+        for run in 0..150 {
+            let every_frame = run % 4 != 0;
+            let (mut counter, mut before) = (
+                FrameCounter::new(every_frame),
+                FrameCounter::new(every_frame),
+            );
+            let mut kinds = KindsBefore::default();
+            let mut at = dice.below(1000) as f64;
+            for _ in 0..dice.below(600) {
+                match dice.below(100) {
+                    0..2 => {
+                        let target =
+                            *dice.pick(&[None, Some("game.exe"), Some("Chrome.exe"), Some("")]);
+                        counter.set_target(target);
+                        before.set_target(target);
+                    }
+                    2..3 => {
+                        let names: Vec<String> = dice
+                            .pick(&[&["tool"][..], &[], &["GAME.exe", "other"]])
+                            .iter()
+                            .map(|name| name.to_string())
+                            .collect();
+                        counter.set_ignored(&names);
+                        before.set_ignored(&names);
+                    }
+                    3..10 => {
+                        let (a, b) = (counter.readings(at), before.readings(at));
+                        assert_eq!(format!("{a:?}"), format!("{b:?}"));
+                    }
+                    10..12 => at += *dice.pick(&[0.6, 3.5, 31.0, 6.5]),
+                    _ => {
+                        let app = *dice.pick(&apps);
+                        let ms: f64 =
+                            *dice.pick(&[16.6, 8.3, 33.3, 250.0, 0.0, -1.0, 5000.0, 4999.0, 0.004]);
+                        at += ms.max(0.0) / 1000.0 * *dice.pick(&[1.0, 1.0, 0.0, 3.0]);
+                        let waits = (dice.below(10) < 7).then_some([
+                            ms * 0.5,
+                            ms * 0.1,
+                            ms * 0.7,
+                            ms * 0.2,
+                        ]);
+                        counter.add(app, ms, at, waits);
+                        add_before(&mut before, &mut kinds, app, ms, at, waits);
+                    }
+                }
+            }
+            assert_eq!(counter.summary(true), before.summary(true), "run {run}");
+        }
+    }
+
+    #[test]
+    fn what_a_reader_notes_follows_the_counter() {
+        let counter = Mutex::new(FrameCounter::new(true));
+        let mut noted = Noted::default();
+        let counts = |noted: &mut Noted, app: &str| noted.counts(app, &counter);
+        assert!(!counts(&mut noted, "dwm.exe") && !counts(&mut noted, "chrome.exe"));
+        assert!(counts(&mut noted, "Game.exe") && counts(&mut noted, "Game.exe"));
+        // the game found, a browser: it counts at once
+        counter.lock().unwrap().set_target(Some("chrome.exe"));
+        assert!(counts(&mut noted, "chrome.exe"));
+        // left out by the person's list (the game found is not)
+        counter
+            .lock()
+            .unwrap()
+            .set_ignored(&["game".to_string(), "chrome".to_string()]);
+        assert!(!counts(&mut noted, "Game.exe") && counts(&mut noted, "chrome.exe"));
+        counter.lock().unwrap().set_target(None);
+        assert!(!counts(&mut noted, "chrome.exe"));
+        counter.lock().unwrap().set_ignored(&[]);
+        assert!(counts(&mut noted, "Game.exe") && !counts(&mut noted, "dwm.exe"));
+        // the same again changes nothing; many programs are all noted right
+        counter.lock().unwrap().set_target(None);
+        for n in 0..(3 * KINDS_HELD) {
+            assert!(counts(&mut noted, &format!("app{n}.exe")));
+            assert!(!counts(&mut noted, "dwm.exe"));
+        }
+        // (an overlay never counts, not even as the game found; another program may)
+        counter.lock().unwrap().set_target(Some("dwm.exe"));
+        assert!(!counts(&mut noted, "dwm.exe") && counts(&mut noted, "Game.exe"));
     }
 }
