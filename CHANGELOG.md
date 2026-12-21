@@ -26,6 +26,15 @@
   the first becomes `gpu2`; a card that sleeps has no readings meanwhile and keeps its
   number. Design lists each card as a group of its own ("GPU 2"). `gpu.*` stays as it was, and
   the sensor service reads another card only while a theme shows it.
+- **Another panel: JONSBO's DS360** (10.36", 720×1600, `jonsbo-ds360`), with the DS916's USB
+  ids (`33c3:f101`) and protocol (#98). It ran as the DS916, its pictures sent at its own size
+  but drawn at the DS916's 1920×462, so every layout was stretched. Now the size the panel
+  says when it is opened tells the two apart: a DS360 is the DS360, found by `auto`, and
+  themes are drawn at its own 1600×720. A `device.model` of `jonsbo-ds916` set for it (as
+  0.9.10 needed) is corrected by the panel's answer, and so is the DS360 named for a DS916:
+  the app and the doctor take the model the panel says, and the log says so. Nothing else
+  goes to the panel: the same question, the same JPEG pictures. Not yet seen at its own size:
+  its owner ran it as the DS916.
 
 **Fixed**
 - **A Turing 5" (and the other rev. C serial panels) keeps its pace after a switch of

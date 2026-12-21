@@ -545,12 +545,13 @@ def test_every_model_of_the_catalog_is_worded_once_in_each_list(panel_lists):
     # how a row says its panels connect is what the catalog says of them: a COM port for a
     # serial panel, USB for the others (the README's JONSBO row has both)
     ports = panel_lists.serial()
-    assert "jonsbo-ds916" in ports and "jonsbo-ds339" not in ports
+    assert {"jonsbo-ds916", "jonsbo-ds360"} <= ports and "jonsbo-ds339" not in ports
     for rows in (panel_lists.README_ROWS, panel_lists.SITE_ROWS):
         assert panel_lists.misconnected(rows, ports) == []
-    assert panel_lists.misconnected(panel_lists.README_ROWS, ports - {"jonsbo-ds916"}) == [
-        "jonsbo says 'USB, DS916 as COM port': its serial panels []",
-        "jonsbo says 'USB, DS916 als COM-Port': its serial panels []",
+    usb_alone = ports - {"jonsbo-ds916", "jonsbo-ds360"}
+    assert panel_lists.misconnected(panel_lists.README_ROWS, usb_alone) == [
+        "jonsbo says 'USB, COM port: DS916, DS360': its serial panels []",
+        "jonsbo says 'USB, COM-Port: DS916, DS360': its serial panels []",
     ]
 
 

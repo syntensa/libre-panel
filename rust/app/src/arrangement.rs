@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use lp_devices::models::{find_model, PanelModel};
+use lp_devices::models::{find_model, set_or_said, PanelModel};
 use lp_pixels::{Filter, Image, Mode};
 
 const MM_PER_INCH: f64 = 25.4;
@@ -45,7 +45,8 @@ pub fn millimetres(model: &PanelModel, size: Option<(i64, i64)>) -> Option<(f64,
 }
 
 /// panel_rect: where the panel of `device` stands, in the size of its model as set, else as
-/// the panel said it is; None while it is not placed, or of a size not known. `guess`: a panel
+/// the panel said it is (that also where its answer settles which of its protocol's models it
+/// is: set_or_said); None while it is not placed, or of a size not known. `guess`: a panel
 /// of a model not known that says the size of its frames is taken as dense as the 9.2" bar,
 /// and one not placed stands at 0, 0 (`laid_out` moves it).
 pub fn panel_rect(
@@ -54,8 +55,7 @@ pub fn panel_rect(
     guess: bool,
 ) -> Option<Rect> {
     let told = status.map_or("", |s| s.model.as_str());
-    let model = find_model(&device.model)
-        .or_else(|| (!told.is_empty()).then(|| find_model(told)).flatten());
+    let model = set_or_said(&device.model, find_model(told));
     // (as its picture stands: across the way it is mounted where rotate turns it a quarter)
     let size = status
         .and_then(|s| s.size)

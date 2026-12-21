@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use lp_devices::models::find_model;
+use lp_devices::models::{find_model, set_or_said};
 use lp_py::{Dict, Value};
 use lp_render::photo::{photo, Placed};
 
@@ -22,13 +22,14 @@ fn failed(why: impl std::fmt::Display) -> Refused {
     (500, why.to_string())
 }
 
-/// The model of a panel: as set, else as its loop said it is.
+/// The model of a panel: as set, else as its loop said it is (that one also where the panel's
+/// answer settles which of its protocol's models it is: set_or_said).
 fn model_of(
     device: &lp_config::DeviceConfig,
     told: Option<&Told>,
 ) -> Option<&'static lp_devices::models::PanelModel> {
     let told = told.map_or("", |told| told.model.as_str());
-    find_model(&device.model).or_else(|| (!told.is_empty()).then(|| find_model(told)).flatten())
+    set_or_said(&device.model, find_model(told))
 }
 
 /// _panels_photo: one picture of all panels that are on, where they stand (Settings →

@@ -17,7 +17,7 @@ use indexmap::IndexMap;
 use lp_config::sequence::Rotation;
 use lp_config::Config;
 use lp_devices::base::clockwise;
-use lp_devices::models::{find_model, PanelModel};
+use lp_devices::models::{set_or_said, PanelModel};
 use lp_pixels::{Filter, Image};
 use lp_py::Value;
 use lp_render::alarm::AlarmEdge;
@@ -1236,13 +1236,14 @@ impl MainLoop {
     }
 
     /// panel_model: the configured model, else the one the panel that is there is.
-    /// panel_model: the configured model; else the one the panel says it is; else, with `model =
-    /// "auto"` and a driver that looks for TURZX USB panels, the one on the USB bus (found by
-    /// its ids, never opened; looked for again after a while).
+    /// panel_model: the configured model; else the one the panel says it is (that one also
+    /// where its answer settles which of its protocol's models it is: a JONSBO DS360 set up as
+    /// the DS916, set_or_said); else, with `model = "auto"` and a driver that looks for TURZX
+    /// USB panels, the one on the USB bus (found by its ids, never opened; looked for again
+    /// after a while).
     fn model(&self) -> Option<&'static PanelModel> {
         let device = &self.config.device;
-        let known =
-            find_model(&device.model).or_else(|| self.panel.as_ref().and_then(Display::model));
+        let known = set_or_said(&device.model, self.panel.as_ref().and_then(Display::model));
         if known.is_some()
             || device.model != "auto"
             || !["auto", "turzx"].contains(&device.driver.as_str())
@@ -3060,6 +3061,7 @@ mod dark_tests {
 mod turn_tests {
     use super::*;
     use lp_config::DeviceConfig;
+    use lp_devices::models::find_model;
     use lp_devices::{ms9132, turzx};
     use lp_pixels::Mode;
 

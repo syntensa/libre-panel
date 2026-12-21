@@ -2533,8 +2533,11 @@ fn panel_frame(state: &State, number: i64) -> Option<(i64, i64)> {
     } else {
         String::new()
     };
-    let model = lp_devices::models::find_model(&config.device.model)
-        .or_else(|| lp_devices::models::find_model(&reported))?;
+    // (the panel's own answer where it settles its model: lp_devices::models::set_or_said)
+    let model = lp_devices::models::set_or_said(
+        &config.device.model,
+        lp_devices::models::find_model(&reported),
+    )?;
     // (as the picture stands: across the panel where rotate turns it a quarter)
     Some(config.device.picture_size(model))
 }
@@ -2666,8 +2669,10 @@ fn player_panels(state: &State) -> Value {
         .and_then(|app| app.panel.told(0).into_iter().next().flatten())
         .map(|told| told.model)
         .unwrap_or_default();
-    let model = lp_devices::models::find_model(&config.device.model)
-        .or_else(|| lp_devices::models::find_model(&told));
+    let model = lp_devices::models::set_or_said(
+        &config.device.model,
+        lp_devices::models::find_model(&told),
+    );
     let mut panels = vec![entry(1, model.map_or(String::new(), |m| m.label()))];
     for (n, panel) in config.panels.iter().enumerate() {
         if panel.on {

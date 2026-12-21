@@ -525,6 +525,29 @@ pub static MODELS: &[PanelModel] = &[
         video_range: "limited",
         video_range_seen: false,
     },
+    // (the DS360, issue 98 on GitHub: the DS916's USB ids and protocol at 720x1600; the size
+    // the panel says as it is opened tells them apart, jonsbo_ds916::model_of. After the
+    // DS916, so that a port is listed as the DS916's first, as before.)
+    PanelModel {
+        id: "jonsbo-ds360",
+        vendor: "JONSBO",
+        name: "DS360",
+        size_inch: Inch::Float(10.36),
+        native_width: 720,
+        native_height: 1600,
+        protocol: "serial-jonsbo",
+        shape: "rect",
+        usb_ids: &[(0x33C3, 0xF101)],
+        serial_numbers: &[],
+        driver: "unverified",
+        notes: "",
+        limits: "It takes whole JPEG pictures: no smooth motion, and fine detail may soften. It has no backlight control: dimming darkens the picture.",
+        hidden: [0, 0, 0, 0],
+        portrait_clear: None,
+        video: false,
+        video_range: "limited",
+        video_range_seen: false,
+    },
     PanelModel {
         id: "jonsbo-ds339",
         vendor: "JONSBO",

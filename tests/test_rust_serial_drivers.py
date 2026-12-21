@@ -7,10 +7,13 @@ drivers did is kept (golden.py): lp-check's answers are checked against it."""
 
 from __future__ import annotations
 
+import base64
+import io
 import random
 from typing import Any
 
 import pytest
+from PIL import Image
 from rust_check import image, run
 from test_rust_usb_drivers import _b64, _frame
 
@@ -32,7 +35,8 @@ def _sessions(cases: list[dict[str, Any]]) -> int:
 
 SIZES = {"turing-3.5": (320, 480), "usbpcmonitor-5": (480, 800), "usbpcmonitor-7": (600, 1024),
          "xuanfang-3.5": (320, 480), "kipye-3.5": (320, 480), "weact-3.5": (320, 480),
-         "weact-0.96": (80, 160), "jonsbo-ds916": (462, 1920)}  # fmt: skip
+         "weact-0.96": (80, 160), "jonsbo-ds916": (462, 1920),
+         "jonsbo-ds360": (720, 1600)}  # fmt: skip
 
 
 def _case(rng: random.Random, driver: str) -> dict[str, Any]:
@@ -75,6 +79,36 @@ def _case(rng: random.Random, driver: str) -> dict[str, Any]:
 def test_serial_sessions_as_the_python_drivers_drive_them(driver: str) -> None:
     rng = random.Random(f"serial-{driver}")
     assert _sessions([_case(rng, driver) for _ in range(20)]) > 5
+
+
+def test_a_ds360_is_driven_as_the_model_of_the_size_it_says() -> None:
+    """The JONSBO DS360 (issue 98 on GitHub) has the DS916's USB ids and protocol. What a panel
+    of them says when it is opened (its framebuffer's size) settles its model, over the DS916
+    its USB ids name first and over the model chosen by hand: its pictures go at its size, and
+    it is drawn for at its own. A size no model has keeps the model found, its pictures at that
+    size. Nothing else goes to it: the question, then the pictures."""
+    said = {"jonsbo-ds360": b"VMAXC580720*1600S0123456789",
+            "jonsbo-ds916": b"VMAXB160462*1920S0123456789",
+            "": b"VMAXC580480*0800S0123456789"}  # fmt: skip
+    rng = random.Random("serial-ds360")
+    cases, wanted = [], []
+    for named in (None, "jonsbo-ds916", "jonsbo-ds360"):
+        for panel, answer in said.items():
+            w, h = SIZES.get(panel, (480, 800))
+            steps = [{"show": _frame(rng, [(h, w), (w, h)]), "region": None},
+                     {"brightness": rng.choice([0, 40, 100])}]  # fmt: skip
+            cases.append({"driver": "ds916", "model": named, "configured": named is not None,
+                          "found": {"device": "COM5", "model": named or "jonsbo-ds916"},
+                          "incoming": _b64(answer), "steps": steps})  # fmt: skip
+            wanted.append((panel or named or "jonsbo-ds916", (w, h)))
+    answers = run([_rust_case(c) for c in cases])
+    for (model, size), got in zip(wanted, answers, strict=True):
+        assert got["error"] is None and got["told"]["model"] == model, (model, got)
+        writes = [base64.b64decode(e[1]) for e in got["events"] if e[0] == "write"]
+        assert writes[0] == bytes.fromhex("F0A55A0F"), model
+        assert len(writes) == 3  # (the picture, and again dimmed)
+        for jpeg in writes[1:]:
+            assert Image.open(io.BytesIO(jpeg)).size == size, model
 
 
 def _rev_c_case(rng: random.Random) -> dict[str, Any]:

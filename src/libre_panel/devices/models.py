@@ -420,6 +420,19 @@ MODELS: tuple[PanelModel, ...] = (
         usb_ids=((0x33C3, 0xF101),),
         notes="a case screen with a controller of its own (not a TURZX one) that takes JPEG",
     ),
+    # (the DS360, issue 98 on GitHub: the DS916's USB ids and protocol at 720x1600; the size
+    # the panel says as it is opened tells them apart. After the DS916, so that a port is
+    # listed as the DS916's first, as before.)
+    PanelModel(
+        "jonsbo-ds360",
+        "JONSBO",
+        "DS360",
+        10.36,
+        720,
+        1600,
+        "serial-jonsbo",
+        usb_ids=((0x33C3, 0xF101),),
+    ),
     PanelModel(
         "jonsbo-ds339",
         "JONSBO",
@@ -915,6 +928,11 @@ _LIMITS = {
         "It takes whole JPEG pictures: no smooth motion, and "
         "fine detail may soften. It has no backlight control: dimming darkens the picture. "
         "When Libre Panel quits, the panel shows its own animation again."
+    ),
+    # (the DS916's, but for what it shows after Libre Panel quits: not seen on it yet)
+    "jonsbo-ds360": (
+        "It takes whole JPEG pictures: no smooth motion, and fine detail may soften. It has no "
+        "backlight control: dimming darkens the picture."
     ),
     "jonsbo-ds339": _MS9132,
     "vmax-4.6": f"{_UNSEEN} {_MS9132}",

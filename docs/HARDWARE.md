@@ -111,6 +111,7 @@ the panel lists show it when you point at one.
 | JONSBO ZC-360 | yes | no | its own (0–100) | yes | the three screens take their pictures one after the other: some 8 a second when all three change |
 | JONSBO TF3-360SC pump, Turing 1.6" and 2.1" USB | yes | not proven | its own | yes | TURZX USB panels inside |
 | JONSBO DS916 | yes | no | none: dimming darkens the picture | no: it shows its own animation again | whole JPEG pictures; fine detail may soften |
+| JONSBO DS360 | yes | no | none: dimming darkens the picture | not known yet | as the DS916, told from it by the size it says |
 | JONSBO DS339, VMAX 4.6" | no: choose the model | no | none: dimming darkens the picture | yes: turned off | on Windows both of its USB interfaces need the WinUSB driver ([how](#jonsbo-ds916-and-ds339)) |
 | Hongtai / Jungle Leopard | yes | no | its own (0–100) | no: it shows its own animation again | whole JPEG pictures of at most 80 KB over a serial port: a few a second, and a busy picture loses detail |
 | Lian Li | yes | no | its own (0–100) | not known yet | whole JPEG pictures; close L-Connect while Libre Panel runs; the Universal Screen's light ring is a service |
@@ -185,6 +186,21 @@ DS916 ([#64](https://github.com/syntensa/libre-panel/issues/64)), on Windows.
   the last picture again while nothing changes. It has no command for its backlight, so the
   brightness goes into the pixels, and none to turn its screen off: after Libre Panel quits
   it shows its own animation.
+- **DS360** (10.36", 1600×720, `device.model = "jonsbo-ds360"`, or found by `auto`): the
+  DS916's USB ids (`33c3:f101`) and protocol. Libre Panel tells the two apart by what the
+  panel says when it is opened, the size of its framebuffer: the DS360 says `VMAXC58`,
+  `0720*1600` and its serial number, the DS916 `VMAXB16`, `0462*1920`. A panel that says
+  720×1600 is the DS360, and themes are drawn at its own 1600×720. Its answer settles it
+  whichever of the two `device.model` names: a DS360 set up as `jonsbo-ds916` before the
+  catalog had it is driven, drawn for and named in the doctor's report as the DS360 (and a
+  DS916 set up as the DS360 as the DS916); the log and the doctor say so as it is opened (`the
+  panel on COM5 calls itself "VMAXC58", 720x1600: driven as the DS360 10.36", not the DS916
+  9.16"`). A size the catalog has not keeps the model chosen, its pictures sent at the size the
+  panel says. Nothing else goes to it: the DS916's question and JPEG pictures, its last picture
+  again while nothing changes, the brightness in the pixels. What it shows after Libre Panel
+  quits is not known yet. Unverified: its owner ran it as the DS916
+  ([issue 98](https://github.com/syntensa/libre-panel/issues/98), 0.9.10, Windows 11), both
+  test cards shown, stretched, at 60 pictures a second; not yet at its own size.
 - **DS339** (3.39", 960×376, `device.model = "jonsbo-ds339"`): a USB display chip, the
   MacroSilicon MS9132 (`345f:9132`). USB-to-HDMI adapters have the same chip, so `auto` never
   opens it; choose the model in *Settings → Panel*, which then says it is connected while

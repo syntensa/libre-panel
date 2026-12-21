@@ -13,7 +13,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use lp_config::Config;
-use lp_devices::models::{find_model, PanelModel, MODELS};
+use lp_devices::models::{find_model, set_or_said, PanelModel, MODELS};
 use lp_i18n::t;
 use lp_py::{Dict, Value};
 
@@ -304,11 +304,12 @@ fn theme_name(app: &BackgroundApp, id: &str) -> String {
 }
 
 /// _panel_model: the panel the themes are offered for (config.toml's model, else the one the
-/// running panel says it is) and the round report's theme.
+/// running panel says it is, that one also where its answer settles which of its protocol's
+/// models it is: set_or_said) and the round report's theme.
 fn panel_model(config: &Config, state: &Dict) -> (Option<&'static PanelModel>, Option<String>) {
     let target = text_of(state, "target");
-    let model = find_model(&config.device.model)
-        .or_else(|| MODELS.iter().find(|m| target.starts_with(&m.label())));
+    let there = MODELS.iter().find(|m| target.starts_with(&m.label()));
+    let model = set_or_said(&config.device.model, there);
     let report = match config.services.options.get("memory") {
         Some(memory) => match memory.get("report_theme") {
             Some(lp_py::toml::Toml::Str(theme)) => Some(theme.clone()),
@@ -380,8 +381,7 @@ fn more_items(app: &BackgroundApp, config: &Config, state: &Dict) -> Vec<Value> 
             .as_ref()
             .map(|r| text_of(r, "model"))
             .unwrap_or_default();
-        let model = find_model(&panel.device.model)
-            .or_else(|| (!told.is_empty()).then(|| find_model(&told)).flatten());
+        let model = set_or_said(&panel.device.model, find_model(&told));
         // (chosen by name: it stays, whatever the first panel shows)
         let themes = theme_menu(
             app,

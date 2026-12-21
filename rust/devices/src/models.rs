@@ -158,6 +158,29 @@ pub fn find_model(id: &str) -> Option<&'static PanelModel> {
     MODELS.iter().find(|m| m.id == id)
 }
 
+/// The protocols whose panels say which model of theirs they are when they are opened: what
+/// a panel says then settles its model over the one config.toml names of the same protocol
+/// (the JONSBO DS916 and DS360, the same USB ids, by the size they say: issue 98 on GitHub,
+/// jonsbo_ds916::model_of).
+pub const SAID_SETTLES: [&str; 1] = ["serial-jonsbo"];
+
+/// set_or_said: the model of a panel, as config.toml names it (`named`) and as the panel
+/// there is (`there`: as its driver, or the loop that has it open, says): the one named,
+/// else the one there; the one there also where config.toml names another model of its
+/// protocol and the panel's answer settles which it is (SAID_SETTLES: a DS360 set up as the
+/// DS916 before the catalog had it).
+pub fn set_or_said(named: &str, there: Option<&'static PanelModel>) -> Option<&'static PanelModel> {
+    match (find_model(named), there) {
+        (Some(named), Some(there))
+            if there.protocol == named.protocol && SAID_SETTLES.contains(&there.protocol) =>
+        {
+            Some(there)
+        }
+        (Some(named), _) => Some(named),
+        (None, there) => there,
+    }
+}
+
 /// orientation_of: "landscape" for a frame wider than high, else "portrait".
 pub fn orientation_of(width: i64, height: i64) -> &'static str {
     if width > height {
