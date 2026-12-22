@@ -1131,7 +1131,8 @@ as that installation is
   most frames of those that may be games. Programs that draw for hours and are
   not games are left out of that choice: browsers (Chrome, Edge, Firefox,
   Brave, Opera and Opera GX, Vivaldi, Chromium, Arc, Zen, LibreWolf, Waterfox,
-  Floorp) and WebView2 (Libre Panel's own editor is one), live wallpapers
+  Floorp, Maxthon, Pale Moon, Thorium, DuckDuckGo, Internet Explorer, QQ, 360,
+  Sogou) and WebView2 (Libre Panel's own editor is one), live wallpapers
   (Wallpaper Engine, Lively), Slack, Teams, WhatsApp, Telegram, Spotify and
   Visual Studio Code, video players (VLC, mpv, MPC-HC, MPC-BE, PotPlayer), OBS
   and the parts of Windows that draw (the Start menu, search, the widgets, the
