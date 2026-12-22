@@ -29,7 +29,8 @@ pub trait Service: Send {
     }
 
     /// What the service is doing in full, for its console page (the autopilot's rule and
-    /// signals); None for a service without one.
+    /// signals) or where the app asks for it (the games game mode knows); None for a service
+    /// without one.
     fn status(&self) -> Option<Value> {
         None
     }

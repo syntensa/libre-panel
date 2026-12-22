@@ -357,6 +357,9 @@ pub struct MainLoop {
     /// what the loop does now, for who asks from another thread
     status: Arc<Mutex<RunStatus>>,
     pages: PageSwitch,
+    /// the theme the game that runs has of its own, and whether it is the one due
+    game: modes::GameTheme,
+    game_due: bool,
     /// the readings asked of the sources: the theme's, the services' and the pages'
     wants: BTreeSet<String>,
     /// what the themes on show read, as the services' host was told
@@ -719,6 +722,8 @@ impl MainLoop {
             owns,
             status: Arc::default(),
             pages: PageSwitch::new(),
+            game: modes::GameTheme::default(),
+            game_due: false,
             wants: BTreeSet::new(),
             theme_reads: BTreeSet::new(),
             rewanted: None,
@@ -963,7 +968,10 @@ impl MainLoop {
                 let mode = self.beside_mode().unwrap_or_default();
                 switch::beside_occasion(&self.config, &mode, self.in_sequence)
             }
-            None => switch::occasion(&self.config, &self.host, self.in_sequence),
+            None => {
+                let of_game = self.game.theme();
+                switch::occasion(&self.config, &self.host, of_game, self.in_sequence)
+            }
         };
         let (occasion, leaving) = switch::switch_occasion(self.occasion, came);
         self.occasion = came;
@@ -1094,6 +1102,7 @@ impl MainLoop {
                 }
                 self.scene_before = std::mem::take(&mut self.config.scene);
                 self.config = fresh;
+                self.game.anew(); // ([modes.game.themes] may have changed)
                 self.relook = true;
                 self.look_watched = f64::NEG_INFINITY; // (same_look may have changed)
                 self.refused = None;
@@ -1296,13 +1305,17 @@ impl MainLoop {
     fn theme_name(&mut self, now: f64) -> String {
         self.in_sequence = false;
         self.sequence_at = None;
+        self.game_due = false;
         let page = match self.beside {
             // a panel beside the first: only a page it was given a theme for
             Some(_) => self.beside_mode().and_then(|mode| {
                 let own = self.config.modes.get(&mode)?.theme.clone();
                 own.filter(|theme| !theme.is_empty())
             }),
-            None => modes::page_theme(&self.config, self.host.mode().as_deref()),
+            None => {
+                let mode = self.game.follow(&self.config, &self.host);
+                modes::page_theme(&self.config, mode.as_deref(), self.game.theme())
+            }
         };
         // beside Encore, Encore's companion
         let first = self.beside.as_ref().and_then(|beside| {
@@ -1319,6 +1332,7 @@ impl MainLoop {
         let named = if let Some(theme) = self.host.theme() {
             theme // (a theme a service shows)
         } else if let Some(theme) = page {
+            self.game_due = self.game.theme().is_some();
             theme // (the active mode's: music's page has Encore of its own)
         } else if let Some(theme) = first {
             theme
@@ -1351,6 +1365,22 @@ impl MainLoop {
         let way = self.picture_way();
         self.versions
             .of(&named, &way, size, paired, now, &self.places)
+    }
+
+    /// Where the theme due is a game's own (`[modes.game.themes]`), which cannot be shown (it is
+    /// not there, or has an error in it): said, and let go until the game or config.toml
+    /// changes, so that the mode's theme is due. Whether it was one.
+    fn drops_the_games(&mut self, why: &str) -> bool {
+        if !std::mem::take(&mut self.game_due) {
+            return false;
+        }
+        if let Some(theme) = self.game.let_go() {
+            say(&format!(
+                "the game's own theme {}: {why}; showing game mode's",
+                lp_py::repr(&theme)
+            ));
+        }
+        true
     }
 
     /// _instead_of: where the theme that is due cannot be shown and none is on show yet: the
@@ -2253,6 +2283,9 @@ impl MainLoop {
             // (its theme.json as it is before it is read; not asked while it is refused)
             let read = refused.is_none().then(|| self.theme_stamp(&name)).flatten();
             let made = match refused {
+                // (a game's own theme that cannot be shown: the mode's instead, due at once
+                // and with the transition the mode came with)
+                Some(why) if self.drops_the_games(&why) => return Duration::ZERO,
                 // (a theme whose frame could not be drawn, with none on show or the one on
                 // show gone: the panel's own in its place, as for one that cannot be loaded; a
                 // panel does not stay dark while there is something to show)
@@ -2266,6 +2299,7 @@ impl MainLoop {
                     Ok(Some(renderer)) => Some((renderer, name.clone(), String::new())),
                     // (the theme on show goes on while the next one's screen prepares)
                     Ok(None) => None,
+                    Err(why) if self.drops_the_games(&why) => return Duration::ZERO,
                     Err(why)
                         if self.renderer.is_some() && !self.shown.is_empty() && !self.gone() =>
                     {

@@ -9,6 +9,7 @@
 use indexmap::IndexMap;
 use lp_config::Config;
 use lp_render::Reading;
+use lp_services::host::PluginHost;
 
 pub const MEDIA: &str = "media";
 pub const IDLE: &str = "idle";
@@ -25,8 +26,12 @@ pub fn page_on(config: &Config, name: &str) -> bool {
     config.modes.get(name).is_some_and(|mode| mode.on)
 }
 
-/// The theme a mode's page shows: config.toml's, else the page's own (Encore for music).
-pub fn page_theme(config: &Config, name: Option<&str>) -> Option<String> {
+/// The theme a mode's page shows: `of_game`, what the game that runs has of its own
+/// (GameTheme), else config.toml's for the mode, else the page's own (Encore for music).
+pub fn page_theme(config: &Config, name: Option<&str>, of_game: Option<&str>) -> Option<String> {
+    if let Some(theme) = of_game {
+        return Some(theme.to_string());
+    }
     let name = name.unwrap_or("");
     let own = config.modes.get(name).and_then(|mode| mode.theme.clone());
     own.filter(|theme| !theme.is_empty()).or(match name {
@@ -34,6 +39,45 @@ pub fn page_theme(config: &Config, name: Option<&str>) -> Option<String> {
         IDLE => Some("almanac".into()),
         _ => None,
     })
+}
+
+/// The theme the game that runs has of its own (`[modes.game.themes]`), as the main loop
+/// keeps it: looked for as the mode, the game or config.toml changes. A frame between two
+/// changes only compares the number the host gives with the mode.
+#[derive(Debug, Default)]
+pub struct GameTheme {
+    /// the host's count of changes it was looked for at (None: to be looked for)
+    at: Option<u64>,
+    theme: Option<String>,
+}
+
+impl GameTheme {
+    /// Looks for it where something changed since the last time; the mode on now.
+    pub fn follow(&mut self, config: &Config, host: &PluginHost) -> Option<String> {
+        let (mode, at) = host.mode_now();
+        if self.at != Some(at) {
+            self.at = Some(at);
+            let table = mode.as_ref().and_then(|mode| config.modes.get(mode));
+            self.theme = table
+                .and_then(|table| table.theme_of(&host.game()))
+                .map(str::to_string);
+        }
+        mode
+    }
+
+    /// config.toml changed: looked for anew.
+    pub fn anew(&mut self) {
+        self.at = None;
+    }
+
+    pub fn theme(&self) -> Option<&str> {
+        self.theme.as_deref()
+    }
+
+    /// It cannot be shown: none until something changes.
+    pub fn let_go(&mut self) -> Option<String> {
+        self.theme.take()
+    }
 }
 
 pub fn idle_minutes(config: &Config) -> f64 {
@@ -174,5 +218,69 @@ impl PageSwitch {
             }
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config(text: &str) -> Config {
+        lp_config::parse_config(&lp_py::toml::loads(text).unwrap(), None, "linux").unwrap()
+    }
+
+    fn names(names: &[&str]) -> Vec<String> {
+        names.iter().map(|name| (*name).to_string()).collect()
+    }
+
+    /// The theme game mode's page shows now.
+    fn shown(game: &mut GameTheme, config: &Config, host: &PluginHost) -> Option<String> {
+        let mode = game.follow(config, host);
+        page_theme(config, mode.as_deref(), game.theme())
+    }
+
+    #[test]
+    fn a_games_own_theme_goes_before_the_modes_and_is_looked_for_once() {
+        let mut of = config(
+            "[modes.game]\ntheme = 'arena'\n[modes.game.themes]\n'Elden Ring' = 'one'\n\
+             'hl2.exe' = 'two'\n",
+        );
+        let host = PluginHost::new(Box::new(|| 0.0));
+        let mut game = GameTheme::default();
+        let some = |theme: &str| Some(theme.to_string());
+        assert_eq!(shown(&mut game, &of, &host), None);
+        // the game is told before the mode: nothing until the mode, then at once its theme
+        host.set_game(names(&["ELDEN RING", "eldenring.exe", "steam:1"]), "game");
+        assert_eq!(shown(&mut game, &of, &host), None);
+        host.set_mode(Some("game"), Some("game"), None);
+        assert_eq!(shown(&mut game, &of, &host), some("one"));
+        // another game, by its program; one without a theme; none (always in game mode)
+        host.set_game(names(&["Half-Life 2", "hl2.exe"]), "game");
+        assert_eq!(shown(&mut game, &of, &host), some("two"));
+        host.set_game(names(&["Hades", "hades.exe"]), "game");
+        assert_eq!(shown(&mut game, &of, &host), some("arena"));
+        host.set_game(Vec::new(), "game");
+        assert_eq!(shown(&mut game, &of, &host), some("arena"));
+        // it cannot be shown: the mode's, until something changes
+        host.set_game(names(&["Elden Ring"]), "game");
+        assert_eq!(shown(&mut game, &of, &host), some("one"));
+        assert_eq!(game.let_go(), some("one"));
+        assert_eq!(shown(&mut game, &of, &host), some("arena"));
+        // config.toml is looked into only once it is said to have changed, not at each frame
+        let table = &mut of.modes.get_mut("game").unwrap().themes;
+        table.insert("Elden Ring".into(), "three".into());
+        assert_eq!(shown(&mut game, &of, &host), some("arena"));
+        game.anew();
+        assert_eq!(shown(&mut game, &of, &host), some("three"));
+        // music's page is no game's, whatever game is told; a service that stops takes its
+        // game along
+        host.set_mode(Some(MEDIA), Some(OWNER), None);
+        assert_eq!(shown(&mut game, &of, &host), some("encore"));
+        host.set_mode(Some("game"), Some("other"), None);
+        assert_eq!(shown(&mut game, &of, &host), some("three"));
+        host.forget("game");
+        assert_eq!(shown(&mut game, &of, &host), some("arena"));
+        assert!(host.game().is_empty());
+        host.close();
     }
 }

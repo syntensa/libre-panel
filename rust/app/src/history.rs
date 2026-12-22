@@ -32,6 +32,8 @@ const PEAKED: [&str; 4] = ["cpu_temp", "gpu_temp", "cpu_power", "gpu_power"];
 const ROUNDS: i64 = 8;
 /// the games listed, the most played first
 const GAMES: i64 = 12;
+/// the games offered where one gets a theme of its own
+const PLAYED: i64 = 100;
 const DATABASE: &str = "memory.db";
 
 /// database: where the memory service keeps its file (its `database` option, else the
@@ -229,6 +231,24 @@ fn games(con: &Connection, since: i64) -> rusqlite::Result<Value> {
         "gpu_temp_max",
     ];
     Ok(listed(rows, &keys, &["game", "rounds", "seconds"]))
+}
+
+/// The games the memory service has kept rounds of, the one played last first; none without
+/// its database.
+pub fn played(path: &Path) -> Vec<String> {
+    let read = || -> rusqlite::Result<Vec<String>> {
+        let con = lp_services::memory_store::read_only(path)?;
+        let mut asked = con.prepare(
+            "SELECT game FROM sessions WHERE game IS NOT NULL AND game != '' GROUP BY game \
+             ORDER BY MAX(started) DESC LIMIT ?",
+        )?;
+        let games = asked.query_map([PLAYED], |row| row.get(0))?;
+        games.collect()
+    };
+    match path.is_file() {
+        true => read().unwrap_or_default(), // (one the writer is setting up: none yet)
+        false => Vec::new(),
+    }
 }
 
 /// float(x) of a setting; None where Python raises.

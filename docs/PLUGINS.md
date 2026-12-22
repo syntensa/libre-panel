@@ -1055,4 +1055,6 @@ theme = "slate"   # optional: another theme
 ```
 
 Services switch modes with `host.set_mode("game")`, optionally with a
-transition; the tray and the editor show the active mode.
+transition; the tray and the editor show the active mode. `[modes.game.themes]`
+([a theme for one game](CONFIGURATION.md#a-theme-for-a-game)) is for the games the
+`game` service finds.

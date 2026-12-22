@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+**New**
+- **A game can have a theme of its own.** Game mode showed one theme for every game; now a
+  racing simulator can have one screen and a shooter another, and every other game shows game
+  mode's theme as before. *Settings → Game mode and more → Game mode → A theme for a game*
+  lists them: type a game's name or pick it from the one that runs now, those you played and
+  those installed, then choose its theme. In `config.toml` it is a line under
+  `[modes.game.themes]`, `"Elden Ring" = "arena-v2"`, by the game's name, its program's file or
+  Steam's number (`"steam:620"`), in any case. The theme is there from game mode's first frame
+  and changes when you go straight from one game to another. If it is no longer installed, the
+  log says so and game mode's theme shows. A second panel that follows the first shows the
+  companion of that theme; one with a `game_theme` of its own keeps it for every game.
+
 ## 0.9.11 — 2026-12-21
 
 Your own themes can be removed, and every graphics card has its readings (gpu2.*, gpu3.* ...).

@@ -28,6 +28,7 @@ mod editing;
 mod experiment;
 mod extend;
 mod fan_names;
+mod game_themes;
 mod hardware;
 pub mod heap;
 mod history;

@@ -775,6 +775,11 @@ impl Catalog {
         self.games.values().cloned().collect()
     }
 
+    /// The games' names as last read (nothing is read for this).
+    pub fn known(&self) -> impl Iterator<Item = &str> {
+        self.games.values().map(|game| game.name.as_str())
+    }
+
     /// match: the game a program at `path` (or working in that folder) belongs to: the one
     /// with the innermost folder.
     pub fn match_path(&mut self, path: &str) -> Option<InstalledGame> {

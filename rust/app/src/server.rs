@@ -342,6 +342,9 @@ const ROUTES: &[Route] = &[
     private("GET", "/api/sequence", |s, x, _, _| {
         settings(s, x, |told| told.sequence())
     }),
+    private("GET", "/api/game-themes", |s, x, _, _| {
+        settings(s, x, |told| told.game_themes())
+    }),
     private("GET", "/api/news", |s, x, _, _| {
         x.json(&s.news.state(), 200)
     }),
@@ -574,6 +577,9 @@ const ROUTES: &[Route] = &[
     }),
     private("POST", "/api/sequence", |s, x, _, _| {
         settings_with(s, x, |told, asked| told.set_sequence(asked))
+    }),
+    private("POST", "/api/game-themes", |s, x, _, _| {
+        settings_with(s, x, |told, asked| told.set_game_theme(asked))
     }),
     private("POST", "/api/news", |s, x, _, _| see_news(s, x)),
     private("POST", "/api/logs", |_, x, _, _| set_verbose(x)),

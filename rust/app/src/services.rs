@@ -46,9 +46,10 @@ pub fn parts() -> IndexMap<&'static str, Part> {
 /// Does what the steps of the file `LP_HOST_SCRIPT` names say, each at its seconds after the
 /// start: `["publish", key, value, unit, label]`, `["state", key, value]`, `["unpublish",
 /// key]`, `["want", key, ...]`, `["theme", name or null, transition or null, priority, mode
-/// ("*": every)]`, `["mode", name or null, transition or null]`, `["notify", text, kind,
-/// rank, seconds or null]`, `["shortcut", action]` (a keyboard shortcut pressed), `["hook",
-/// agent, event]` and `["status", agent, data]` (an AI agent's hook and status line).
+/// ("*": every)]`, `["mode", name or null, transition or null]`, `["game", name, ...]` (which
+/// game runs, by the names it goes by; none: it ended), `["notify", text, kind, rank, seconds
+/// or null]`, `["shortcut", action]` (a keyboard shortcut pressed), `["hook", agent, event]`
+/// and `["status", agent, data]` (an AI agent's hook and status line).
 struct Script {
     host: ServiceHost,
     stop: Arc<AtomicBool>,
@@ -97,6 +98,10 @@ fn follow(host: &ServiceHost, step: &[Value]) -> Result<(), String> {
             }
         },
         "mode" => host.set_mode(text(2), transition(3)),
+        "game" => {
+            let names = step[2..].iter().filter_map(Value::as_str);
+            host.set_game(names.map(str::to_string).collect());
+        }
         "shortcut" => {
             let action = key.to_string();
             host.hub()

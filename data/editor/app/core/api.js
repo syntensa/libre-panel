@@ -154,6 +154,9 @@ export const endpoints = {
   presetPreviews: (palette) => post("/api/preset-previews", { palette }),
   pages: (panel = 1) => get(panel > 1 ? `/api/pages?panel=${panel}` : "/api/pages"),
   setPage: (page, change, panel = 1) => post("/api/pages", { page, ...change, ...(panel > 1 ? { panel } : {}) }),
+  // the games with a theme of their own, and the games to offer (null: the game goes out)
+  gameThemes: () => get("/api/game-themes"),
+  setGameTheme: (game, theme) => post("/api/game-themes", { game, theme }),
   // scenes: a theme for every panel at once (scenes.py)
   scenes: () => get("/api/scenes"),
   setScene: (action, name) => post("/api/scenes", { action, name }),

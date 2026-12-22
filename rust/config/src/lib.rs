@@ -356,6 +356,40 @@ pub struct ModeConfig {
     pub theme: Option<String>,
     pub on: bool,
     pub minutes: Option<f64>,
+    /// `[modes.game.themes]`: the games with a theme of their own, each as it is written (its
+    /// name, its program's file or the service's key for it), and the theme
+    pub themes: IndexMap<String, String>,
+}
+
+/// A game's name as `[modes.game.themes]` compares it: in any case, without the `.exe` of a
+/// program's file and, as the panel shows it, without trademark signs.
+fn game_folded(name: &str) -> String {
+    let name = lp_py::lower(&words(&name.replace(['™', '®', '©'], "")));
+    match name.strip_suffix(".exe") {
+        Some(program) if !program.is_empty() => program.to_string(),
+        _ => name,
+    }
+}
+
+/// Whether two entries of `[modes.game.themes]` name the same game.
+pub fn same_game(one: &str, other: &str) -> bool {
+    game_folded(one) == game_folded(other)
+}
+
+impl ModeConfig {
+    /// The theme a game has of its own, by any of the `names` it goes by: the first entry
+    /// that is one of them ("" is none, as for the mode's own theme).
+    pub fn theme_of(&self, names: &[String]) -> Option<&str> {
+        if self.themes.is_empty() || names.is_empty() {
+            return None;
+        }
+        let names: Vec<String> = names.iter().map(|name| game_folded(name)).collect();
+        self.themes
+            .iter()
+            .filter(|(_, theme)| !theme.is_empty())
+            .find(|(game, _)| names.contains(&game_folded(game)))
+            .map(|(_, theme)| theme.as_str())
+    }
 }
 
 /// `[transitions]`: how one page gives way to the next.
@@ -1766,6 +1800,13 @@ pub fn parse_config(data: &Table, path: Option<&Path>, platform: &str) -> Result
                 config_error(format!("{at}.minutes: must be between 0.5 and 1440"))
             })?);
         }
+        if let Some(value) = table.get("themes") {
+            let at = format!("{at}.themes");
+            for (game, theme) in dict_of(value, &at)? {
+                let theme = str_of(theme, &format!("{at}.{game}"))?;
+                mode.themes.insert(game.clone(), theme.to_string());
+            }
+        }
         cfg.modes.insert(name.clone(), mode);
     }
 
@@ -1848,4 +1889,58 @@ pub fn load_config_at(path: &Path, platform: &str, frame: usize) -> Result<Confi
     let mut config = parse_config(&data, Some(path), platform)?;
     config.stamp = Some(stamp);
     Ok(config)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(text: &str) -> Result<Config> {
+        parse_config(&lp_py::toml::loads(text).unwrap(), None, "linux")
+    }
+
+    fn names(names: &[&str]) -> Vec<String> {
+        names.iter().map(|name| (*name).to_string()).collect()
+    }
+
+    #[test]
+    fn a_games_own_theme_is_found_by_any_of_its_names_in_any_case() {
+        let config = read(
+            "[modes.game]\ntheme = 'arena'\n[modes.game.themes]\n'Elden Ring' = 'one'\n\
+             'HL2.exe' = 'two'\n'steam:620' = 'three'\nceleste = 'four'\n'Off' = ''\n",
+        )
+        .unwrap();
+        let mode = &config.modes["game"];
+        assert_eq!(mode.theme.as_deref(), Some("arena"));
+        for (game, theme) in [
+            // (its name as shown, its program's file, the service's key)
+            (["ELDEN RING", "eldenring.exe", "steam:1"], Some("one")),
+            (["Team Fortress 2", "hl2.exe", "steam:440"], Some("two")),
+            (["Team Fortress 2", "hl2", "steam:440"], Some("two")),
+            (["Portal 2", "portal2.exe", "Steam:620"], Some("three")),
+            (["Something", "Celeste.exe", "folder:x"], Some("four")),
+            (["Hades", "hades.exe", "epic:hades"], None),
+            (["Off", "off.exe", "epic:off"], None),
+        ] {
+            assert_eq!(mode.theme_of(&names(&game)), theme, "{game:?}");
+        }
+        // two entries name one game: the first counts; no names, no game
+        assert_eq!(mode.theme_of(&names(&["celeste", "hl2"])), Some("two"));
+        assert_eq!(mode.theme_of(&[]), None);
+        assert!(same_game(" Elden Ring", "elden ring.EXE") && !same_game("Hades", "Hades II"));
+        assert!(same_game("Rainbow Six®  Siege", "rainbow six siege"));
+    }
+
+    #[test]
+    fn games_themes_of_another_type_are_refused_as_the_rest_is() {
+        let why = |text: &str| read(text).unwrap_err().msg;
+        assert_eq!(
+            why("[modes.game]\nthemes = 'arena'"),
+            "modes.game.themes: expected a table, got a text"
+        );
+        assert_eq!(
+            why("[modes.game.themes]\n'Elden Ring' = 5"),
+            "modes.game.themes.Elden Ring: expected a text, got a whole number"
+        );
+    }
 }

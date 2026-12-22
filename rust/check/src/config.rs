@@ -174,6 +174,7 @@ fn mode(m: &ModeConfig) -> Value {
         ("theme", maybe(&m.theme, |theme| text(theme))),
         ("on", flag(m.on)),
         ("minutes", maybe(&m.minutes, |minutes| float(*minutes))),
+        ("themes", names(&m.themes)),
     ])
 }
 

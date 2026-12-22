@@ -923,11 +923,7 @@ impl Settings<'_> {
             }
             lp_config::edit::edit_config(&edits, self.config_file, lp_config::platform())
                 .map_err(|why| refusal(why.msg, 409))?;
-            let named = |change: &Change| match change {
-                Change::Value(name, _) | Change::Unset(name) | Change::Tables(name, _) => {
-                    name.clone()
-                }
-            };
+            let named = |change: &Change| change.name().to_string();
             edits.iter().map(named).collect::<Vec<String>>()
         };
         self.restart.written(&names, self.run());

@@ -1289,6 +1289,122 @@ def test_a_theme_sent_to_the_panel_is_shown_on_it(tmp_path: Path) -> None:
             program.wait(timeout=30)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="a stand-in game copied from the shell's sleep")
+def test_a_game_is_given_a_theme_of_its_own(tmp_path: Path) -> None:
+    """Settings → Game mode → A theme for a game (`/api/game-themes`): the games with a theme
+    of their own as config.toml has them, one set or taken out with the rest of the file as it
+    was, what is refused, and the games offered: the one that runs, those played before (the
+    memory's file), those the game service knows. The panel follows while the game runs."""
+    import sqlite3
+
+    sleep = shutil.which("sleep")
+    if sleep is None:
+        pytest.skip("no sleep to stand in for a game")
+    for name, colour in (("red", "#DC1E1E"), ("blue", "#1E1EDC"), ("green", "#1EA03C")):
+        folder = tmp_path / "themes" / name
+        folder.mkdir(parents=True)
+        theme = {"format": "libre-panel-theme/1", "name": name.title(),
+                 "display": {"model": "turing-5", "orientation": "landscape", "width": 800,
+                             "height": 480},
+                 "palette": {"bg": colour}, "font": "builtin:Barlow-Medium",
+                 "background": {"color": "@bg", "image": None}, "refresh_ms": 1000,
+                 "widgets": []}  # fmt: skip
+        (folder / "theme.json").write_text(json.dumps(theme), encoding="utf-8")
+    config = tmp_path / "config.toml"
+    start = ('theme = "red"  # my own\nfps = 10\nlanguage = "en"\ntransition = "cut"\n[device]\n'
+             'driver = "virtual"\noutput = "panel.png"\n[sensors]\nproviders = []\n'
+             '[services]\nenabled = ["game"]\n[services.game]\nsteam = false\n'
+             'launchers = false\nentrance = false\npoll_s = 0.3\n'
+             'programs = ["TheGame.bin = The Game", "other.bin = Another"]\n\n'
+             "# while I play\n[modes.game]\ntheme = 'blue'\n\n[modes.game.themes]\n"
+             '# gone since the summer\n"Old Game" = "away"  # why?\n')  # fmt: skip
+    config.write_text(start, encoding="utf-8")
+    memory = tmp_path / "plugins-data" / "memory"
+    memory.mkdir(parents=True)
+    with sqlite3.connect(memory / "memory.db") as kept:
+        kept.execute("CREATE TABLE sessions (id INTEGER, game TEXT, started INTEGER)")
+        kept.executemany("INSERT INTO sessions VALUES (?, ?, ?)",
+                         [(1, "Hades", 10), (2, "Celeste", 20), (3, "Hades", 30), (4, None, 40),
+                          (5, "OLD GAME", 50), (6, "another", 5)])  # fmt: skip
+    kept.close()
+    env = {**os.environ, "LIBRE_PANEL_HOME": str(tmp_path), "LIBRE_PANEL_DATA": str(DATA),
+           **_libraries()}  # fmt: skip
+    shutil.copy(sleep, tmp_path / "TheGame.bin")
+    game = None
+    with subprocess.Popen([str(_program()), "start", "--port", "0", "--no-browser"], env=env,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          encoding="utf-8") as program:  # fmt: skip
+        try:
+            assert program.stdout is not None
+            address = program.stdout.readline().split(" running at ")[1].split()[0]
+            port, token = int(address.split(":")[2].split("/")[0]), address.split("#token=")[1]
+
+            def sent(request: str | bytes) -> tuple[str, Any]:
+                given = request.decode() if isinstance(request, bytes) else request
+                given = given.replace("{host}", f"localhost:{port}").replace("{token}", token)
+                status, _, answer = _asked(port, given.encode())
+                return status.split()[1], json.loads(answer)
+
+            def told() -> dict[str, Any]:
+                return sent(_get("/api/game-themes", WITH))[1]
+
+            def given(name: Any, theme: Any) -> tuple[str, Any]:
+                return sent(_post("/api/game-themes", {"game": name, "theme": theme}))
+
+            def shows(theme: str) -> bool | None:
+                return True if sent(_get("/api/app", WITH))[1]["panel"]["theme"] == theme else None
+
+            assert _waited(lambda: shows("red"), 30)
+            old = {"game": "Old Game", "theme": "away", "missing": True}
+            offered = ["Hades", "Celeste", "another", "The Game"]
+            assert told() == {"themes": [old], "running": None, "games": offered}
+            # what is refused leaves the file as it is
+            for payload in ({"game": "Hades"}, {"theme": "red"}, {"game": "", "theme": "red"},
+                            {"game": " ", "theme": None}, {"game": 5, "theme": "red"},
+                            {"game": "Hades", "theme": ""}, {"game": "Hades", "theme": 3},
+                            {"game": "x" * 121, "theme": "red"}, [], 5,
+                            {"game": "a\nb", "theme": "red"},
+                            {"game": "Hades", "theme": "nowhere"}):  # fmt: skip
+                status, answer = sent(_post("/api/game-themes", payload))
+                assert status == "400" and answer["error"], (payload, answer)
+            assert "nowhere" in answer["error"]
+            assert given("not there", None)[0] == "200"
+            assert config.read_text(encoding="utf-8") == start
+            # the game runs, in the mode's theme; it is offered first, and gets one of its own
+            game = subprocess.Popen([str(tmp_path / "TheGame.bin"), "120"])
+            assert _waited(lambda: shows("blue"), 20)
+            assert told()["running"] == "The Game"
+            assert told()["games"] == ["The Game", "Hades", "Celeste", "another"]
+            status, answer = given(" The Game ", "green")
+            assert status == "200", answer
+            own = {"game": "The Game", "theme": "green", "missing": False}
+            assert answer == {"themes": [old, own], "running": "The Game",
+                              "games": ["Hades", "Celeste", "another"]}  # fmt: skip
+            assert config.read_text(encoding="utf-8") == start + '"The Game" = "green"\n'
+            assert _waited(lambda: shows("green"), 20)
+            # its theme changed (its name in another case is the same game), then taken out
+            assert given("THE GAME", "red")[1]["themes"] == [old, {**own, "theme": "red"}]
+            assert config.read_text(encoding="utf-8") == start + '"The Game" = "red"\n'
+            assert _waited(lambda: shows("red"), 20)
+            assert given("the game", None)[1]["themes"] == [old]
+            assert config.read_text(encoding="utf-8") == start
+            assert _waited(lambda: shows("blue"), 20)
+            left = given("Old Game", None)[1]
+            assert left["themes"] == [] and "OLD GAME" in left["games"]
+            line = '"Old Game" = "away"  # why?\n'
+            assert config.read_text(encoding="utf-8") == start.replace(line, "")
+            # a config.toml that cannot be read is said, not written over
+            config.write_text("theme = 5\n", encoding="utf-8")
+            assert sent(_get("/api/game-themes", WITH))[0] == given("Hades", "red")[0] == "409"
+            assert config.read_text(encoding="utf-8") == "theme = 5\n"
+        finally:
+            if game is not None:
+                game.kill()
+                game.wait()
+            program.send_signal(signal.SIGINT)
+            program.wait(timeout=30)
+
+
 def test_the_app_goes_on_after_a_bug_in_the_panels_loop(tmp_path: Path) -> None:
     """A bug in the first panel's loop (made here at a frame named, once) left the panel
     standing still for good, with nothing said: the app says it with its place, names it as the

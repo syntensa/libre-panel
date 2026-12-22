@@ -23,9 +23,14 @@ fn speed(name: &str) -> f64 {
 }
 
 /// _occasion: where the theme on show comes from, as an occasion of `[transitions]`: a
-/// service's request, a page or mode (a game, music, the PC at rest), the screens in turn,
-/// else the theme or scene chosen ("manual").
-pub fn occasion(config: &Config, host: &PluginHost, in_sequence: bool) -> &'static str {
+/// service's request, a page or mode (a game, music, the PC at rest; `of_game`: the theme the
+/// game has of its own), the screens in turn, else the theme or scene chosen ("manual").
+pub fn occasion(
+    config: &Config,
+    host: &PluginHost,
+    of_game: Option<&str>,
+    in_sequence: bool,
+) -> &'static str {
     let known = |name: &str| TRANSITION_OCCASIONS.iter().copied().find(|o| *o == name);
     if host.theme().is_some() {
         return match host.theme_owner().as_deref() {
@@ -35,7 +40,7 @@ pub fn occasion(config: &Config, host: &PluginHost, in_sequence: bool) -> &'stat
         };
     }
     let mode = host.mode();
-    if modes::page_theme(config, mode.as_deref()).is_some() {
+    if modes::page_theme(config, mode.as_deref(), of_game).is_some() {
         return mode.as_deref().and_then(known).unwrap_or("manual");
     }
     if in_sequence {

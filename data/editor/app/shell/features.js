@@ -268,6 +268,16 @@ export function registerFeatureCommands() {
       run: toCard("services/service-game-title"),
     },
     {
+      id: "settings.game-themes",
+      title: () => t("A theme for a game"),
+      hint: () => t("game mode"),
+      keywords: () => t("game theme own screen per game each racing shooter"),
+      group: settings,
+      icon: "game",
+      rank: 28,
+      run: toCard("services/service-game-title"),
+    },
+    {
       id: "settings.language",
       title: () => t("Language"),
       hint: () => t("the app, the tray menu and the panel"),

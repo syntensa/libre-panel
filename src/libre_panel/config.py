@@ -562,12 +562,14 @@ class ServicesConfig:
 class ModeConfig:
     """A mode a service can switch to, e.g. [modes.game] with fewer frames; or one of the
     pages Libre Panel switches to itself (libre_panel.pages: "media", "idle"), with ``on``
-    and, for "idle", its ``minutes``."""
+    and, for "idle", its ``minutes``. ``themes`` are the games with a theme of their own
+    ([modes.game.themes])."""
 
     fps: int | None = None
     theme: str | None = None
     on: bool = False
     minutes: float | None = None
+    themes: dict[str, str] = field(default_factory=dict)
 
 
 # Where a switch of the screen comes from ([transitions], rust/app/src/switch.rs works it
@@ -1120,6 +1122,12 @@ def parse_config(data: dict[str, Any], path: Path | None = None) -> Config:
             if not 0.5 <= minutes <= 1440:
                 raise ConfigError(f"modes.{name}.minutes: must be between 0.5 and 1440")
             mode.minutes = float(minutes)
+        if "themes" in table:
+            where = f"modes.{name}.themes"
+            mode.themes = {
+                game: _expect(theme, str, f"{where}.{game}")
+                for game, theme in _expect(table["themes"], dict, where).items()
+            }
         cfg.modes[name] = mode
 
     sequence = _expect(data.get("sequence", {}), dict, "sequence")

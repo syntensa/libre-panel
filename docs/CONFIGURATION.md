@@ -38,7 +38,7 @@ the reason, and nothing is written.
 |---|---|
 | Panel | `accent`, `card_opacity`, `light_colours`, `graph_steps`, `data_unit`, `first_day`, `[device]` (`model`, `brightness`, `orientation`, `rotate`, `motion`, `dark_on_quit`, `dark_on_sleep`, `night`, `night_from`, `night_to`, `night_brightness`, `dark_when_away`, `away_brightness`, `at` (*More panels*: where it stands); under *Advanced* `driver`, `output`, `still` (TURZX USB panels), `port`; `jpeg_quality` (a udisp USB display's *Picture quality*); `jpeg` is written by the panel test) and `[video]` (`mode`, `fps` (also for a udisp USB display), `local_clip` while smooth motion lacks it; under *Advanced* `ffmpeg`, and `local_clip` once it is set) |
 | Sensors | `[sensors] providers` (which sources, and their order; those not in use under *More sources*), the hardware's names, and under *Advanced* `refresh_ms` and `[sensors.librehardwaremonitor]` (`mode`, `url`) |
-| Game mode and more | `[services] enabled` and the options of each `[services.<name>]` table: switches, numbers, texts and lists of texts or numbers. The rules of the autopilot have their own page (*Edit*, under the autopilot), the warnings of `notices` and the limits of `cooling` are still written here |
+| Game mode and more | `[services] enabled` and the options of each `[services.<name>]` table: switches, numbers, texts and lists of texts or numbers; `[modes.game] theme` and `[modes.game.themes]` (*A theme for a game*). The rules of the autopilot have their own page (*Edit*, under the autopilot), the warnings of `notices` and the limits of `cooling` are still written here |
 | Weather and place | `[weather]` (`enabled`, `latitude`, `longitude`, `place`, `units`, `update_minutes`) |
 | Start and system | `language`, `check_updates`, `[hotkeys]`, and starting with the system (`libre-panel autostart`) |
 | Start (the page) | `cards`, `card_order`, `card_transition`: *Cards on the panel*, under the panel while its theme has a card slot that leaves them to you (also in *Look*) |
@@ -444,7 +444,8 @@ while the others go on.
 theme = "lumen"                # empty or left out: the panel's own default
 model = "turing-3.5"           # "auto": a panel the others do not use
 port = "COM6"                  # serial panels: which of two of the same kind it is
-# game_theme = "lumen-vertical"  # its theme while the first panel shows a game's page,
+# game_theme = "lumen-vertical"  # its theme while the first panel shows a game's page
+                               # (whichever game it is),
 # media_theme = "encore"       # and music's ("" or left out: its own as ever; a companion
                                # shows the companion of the first panel's theme then)
 # alarm_theme = "lumen-companion"  # while a sensor is at its crit limit ("": its own)
@@ -638,7 +639,7 @@ with a switch, its theme (the screens made for it first) and its frame rate.
 
 | Page | When | Its screen | Switched on with |
 |---|---|---|---|
-| In game | while a game runs | the normal theme, or one you choose | the [game service](#game-mode) and its `automatic` |
+| In game | while a game runs | the normal theme, or one you choose; a game can have [one of its own](#a-theme-for-a-game) | the [game service](#game-mode) and its `automatic` |
 | Music | while a track plays (and for 8 s of a pause, the gap between two tracks) | Encore | `[modes.media] on = true` |
 | Idle | when nobody has pressed a key or moved the mouse for `minutes` (5) | Almanac | `[modes.idle] on = true` |
 | Round report | after a game | `round-report` | the [memory service](#memory-and-round-report) and its `report` |
@@ -1721,7 +1722,7 @@ poll_s = 2             # how often to look for a game (0.25 to 60)
 
 [modes.game]
 fps = 30               # frames per second while the mode is on (a video panel: 24 if not set)
-theme = "slate"        # optional: another theme
+theme = "slate"        # optional: another theme (one for one game: below)
 ```
 
 A video panel runs at 24 frames a second at most in game mode unless `fps` says otherwise (its
@@ -1789,6 +1790,38 @@ own rate, `[video] fps`, outside it): hardly fewer frames than the default 25, h
   from the `presentmon` source, which is a separate setting
   ([above](#more-sensor-sources)). While this service is on it keeps PresentMon
   running, ready before the game starts, and tells it which program is the game.
+
+#### A theme for a game
+
+A game can have a theme of its own, a racing simulator one screen and a shooter another; every
+other game shows the mode's `theme`:
+
+```toml
+[modes.game.themes]
+"Elden Ring" = "arena-v2"      # by its name, as the panel shows it
+"ForzaHorizon5.exe" = "nimbus" # by its program's file (.exe or not)
+"steam:620" = "slate"          # by the service's key: "steam:" and Steam's number
+```
+
+In the app: *Settings → Game mode and more → Game mode → A theme for a game*, a row a game with
+its theme; the field for a new one offers the game that runs now, those played before (kept by
+the [memory service](#memory-and-round-report)) and those the game service found installed, and
+takes any name typed.
+
+- **Which game is meant.** The name, the file or the key, in any case; where two lines fit a
+  game, the first counts. A line for a game that never runs does nothing. A program from
+  `programs` goes by its file or the name given there (`"Retro Games"`), a game of another
+  launcher also by the launcher and its key there (`"epic:..."`). A game whose launcher and
+  program take turns in front keeps the theme of either.
+- **When it shows.** From the first frame of the mode, in the version for the panel's size, as
+  any theme. From one game straight to another the theme changes with the transition of
+  `[transitions]`; when the game ends all is as before.
+- **A theme that is not there** (or has an error in it) is said in the log, once each time the
+  game comes, and the mode's `theme` shows instead, or without one the normal theme. The app
+  marks one that is not there *not installed*.
+- **With `force`** and no game that runs, the mode's `theme` shows.
+- **The panels beside the first** keep their `game_theme`, one for every game. One that follows
+  the first panel shows the companion of the theme the first shows then, a game's own among them.
 
 ### Autopilot
 

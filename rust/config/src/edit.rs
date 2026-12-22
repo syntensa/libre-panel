@@ -35,19 +35,25 @@ pub const GONE: [&str; 3] = [
 /// A change of config.toml: one setting (`"theme"`, `"device.brightness"`,
 /// `"modes.game.theme"`, `"services.enabled"`) set to a boolean, a number, a string or a
 /// list of them; a setting taken out, so that its default holds again (nothing happens where
-/// it is not set); or an array of tables (`"services.autopilot.rules"`) replaced, each
-/// written as a `[[name]]` block.
+/// it is not set); an array of tables (`"services.autopilot.rules"`) replaced, each written as
+/// a `[[name]]` block; or one entry of a table whose keys are a person's words
+/// (`"modes.game.themes"`: a game's name), set or, with None, taken out.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Change {
     Value(String, Toml),
     Unset(String),
     Tables(String, Vec<Table>),
+    Entry(String, String, Option<Toml>),
 }
 
 impl Change {
-    fn name(&self) -> &str {
+    /// The setting, as an error names it (of an entry: its table).
+    pub fn name(&self) -> &str {
         match self {
-            Change::Value(name, _) | Change::Unset(name) | Change::Tables(name, _) => name,
+            Change::Value(name, _)
+            | Change::Unset(name)
+            | Change::Tables(name, _)
+            | Change::Entry(name, ..) => name,
         }
     }
 }
@@ -425,6 +431,69 @@ fn without_key(text: &str, table: Option<&str>, key: &str) -> String {
     format!("{}{}", &text[..first], &text[next_line(text, value_end)..])
 }
 
+/// The entries of a table body whose keys may be in quotes, as (the start of the line, where
+/// the value begins, where it ends, the key as it is written).
+fn entries(
+    text: &str,
+    body: (usize, usize),
+) -> impl Iterator<Item = (usize, usize, usize, &str)> + '_ {
+    let bytes = text.as_bytes();
+    line_starts(text, body.0, body.1).filter_map(move |start| {
+        let begin = skip_blanks(bytes, start, body.1);
+        let end = match bytes.get(begin) {
+            Some(b'"' | b'\'') => string_end(bytes, begin),
+            _ => (begin..body.1)
+                .find(|at| !name_byte(bytes[*at]))
+                .unwrap_or(body.1),
+        };
+        let equals = skip_blanks(bytes, end, body.1);
+        if end == begin || equals >= body.1 || bytes[equals] != b'=' {
+            return None;
+        }
+        let value = skip_blanks(bytes, equals + 1, body.1);
+        Some((start, value, value_end(text, value), &text[begin..end]))
+    })
+}
+
+/// Whether `written`, a key in quotes of either kind or in none, is `key`.
+fn is_key(written: &str, key: &str) -> bool {
+    lp_py::toml::loads(&format!("{written} = 0")).is_ok_and(|read| read.contains_key(key))
+}
+
+/// `text` with the entry `key` of `table` set: its value alone changed where it is there, else
+/// a line of its own after the table's last one.
+fn with_entry(text: &str, table: &str, key: &str, literal: &str) -> String {
+    let line = format!("{} = {literal}", toml_key(key));
+    let Some(body) = table_body(text, Some(table)) else {
+        return format!("{}\n\n[{table}]\n{line}\n", text.trim_end_matches('\n'));
+    };
+    let mut after = body.0;
+    for (_, value, end, written) in entries(text, body) {
+        if is_key(written, key) {
+            return format!("{}{literal}{}", &text[..value], &text[end..]);
+        }
+        after = next_line(text, end);
+    }
+    let lead = match text[..after].ends_with('\n') {
+        true => "",
+        false => "\n",
+    };
+    format!("{}{lead}{line}\n{}", &text[..after], &text[after..])
+}
+
+/// `text` without the entry `key` of `table`; the comments above it stay. Unchanged where it
+/// is not there.
+fn without_entry(text: &str, table: &str, key: &str) -> String {
+    let found = table_body(text, Some(table))
+        .and_then(|body| entries(text, body).find(|(_, _, _, written)| is_key(written, key)));
+    match found {
+        Some((start, _, end, _)) => {
+            format!("{}{}", &text[..start], &text[next_line(text, end)..])
+        }
+        None => text.to_string(),
+    }
+}
+
 /// A dotted name's parent (None: the top level) and its last part.
 fn parted(name: &str) -> (Option<&str>, &str) {
     match name.rsplit_once('.') {
@@ -617,6 +686,19 @@ pub fn edited_text(
                 text = without_key(&text, table, key);
                 node.shift_remove(key);
             }
+            Change::Entry(name, entry, value) => {
+                let node = table_of(node, &[key], name)?;
+                match value {
+                    Some(value) => {
+                        text = with_entry(&text, name, entry, &toml_literal(value)?);
+                        node.insert(entry.clone(), value.clone());
+                    }
+                    None => {
+                        text = without_entry(&text, name, entry);
+                        node.shift_remove(entry);
+                    }
+                }
+            }
         }
     }
     let shown = path.display();
@@ -760,6 +842,114 @@ pub fn set_brightness(percent: i64, path: &Path, platform: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `text` with `changes`, or why not.
+    fn changed(text: &str, changes: &[Change]) -> Result<String> {
+        let before = lp_py::toml::loads(text).unwrap();
+        edited_text(Path::new("config.toml"), text, &before, changes, "linux")
+    }
+
+    fn game(name: &str, theme: Option<&str>) -> Change {
+        let theme = theme.map(|theme| Toml::Str(theme.to_string()));
+        Change::Entry("modes.game.themes".into(), name.into(), theme)
+    }
+
+    const GAMES: &str = "\
+theme = \"lumen\"  # the look
+
+# while a game runs
+[modes.game]
+fps = 30
+
+[modes.game.themes]
+# the big ones
+\"Elden Ring\" = \"arena-v2\"   # on the pad
+'eldenring.exe'= \"slate\"
+  Celeste = \"nimbus\"
+
+# what the panel tells
+[services]
+enabled = [\"game\"]
+";
+
+    #[test]
+    fn a_games_theme_is_set_and_taken_out_and_the_rest_stays() {
+        // its value alone changes, whatever quotes its name is written in
+        let set = |name: &str| changed(GAMES, &[game(name, Some("terra"))]).unwrap();
+        assert_eq!(
+            set("Elden Ring"),
+            GAMES.replace("\"arena-v2\"", "\"terra\"")
+        );
+        assert_eq!(
+            set("eldenring.exe"),
+            GAMES.replace("\"slate\"", "\"terra\"")
+        );
+        assert_eq!(set("Celeste"), GAMES.replace("\"nimbus\"", "\"terra\""));
+        // a new one comes after the last, before the next table's comment
+        let last = "  Celeste = \"nimbus\"\n";
+        for (name, line) in [
+            ("Hades", "Hades = \"terra\"\n"),
+            ("steam:1245620", "\"steam:1245620\" = \"terra\"\n"),
+            (
+                "Baldur's Gate 3: \"Ü\" #1",
+                "\"Baldur's Gate 3: \\\"Ü\\\" #1\" = \"terra\"\n",
+            ),
+        ] {
+            assert_eq!(set(name), GAMES.replace(last, &format!("{last}{line}")));
+        }
+        // taken out: its line, not the comment above it
+        let out = |name: &str| changed(GAMES, &[game(name, None)]).unwrap();
+        assert_eq!(
+            out("Elden Ring"),
+            GAMES.replace("\"Elden Ring\" = \"arena-v2\"   # on the pad\n", "")
+        );
+        assert_eq!(
+            out("eldenring.exe"),
+            GAMES.replace("'eldenring.exe'= \"slate\"\n", "")
+        );
+        assert_eq!(out("not there"), GAMES);
+    }
+
+    #[test]
+    fn the_first_games_theme_makes_the_table() {
+        let made = "[modes.game.themes]\n\"Elden Ring\" = \"arena\"\n";
+        for (before, after) in [
+            ("", format!("\n\n{made}")),
+            ("fps = 5\n", format!("fps = 5\n\n{made}")),
+            (
+                "[modes.game]\nfps = 30",
+                format!("[modes.game]\nfps = 30\n\n{made}"),
+            ),
+            ("[modes.game.themes]", made.to_string()),
+            (
+                "[modes.game.themes]\n\n[services]\n",
+                format!("{made}\n[services]\n"),
+            ),
+        ] {
+            let set = changed(before, &[game("Elden Ring", Some("arena"))]);
+            assert_eq!(set.unwrap(), after, "{before}");
+        }
+        // the last one taken out leaves an empty table, which is none
+        let empty = changed(made, &[game("Elden Ring", None)]).unwrap();
+        assert_eq!(empty, "[modes.game.themes]\n");
+    }
+
+    #[test]
+    fn games_themes_in_another_layout_are_refused_not_mangled() {
+        for text in [
+            "[modes.game]\nthemes = { Celeste = \"nimbus\" }\n",
+            "[modes.game]\nthemes.Celeste = \"nimbus\"\n",
+        ] {
+            for change in [game("Hades", Some("arena")), game("Celeste", None)] {
+                let why = changed(text, &[change]).unwrap_err();
+                assert_eq!(why.class, "ConfigError");
+                assert!(why.msg.ends_with("please edit it by hand"), "{}", why.msg);
+            }
+        }
+        // and what is no table is said as elsewhere
+        let why = changed("modes.game = 3\n", &[game("Hades", None)]).unwrap_err();
+        assert_eq!(why.msg, "modes.game.themes: game is not a table");
+    }
 
     #[test]
     fn writes_that_come_at_once_all_arrive() {

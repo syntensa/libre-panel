@@ -729,6 +729,40 @@
   color: var(--text);
 }
 
+/* the games with a theme of their own: a line each, and the field for a new one */
+.game-theme-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.game-theme-list li,
+.game-theme-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.game-theme-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-theme-list .select {
+  flex: 0 1 340px;
+}
+
+.game-theme-add .input {
+  flex: 1;
+  min-width: 0;
+}
+
 /* -- Weather and place ------------------------------------------------------------------------- */
 
 .place-search {

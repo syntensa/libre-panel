@@ -168,6 +168,11 @@ struct State {
     switches: u64,
     /// (mode, the service that set it)
     mode: Option<(String, Option<String>)>,
+    /// the names the game that runs goes by, and the service that found it
+    game: Option<(Vec<String>, String)>,
+    /// counts every change of the mode and of the game: the main loop looks for the game's
+    /// own theme anew when it differs
+    mode_version: u64,
     toasts: VecDeque<Toast>,
     listeners: IndexMap<&'static str, Vec<(Option<String>, Callback)>>,
     /// the readings each service reads
@@ -372,12 +377,26 @@ impl PluginHost {
         });
     }
 
+    /// Which game runs, by every name it goes by (as it is shown, its program's file, the
+    /// service's key for it: what `[modes.game.themes]` may call it); none once it ended. Said
+    /// before the mode is set, so that the mode's first frame has the game's own theme.
+    pub fn set_game(&self, names: Vec<String>, by: &str) {
+        self.with(|state| {
+            let game = (!names.is_empty()).then(|| (names, by.to_string()));
+            if game != state.game {
+                state.game = game;
+                state.mode_version += 1;
+            }
+        });
+    }
+
     pub fn set_mode(&self, name: Option<&str>, by: Option<&str>, transition: Option<Transition>) {
         let name = name.filter(|name| !name.is_empty());
         let changed = self.with(|state| {
             if name == state.mode.as_ref().map(|(mode, _)| mode.as_str()) {
                 return false;
             }
+            state.mode_version += 1;
             state.mode = name.map(|name| (name.to_string(), by.map(str::to_string)));
             // (else a theme request's own transition stays)
             if transition.is_some() {
@@ -418,9 +437,14 @@ impl PluginHost {
                 listeners.retain(|(by, _)| !theirs(by));
             }
             state.themes.shift_remove(owner);
+            if state.game.as_ref().is_some_and(|(_, by)| by == owner) {
+                state.game = None;
+                state.mode_version += 1;
+            }
             let mode_ended = state.mode.as_ref().is_some_and(|(_, by)| theirs(by));
             if mode_ended {
                 state.mode = None;
+                state.mode_version += 1;
             }
             if state.wants.shift_remove(owner).is_some() {
                 state.wants_version += 1;
@@ -586,6 +610,19 @@ impl PluginHost {
 
     pub fn mode(&self) -> Option<String> {
         self.with(|state| state.mode.as_ref().map(|(mode, _)| mode.clone()))
+    }
+
+    /// The mode, and a number that changes with it and with the game that runs.
+    pub fn mode_now(&self) -> (Option<String>, u64) {
+        self.with(|state| {
+            let mode = state.mode.as_ref().map(|(mode, _)| mode.clone());
+            (mode, state.mode_version)
+        })
+    }
+
+    /// The names the game that runs goes by; none while no service says one.
+    pub fn game(&self) -> Vec<String> {
+        self.with(|state| (state.game.as_ref()).map_or_else(Vec::new, |(names, _)| names.clone()))
     }
 
     /// Who set the mode on now: a service's name, or "pages".
@@ -847,6 +884,11 @@ impl ServiceHost {
     /// Whether the theme `name` is installed.
     pub fn theme_installed(&self, name: &str) -> bool {
         self.hub.theme_installed(name)
+    }
+
+    /// Which game runs, by the names it goes by; none once it ended (PluginHost::set_game).
+    pub fn set_game(&self, names: Vec<String>) {
+        self.hub.set_game(names, &self.name);
     }
 
     /// Switches to a mode from `[modes.<name>]` (frame rate, theme); None ends it.

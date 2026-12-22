@@ -8,7 +8,8 @@
 //! (`game.logo`) and how long it has been played (`game.time`, in seconds, each second:
 //! since its program started, where that can be told), and switches to the mode `game` with
 //! an entrance that shows the logo. A few seconds after the game ends it switches back, with
-//! the entrance for the end.
+//! the entrance for the end. Before it switches it tells the host which game runs, by every
+//! name it goes by: the main loop shows the theme `[modes.game.themes]` has for one of them.
 //!
 //! The logo stays after the game, until the next one comes: the round report that follows
 //! shows it beside the game's name. Without the entrance a message ("Game mode") says that
@@ -50,6 +51,8 @@ pub struct Found {
     /// for another launcher's, "folder:<its folder>", "" for `force`
     pub key: String,
     pub name: String,
+    /// its program's file name in lower case ("" for `force`)
+    pub program: String,
     pub pid: i64,
     pub path: String,
     /// Steam's number for it, if it is a Steam game
@@ -65,6 +68,21 @@ pub fn program_of(found: &Found) -> Option<String> {
         return (!file.is_empty()).then_some(file);
     }
     (!found.key.is_empty() && !found.key.contains(':')).then(|| found.key.clone())
+}
+
+/// The names a game goes by, for `[modes.game.themes]`: the name shown, its program's file and
+/// its key. None for `force`, which is no game.
+fn names_of(found: &Found) -> Vec<String> {
+    if found.key.is_empty() {
+        return Vec::new();
+    }
+    let mut names = Vec::new();
+    for name in [&found.name, &found.program, &found.key] {
+        if !name.is_empty() && !names.contains(name) {
+            names.push(name.clone());
+        }
+    }
+    names
 }
 
 /// parse_programs: the `programs` option: `"game.exe"` or `"game.exe = A Better Name"`, as
@@ -155,6 +173,20 @@ impl Detector {
         self.game.clone()
     }
 
+    /// The names of the games it knows, as last read (nothing is read for this): those named
+    /// in the settings, Steam's and the other launchers', A to Z.
+    fn known(&self) -> Vec<String> {
+        let catalog = self.catalog.iter().flat_map(Catalog::known);
+        let mut names: Vec<String> = (self.programs.values().map(String::as_str))
+            .chain(self.library.known())
+            .chain(catalog)
+            .map(str::to_string)
+            .collect();
+        names.sort_by_cached_key(|name| lp_py::lower(name));
+        names.dedup();
+        names
+    }
+
     fn listed(&mut self, running: &[Program]) -> Option<Found> {
         for (program, label) in &self.programs {
             if let Some(found) = running.iter().find(|found| found.name == *program) {
@@ -162,6 +194,7 @@ impl Detector {
                 return Some(Found {
                     key: program.clone(),
                     name: label.clone(),
+                    program: program.clone(),
                     pid: found.pid,
                     path: found.path.clone(),
                     appid: steam.map(|game| game.appid).unwrap_or_default(),
@@ -237,6 +270,7 @@ impl Detector {
             return Some(Found {
                 key,
                 name,
+                program: program.name.clone(),
                 pid: program.pid,
                 path: program.path.clone(),
                 appid,
@@ -268,6 +302,8 @@ pub enum Action {
     Note(String),
     /// the program whose frames count (PresentMon's)
     Target(Option<String>),
+    /// the names the game that runs goes by; none once it ended
+    Game(Vec<String>),
 }
 
 /// The panel's state for the game that runs: what it is set up for.
@@ -276,6 +312,8 @@ pub struct Core {
     options: Options,
     /// the game the panel is set up for
     found: Option<Found>,
+    /// the names it goes by, each program of it seen so far among them
+    names: Vec<String>,
     logo: Option<Image>,
     in_mode: bool,
     /// since when the switch waits for a sample with the logo
@@ -295,6 +333,7 @@ impl Core {
                 ..options
             },
             found: None,
+            names: Vec::new(),
             logo: None,
             in_mode: false,
             waiting: None,
@@ -331,6 +370,7 @@ impl Core {
             found = Some(Found {
                 key: String::new(),
                 name: lp_i18n::t("Game mode"),
+                program: String::new(),
                 pid: 0,
                 path: String::new(),
                 appid: String::new(),
@@ -349,6 +389,12 @@ impl Core {
             return;
         };
         if let Some(before) = self.found.as_ref().filter(|before| before.key == found.key) {
+            if !found.program.is_empty() && !self.names.contains(&found.program) {
+                // (kept with the ones before it: a game whose programs take turns in front
+                // keeps its theme)
+                self.names.push(found.program.clone());
+                out.push(Action::Game(self.names.clone()));
+            }
             if program_of(&found) != program_of(before) {
                 // another program of the game
                 out.push(Action::Target(program_of(&found)));
@@ -367,6 +413,7 @@ impl Core {
         self.since = Some(now - running.unwrap_or(0.0));
         self.played = -1;
         self.found = Some(found.clone());
+        self.names = names_of(&found);
         self.tick(now, out);
         out.push(Action::Note(format!("game: {}", found.name)));
         // (its frames are the ones that count)
@@ -378,6 +425,8 @@ impl Core {
             "Game".into(),
         ));
         out.push(Action::Logo(self.logo.clone()));
+        // (after its name and logo, before the mode: a theme of its own comes with both)
+        out.push(Action::Game(self.names.clone()));
         if self.in_mode {
             return; // one game after the other: the screens learn the new name and logo
         }
@@ -450,6 +499,8 @@ impl Core {
         ));
         (self.waiting, self.in_mode, self.found, self.logo) = (None, false, None, None);
         (self.since, self.played) = (None, -1);
+        self.names.clear();
+        out.push(Action::Game(Vec::new()));
         out.push(Action::Target(None));
         out.push(Action::Publish(NAME, Value::None, "", "Game".into()));
         out.push(Action::Publish(
@@ -500,6 +551,16 @@ impl Core {
         status.insert("mode".into(), text(mode.as_ref()));
         status.insert("waiting".into(), Value::Bool(self.waiting.is_some()));
         status
+    }
+
+    /// What the app offers where a game gets a theme of its own: the names of the one that
+    /// runs (none for `force`) and the games the service knows.
+    fn games(&self) -> Dict {
+        let list = |names: Vec<String>| Value::List(names.into_iter().map(Value::Str).collect());
+        let mut told = Dict::default();
+        told.insert("running".into(), list(self.names.clone()));
+        told.insert("games".into(), list(self.detector.known()));
+        told
     }
 
     fn announce(&self, label: &str, out: &mut Vec<Action>) {
@@ -567,6 +628,7 @@ impl Shared {
                 }
                 Action::Note(line) => self.host.note(&line),
                 Action::Target(program) => lp_sensors::presentmon::set_target(program.as_deref()),
+                Action::Game(names) => self.host.set_game(names),
             }
         }
     }
@@ -745,5 +807,164 @@ impl Service for Game {
     fn summary(&self) -> Option<Value> {
         let core = self.shared.core.lock().ok()?;
         Some(Value::Dict(core.status()))
+    }
+
+    fn status(&self) -> Option<Value> {
+        let core = self.shared.core.lock().ok()?;
+        Some(Value::Dict(core.games()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::launchers::InstalledGame;
+    use crate::paths::Path;
+
+    /// A computer on which the programs named run: each its file and where it lies.
+    #[derive(Default)]
+    struct Fake(Mutex<Vec<(&'static str, &'static str)>>);
+
+    impl Machine for Fake {
+        fn programs(&self) -> Vec<Program> {
+            let running = self.0.lock().unwrap();
+            let program = |(n, (name, path)): (usize, &(&str, &str))| Program {
+                name: (*name).to_string(),
+                pid: 100 + n as i64,
+                path: (*path).to_string(),
+            };
+            running.iter().enumerate().map(program).collect()
+        }
+        fn running_s(&self, _pid: i64) -> Option<f64> {
+            None
+        }
+        fn uptime_s(&self) -> Option<f64> {
+            None
+        }
+    }
+
+    /// Game mode on it: "celeste.exe" and "hl2.exe" from the list of programs, and Hades from
+    /// a launcher.
+    fn core(force: bool) -> (Core, Arc<Fake>) {
+        let machine = Arc::new(Fake::default());
+        let listed = [("celeste.exe", "Celeste"), ("hl2.exe", "Half-Life 2")];
+        let programs = listed.map(|(program, name)| (program.to_string(), name.to_string()));
+        let hades = || InstalledGame {
+            source: "epic".into(),
+            key: "min".into(),
+            name: "Hades".into(),
+            folder: Path::new(HERE, "/games/Hades"),
+        };
+        let catalog = Catalog::new(
+            &[],
+            &[],
+            true,
+            Box::new(|| 0.0),
+            Some(Box::new(move || Ok(vec![hades()]))),
+            Places::here(),
+        );
+        let detector = Detector::new(
+            machine.clone(),
+            Library::none(),
+            programs.into_iter().collect(),
+            false,
+            0.0,
+            Some(catalog),
+        );
+        let options = Options {
+            automatic: true,
+            force,
+            entrance: true,
+            logo: false,
+            poll_s: 2.0,
+        };
+        (Core::new(detector, options), machine)
+    }
+
+    /// What a look tells of the game and the mode, in its order.
+    fn told(core: &mut Core, now: f64) -> Vec<String> {
+        let said = core.detect(now).into_iter().filter_map(|action| {
+            Some(match action {
+                Action::Game(names) => format!("game {}", names.join(", ")),
+                Action::Mode(mode, _) => format!("mode {}", mode.unwrap_or("off")),
+                Action::Publish(NAME, name, ..) => format!("name {}", name.str()),
+                Action::Logo(_) => "logo".into(),
+                _ => return None,
+            })
+        });
+        said.collect()
+    }
+
+    #[test]
+    fn which_game_runs_is_told_before_the_mode_comes_and_as_it_changes() {
+        let (mut core, machine) = core(false);
+        assert!(told(&mut core, 0.0).is_empty());
+        *machine.0.lock().unwrap() = vec![("celeste.exe", "")];
+        assert_eq!(
+            told(&mut core, 2.0),
+            [
+                "name Celeste",
+                "logo",
+                "game Celeste, celeste.exe",
+                "mode game"
+            ]
+        );
+        assert!(told(&mut core, 4.0).is_empty());
+        // straight to another game: the mode stays
+        *machine.0.lock().unwrap() = vec![("hl2.exe", "")];
+        assert_eq!(
+            told(&mut core, 6.0),
+            ["name Half-Life 2", "logo", "game Half-Life 2, hl2.exe"]
+        );
+        // it ends: the mode first, so that no frame of it is without the game's theme
+        machine.0.lock().unwrap().clear();
+        assert_eq!(told(&mut core, 8.0), ["mode off", "game ", "name None"]);
+    }
+
+    #[test]
+    fn a_game_keeps_the_names_of_every_program_of_it() {
+        let (mut core, machine) = core(false);
+        let run = |program, path| *machine.0.lock().unwrap() = vec![(program, path)];
+        run("launcher.exe", "/games/Hades/launcher.exe");
+        let named = "game Hades, launcher.exe, epic:min";
+        assert_eq!(
+            told(&mut core, 0.0),
+            ["name Hades", "logo", named, "mode game"]
+        );
+        run("hades.exe", "/games/Hades/x64/hades.exe");
+        assert_eq!(told(&mut core, 2.0), [format!("{named}, hades.exe")]);
+        // (and back: nothing new)
+        run("launcher.exe", "/games/Hades/launcher.exe");
+        assert!(told(&mut core, 4.0).is_empty());
+        // what Settings offers: the one that runs, and those known
+        let games = core.games();
+        let texts = |key: &str| -> Vec<String> {
+            let list = games[key].as_list().unwrap();
+            list.iter().map(Value::str).collect()
+        };
+        assert_eq!(
+            texts("running"),
+            ["Hades", "launcher.exe", "epic:min", "hades.exe"]
+        );
+        assert_eq!(texts("games"), ["Celeste", "Hades", "Half-Life 2"]);
+    }
+
+    #[test]
+    fn a_forced_mode_is_no_game() {
+        let (mut core, machine) = core(true);
+        let forced = [
+            format!("name {}", lp_i18n::t("Game mode")),
+            "logo".into(),
+            "game ".into(),
+        ];
+        let mut came = told(&mut core, 0.0);
+        assert_eq!(came.pop().as_deref(), Some("mode game"));
+        assert_eq!(came, forced);
+        // a game that runs meanwhile is one, and gone it is the forced mode again
+        *machine.0.lock().unwrap() = vec![("celeste.exe", "")];
+        let game = told(&mut core, 2.0);
+        assert_eq!(game.last().unwrap(), "game Celeste, celeste.exe");
+        machine.0.lock().unwrap().clear();
+        assert_eq!(told(&mut core, 4.0), forced);
     }
 }

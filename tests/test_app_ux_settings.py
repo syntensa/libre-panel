@@ -790,6 +790,77 @@ def test_game_mode_and_more_leads_with_game_mode_and_the_place_comes_first(app_u
         assert "--check" not in page.locator("#main").inner_text()
 
 
+def test_a_game_gets_a_theme_of_its_own(app_url, isolated_home):  # noqa: F811
+    """Game mode's card → A theme for a game: each game with its theme, one that is no longer
+    installed marked; a new one typed or picked from the games played, then its theme chosen;
+    one taken out. The rest of config.toml stays as it is."""
+    import sqlite3
+
+    choose_theme(isolated_home, "lumen")
+    path = isolated_home / "config.toml"
+    start = (
+        path.read_text(encoding="utf-8")
+        + "\n[modes.game]\ntheme = 'arena'\n\n[modes.game.themes]\n# the old ones\n"
+        + '"Old Game" = "away"\n"celeste.exe" = "nimbus"\n'
+    )
+    path.write_text(start, encoding="utf-8")
+    memory = isolated_home / "plugins-data" / "memory"
+    memory.mkdir(parents=True)
+    with sqlite3.connect(memory / "memory.db") as kept:
+        kept.execute("CREATE TABLE sessions (id INTEGER, game TEXT, started INTEGER)")
+        kept.executemany(
+            "INSERT INTO sessions VALUES (?, ?, ?)", [(1, "Portal 2", 10), (2, "Hades", 20)]
+        )
+    kept.close()
+
+    def themes():
+        return settings_config().modes["game"].themes
+
+    with browser_page(app_url, "settings/services") as page:
+        part = page.locator("[data-service='game'] .game-themes")
+        expect(part.locator(".settings-row-title")).to_have_text("A theme for a game")
+        rows = part.get_by_role("list", name="Games with a theme of their own").locator("li")
+        expect(rows).to_have_count(2)
+        # each with its theme; one that is gone says so
+        expect(part.get_by_label("Theme for celeste.exe")).to_have_value("nimbus")
+        gone = part.get_by_label("Theme for Old Game")
+        expect(gone).to_have_value("away")
+        expect(gone.locator("option:checked")).to_have_text("away (not installed)")
+        assert "Arena" in gone.locator("option").all_inner_texts()[0]
+        # a new one: the games played last are offered; typed, Enter adds it with what game mode
+        # shows, and its theme is chosen next
+        offered = part.locator("datalist option")
+        assert offered.evaluate_all("all => all.map((one) => one.value)") == ["Hades", "Portal 2"]
+        field = part.get_by_role("combobox", name="Name of a game")
+        add = part.get_by_role("button", name="Add")
+        expect(add).to_be_disabled()
+        field.fill("Elden Ring: Nightreign")
+        field.press("Enter")
+        chosen = part.get_by_label("Theme for Elden Ring: Nightreign")
+        expect(chosen).to_be_focused()
+        expect(chosen).to_have_value("arena")
+        expect(field).to_have_value("")
+        chosen.select_option("slate")
+        waits_for(page, lambda: themes().get("Elden Ring: Nightreign") == "slate")
+        # one that is there already keeps its theme: that one is chosen
+        field.fill("CELESTE.exe")
+        field.press("Enter")
+        expect(part.get_by_label("Theme for celeste.exe")).to_be_focused()
+        expect(field).to_have_value("")
+        field.fill("hades")
+        add.click()
+        expect(rows).to_have_count(4)
+        assert offered.evaluate_all("all => all.map((one) => one.value)") == ["Portal 2"]
+        # and taken out again
+        part.get_by_role("button", name="Remove Old Game").click()
+        expect(rows).to_have_count(3)
+        part.get_by_role("button", name="Remove hades").click()
+        expect(rows).to_have_count(2)
+        assert themes() == {"celeste.exe": "nimbus", "Elden Ring: Nightreign": "slate"}
+        after = start.replace('"Old Game" = "away"\n', "")
+        assert path.read_text(encoding="utf-8") == after + '"Elden Ring: Nightreign" = "slate"\n'
+
+
 def test_the_sections_speak_german(app_url, monkeypatch):  # noqa: F811
     from test_app_browser import panel_on_the_bus
 

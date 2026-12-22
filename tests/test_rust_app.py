@@ -4018,6 +4018,192 @@ def test_game_mode_comes_with_a_game_and_goes_with_it(tmp_path: Path) -> None:
     assert "game: My Game" in said and "game over" in said, said
 
 
+GAME_COLOURS = {"red": "#DC1E1E", "blue": "#1E1EDC", "green": "#1EA03C", "grey": "#808080"}
+
+
+def _themes_of_colours(home: Path) -> None:
+    """A theme of each of GAME_COLOURS: nothing but its colour."""
+    for name, colour in GAME_COLOURS.items():
+        folder = home / "themes" / name
+        folder.mkdir(parents=True)
+        theme = {"format": "libre-panel-theme/1", "name": name.title(),
+                 "display": {"model": "turing-5", "orientation": "landscape", "width": 800,
+                             "height": 480},
+                 "palette": {"bg": colour}, "font": "builtin:Barlow-Medium",
+                 "background": {"color": "@bg", "image": None}, "refresh_ms": 200,
+                 "widgets": []}  # fmt: skip
+        (folder / "theme.json").write_text(json.dumps(theme), encoding="utf-8")
+
+
+def _shown_themes(said: str) -> list[str]:
+    """The themes the panel showed, one after the other (the log says each renderer made)."""
+    themes = re.findall(r"^.*?theme (\w+)$", said, re.MULTILINE)
+    return [name for name, _ in itertools.groupby(themes)]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="reads all the program said, to its end")
+def test_a_game_shows_its_own_theme_from_the_modes_first_frame(tmp_path: Path) -> None:
+    """`[modes.game.themes]`: a game shows the theme it has of its own, by its name, its
+    program or the service's key, from the first frame of the mode; straight to another game,
+    that one's; a game without one, or in the mode with no game at all ("Always in game
+    mode"), the mode's; one whose theme is not there or cannot be read the mode's too, said
+    once; and after the game the theme before."""
+    _themes_of_colours(tmp_path)
+    broken = tmp_path / "themes" / "broken"
+    broken.mkdir()
+    (broken / "theme.json").write_text('{"format": ', encoding="utf-8")
+    (tmp_path / "config.toml").write_text(
+        'theme = "red"\nfps = 10\nlanguage = "en"\n[device]\ndriver = "virtual"\n'
+        'output = "panel.png"\n[sensors]\nproviders = []\n'
+        '[transitions]\ndefault = "cut"\n[modes.game]\nfps = 20\ntheme = "blue"\n'
+        '[modes.game.themes]\n"alpha" = "green"\n"BETA.exe" = "grey"\n"steam:7" = "green"\n'
+        '"Gone" = "nowhere"\n"Broken" = "broken"\n',
+        encoding="utf-8",
+    )
+    # (when, what runs, by its names; None: it ends): each asked for a picture before the next
+    course: list[tuple[float, list[str] | None, str]] = [
+        (2.0, ["Alpha", "alpha.exe", "alpha.exe"], "green"),
+        (3.5, ["Beta", "beta.exe", "beta.exe"], "grey"),
+        (5.0, ["Seventh", "seven.exe", "steam:7"], "green"),
+        (6.5, ["Another", "another.exe", "epic:x"], "blue"),
+        (8.0, None, "red"),
+        (9.5, ["Gone", "gone.exe", "gone.exe"], "blue"),
+        (11.0, None, "red"),
+        (12.5, ["Broken", "broken.exe", "broken.exe"], "blue"),
+        (14.0, None, "red"),
+        (15.5, [], "blue"),  # (always in game mode: no game)
+        (17.0, None, "red"),
+    ]
+    steps: list[list[Any]] = []
+    for at, game, _ in course:
+        if game is None:
+            steps += [[at, "mode", None, None], [at, "game"]]
+        else:  # (as the game service does it: which game it is, then the mode)
+            steps += [[at, "game", *game], [at, "mode", "game", None]]
+    script = tmp_path / "script.json"
+    script.write_text(json.dumps(steps), encoding="utf-8")
+    env = {**os.environ, "LIBRE_PANEL_HOME": str(tmp_path), "LIBRE_PANEL_DATA": str(DATA),
+           **_libraries(), "LP_HOST_SCRIPT": str(script)}  # fmt: skip
+    with subprocess.Popen([str(_program()), "run"], env=env, stderr=subprocess.PIPE,
+                          encoding="utf-8") as program:  # fmt: skip
+        try:
+            time.sleep(18.5)
+            with Image.open(tmp_path / "panel.png") as frame:
+                last = frame.convert("RGB").getpixel((400, 240))
+        finally:
+            program.send_signal(signal.SIGINT)
+            said = program.communicate(timeout=30)[1]
+    assert _shown_themes(said) == ["red", *(theme for _, _, theme in course)], said
+    assert last == (220, 30, 30)
+    # each that cannot be shown is said, once
+    away = [line.split("theme ", 1)[1] for line in said.splitlines() if "the game's own" in line]
+    assert [line.split(":")[0] for line in away] == ["'nowhere'", "'broken'"], said
+    assert all(line.endswith("; showing game mode's") for line in away), away
+    assert "keeping theme" not in said, said
+
+
+@pytest.mark.skipif(os.name == "nt", reason="reads all the program said, to its end")
+def test_the_panels_beside_the_first_go_with_a_games_own_theme(tmp_path: Path) -> None:
+    """A panel beside the first keeps its `game_theme` whichever game runs; one that follows
+    the first shows the companion of the theme the first shows for the game, and the first the
+    version of its theme beside a companion."""
+    (tmp_path / "config.toml").write_text(
+        'theme = "lumen"\nfps = 5\nlanguage = "en"\n[device]\ndriver = "virtual"\n'
+        'output = "panel.png"\n[sensors]\nproviders = []\n[modes.game]\ntheme = "encore"\n'
+        '[modes.game.themes]\n"Alpha" = "arena"\n[[panels]]\ntheme = "slate"\n'
+        'driver = "virtual"\noutput = "second.png"\ngame_theme = "pico"\n[[panels]]\n'
+        'theme = "lumen-companion"\nfollow = true\ndriver = "virtual"\noutput = "third.png"\n',
+        encoding="utf-8",
+    )
+    script = tmp_path / "script.json"
+    script.write_text(json.dumps([
+        [6.0, "game", "Alpha"], [6.0, "mode", "game", None], [11.0, "game", "Beta"],
+        [16.0, "mode", None], [16.0, "game"],
+    ]), encoding="utf-8")  # fmt: skip
+    env = {**os.environ, "LIBRE_PANEL_HOME": str(tmp_path), "LIBRE_PANEL_DATA": str(DATA),
+           **_libraries(), "LP_HOST_SCRIPT": str(script)}  # fmt: skip
+    with subprocess.Popen([str(_program()), "run"], env=env, stderr=subprocess.PIPE,
+                          encoding="utf-8") as program:  # fmt: skip
+        try:
+            time.sleep(21)
+        finally:
+            program.send_signal(signal.SIGINT)
+            said = program.communicate(timeout=30)[1]
+    first, second, third = (
+        re.findall(rf"^libre-panel: {panel}theme (\S+)$", said, re.MULTILINE)
+        for panel in ("", "panel 2: ", "panel 3: ")
+    )
+    # (lumen first alone, until a companion is seen beside it)
+    assert first[-4:] == ["lumen-pair", "arena-pair", "encore-pair", "lumen-pair"], said
+    assert second == ["slate", "pico", "slate"], said
+    companions = ["lumen-companion", "arena-companion", "encore-companion", "lumen-companion"]
+    assert third == companions, said
+
+
+@pytest.mark.skipif(os.name == "nt", reason="stand-in games copied from the shell's sleep")
+def test_one_game_after_the_other_shows_each_ones_theme(tmp_path: Path) -> None:
+    """The `game` service with two games that have a theme of their own, the mode without one:
+    the first comes with the entrance and no other theme before it, the second straight after
+    it, and config.toml's theme some seconds after the second ended."""
+    sleep = shutil.which("sleep")
+    if sleep is None:
+        pytest.skip("no sleep to stand in for a game")
+    _themes_of_colours(tmp_path)
+    (tmp_path / "config.toml").write_text(
+        'theme = "red"\nfps = 10\nlanguage = "en"\n[device]\ndriver = "virtual"\n'
+        'output = "panel.png"\n[sensors]\nproviders = []\n[services]\nenabled = ["game"]\n'
+        '[services.game]\nprograms = ["One.bin = Game One", "Two.bin"]\nsteam = false\n'
+        "launchers = false\npoll_s = 0.3\nlinger_s = 1.0\n"
+        '[modes.game.themes]\n"game one" = "green"\n"TWO.BIN" = "grey"\n',
+        encoding="utf-8",
+    )
+    env = {**os.environ, "LIBRE_PANEL_HOME": str(tmp_path), "LIBRE_PANEL_DATA": str(DATA),
+           **_libraries()}  # fmt: skip
+    colours = {tuple(bytes.fromhex(colour[1:])): name for name, colour in GAME_COLOURS.items()}
+
+    def wait_for(theme: str, seconds: float = 15) -> bool:
+        until = time.monotonic() + seconds
+        while time.monotonic() < until:
+            try:
+                with Image.open(tmp_path / "panel.png") as frame:
+                    seen = frame.convert("RGB").getcolors(1 << 16) or []
+            except (OSError, SyntaxError, ValueError):
+                seen = []  # (not there yet, or being put in its place)
+            if len(seen) == 1 and colours.get(seen[0][1]) == theme:
+                return True
+            time.sleep(0.05)
+        return False
+
+    games = []
+    for name in ("One.bin", "Two.bin"):
+        shutil.copy(sleep, tmp_path / name)
+    with subprocess.Popen([str(_program()), "run"], env=env, stderr=subprocess.PIPE,
+                          encoding="utf-8") as program:  # fmt: skip
+        try:
+            came = [wait_for("red")]
+            games.append(subprocess.Popen([str(tmp_path / "One.bin"), "60"]))
+            came.append(wait_for("green"))
+            games.append(subprocess.Popen([str(tmp_path / "Two.bin"), "60"]))
+            time.sleep(0.5)
+            games[0].kill()
+            games[0].wait()
+            came.append(wait_for("grey"))
+            games[1].kill()
+            games[1].wait()
+            came.append(wait_for("red"))
+        finally:
+            for game in games:
+                if game.poll() is None:
+                    game.kill()
+                game.wait()
+            program.send_signal(signal.SIGINT)
+            said = program.communicate(timeout=30)[1]
+    assert came == [True] * 4, (came, said)
+    assert _shown_themes(said) == ["red", "green", "grey", "red"], said
+    assert said.count("mode: game") == 1 and said.count("mode: normal") == 1, said
+    assert "game: Game One" in said and "game: two.bin" in said, said
+
+
 def test_the_autopilot_shows_the_theme_of_the_rule_that_holds(tmp_path: Path) -> None:
     """`autopilot` among the services: while music plays (here said by the test's script),
     the theme of its rule shows; config.toml's is back when it stops."""

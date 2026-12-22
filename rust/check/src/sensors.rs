@@ -2406,8 +2406,11 @@ fn game(case: &Value) -> Result<Value, String> {
                 "advance" => core.advance(at, &mut out),
                 _ => core.sample(step[2].as_bool() == Some(true), &mut out),
             }
+            // (the names a game goes by are no part of these answers: lp-services' own tests
+            // hold them)
             let acts: Vec<Value> = out
                 .iter()
+                .filter(|action| !matches!(action, Action::Game(_)))
                 .map(|action| match action {
                     Action::Publish(key, value, unit, label) => {
                         json!(["publish", key, plain(value), unit, label])
@@ -2440,6 +2443,7 @@ fn game(case: &Value) -> Result<Value, String> {
                     ]),
                     Action::Note(line) => json!(["note", line]),
                     Action::Target(program) => json!(["target", program]),
+                    Action::Game(names) => json!(["game", names]),
                 })
                 .collect();
             steps.push(json!({

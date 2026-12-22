@@ -157,7 +157,7 @@ impl Settings<'_> {
             } else if name == modes::MEDIA || name == modes::IDLE {
                 // the pages Libre Panel switches to itself
                 page.insert("on".into(), Value::Bool(modes::page_on(&config, name)));
-                let theme = modes::page_theme(&config, Some(name));
+                let theme = modes::page_theme(&config, Some(name), None);
                 page.insert("theme".into(), theme.map_or(Value::None, Value::Str));
                 page.insert("own".into(), Value::Bool(true));
                 if name == modes::IDLE {

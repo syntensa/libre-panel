@@ -24,6 +24,7 @@ import { Icon } from "../../ui/icons.js";
 import { toastError } from "../../ui/toast.js";
 import { PageThemeSelect } from "../design/pages.js";
 import { AgentsSetup } from "./agents.js";
+import { GameThemes } from "./games.js";
 import { NotifyCard } from "./notify.js";
 import { CommitField, SettingRow, Status, usePolling } from "./parts.js";
 import { transitionName } from "./transitions.js";
@@ -483,8 +484,8 @@ function TimerButtons() {
 }
 
 /** The theme game mode shows ([modes.game] in config.toml): chosen here, beside the service,
- * as well as on the pages of Design. */
-function GameScreen() {
+ * as well as on the pages of Design; under it, the games with a theme of their own. */
+function GameScreen({ running }) {
   const pages = useStore((s) => s.pages);
   useEffect(() => {
     refreshPages();
@@ -494,7 +495,8 @@ function GameScreen() {
   return html`<${SettingRow} class="game-screen" title=${t("Screen while you play")}
       hint=${t("The theme the panel shows in game mode. Design has it too, on the panel's pages.")}>
     <${PageThemeSelect} page="game" theme=${game.theme} suggested=${game.suggested || []} label=${t("Screen while you play")} />
-  <//>`;
+  <//>
+  <${GameThemes} page=${game} running=${running} />`;
 }
 
 function ServiceCard({ service, config, row, loaded, background }) {
@@ -525,7 +527,7 @@ function ServiceCard({ service, config, row, loaded, background }) {
     ${service.name === "lightring" && enabled && row?.summary
       ? html`<div class="settings-row lightring-status"><${LightringStatus} summary=${row.summary} /></div>`
       : null}
-    ${service.name === "game" ? html`<${GameScreen} />` : null}
+    ${service.name === "game" ? html`<${GameScreen} running=${row?.summary?.game || ""} />` : null}
     ${service.name === "timer" && enabled && background && row?.state === "running" ? html`<${TimerButtons} />` : null}
     ${service.name === "agents" && enabled ? html`<${AgentsSetup} />` : null}
     ${service.options.length

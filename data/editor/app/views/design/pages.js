@@ -141,9 +141,10 @@ function themeGroup(item, model) {
 /** Which theme a page shows, from the installed ones: the screens made for it first
  * (``suggested``), then the others in groups, each A to Z. Two themes of one name (a copy
  * of yours, a plugin's) are told apart by their ids. A mode's page may show the normal theme
- * (""); music's and the idle clock's always show one of their own. Here and on game mode's
- * card in Settings → Game mode and more. */
-export function PageThemeSelect({ page, theme, label, suggested = [], normal = true, empty = null, onChoose = null }) {
+ * (""); music's and the idle clock's always show one of their own. `missing`: its theme is no
+ * longer installed. Here and on game mode's card in Settings → Game mode and more, there for
+ * a game's own theme too. */
+export function PageThemeSelect({ page, theme, label, suggested = [], normal = true, empty = null, missing = false, onChoose = null }) {
   const themes = useStore((s) => s.themes);
   useEffect(() => {
     if (!store.get().themes.length) refreshThemes();
@@ -172,7 +173,9 @@ export function PageThemeSelect({ page, theme, label, suggested = [], normal = t
     ...first.map((item) => ({ value: item.id, label: shownName(item), group: t("Made for this page") })),
     ...rest.map(({ item, group }) => ({ value: item.id, label: shownName(item), group: group[1] })),
   ];
-  if (theme && !offered.some((item) => item.id === theme)) options.push({ value: theme, label: theme });
+  if (theme && !offered.some((item) => item.id === theme)) {
+    options.push({ value: theme, label: missing ? t("{name} (not installed)", { name: theme }) : theme });
+  }
   return html`<${Select} label=${label} value=${theme || ""} options=${options} onChange=${choose} />`;
 }
 

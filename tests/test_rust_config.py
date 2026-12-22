@@ -172,6 +172,7 @@ KEYS = [
     "weather.longitude",
     "weather.place", "weather.units", "weather.update_minutes", "services.enabled",
     "services.media", "modes.game", "modes.game.fps", "modes.game.theme", "modes.game.on",
+    "modes.game.themes", "modes.game.themes.hades",
     "modes.idle.minutes", "sequence.on", "sequence.steps", "hotkeys.enabled", "hotkeys.pause",
     "hotkeys.nope", "switches.frames", "switches.lumen.glow", "switches.Lumen",
     "switches.lumen.Glow",
@@ -247,6 +248,10 @@ SPECIAL = [
     "[services]\nenabled = ['media', 'agents']\ncount = 2\n[services.agents]\nplan = 'max'",
     "[modes.game]\nfps = 30\ntheme = 'arena'\non = true\n[modes.idle]\nminutes = 5\n"
     "[modes.media]\nminutes = 0.5",
+    "[modes.game]\ntheme = 'arena'\n[modes.game.themes]\n'Elden Ring' = 'arena-v2'\n"
+    "\"eldenring.exe\" = \"slate\"\n'steam:620' = ''\nCeleste = ' nimbus '",
+    "[modes.game.themes]\n'Elden Ring' = 3",
+    "[modes]\ngame = { themes = ['arena'] }",
     "modes.idle.minutes = 1440.5",
     "modes.idle.minutes = true",
     "modes.idle = 3",
