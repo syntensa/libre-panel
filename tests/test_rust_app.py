@@ -47,8 +47,9 @@ this_computer = pytest.mark.skipif(
     reason="what the Python app answered was kept on CI's computers",
 )
 # the services the Rust app has and the Python app never had (the light ring of Lian Li's
-# screen): they are left out where the two apps' lists of services are held side by side
-RUST_ONLY_SERVICES = ("lightring",)
+# screen, this PC's readings to a broker): they are left out where the two apps' lists of
+# services are held side by side
+RUST_ONLY_SERVICES = ("lightring", "mqtt")
 
 
 def python_s_services(services: list[Any]) -> list[Any]:

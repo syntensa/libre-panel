@@ -59,6 +59,7 @@ pub const BUILT_IN_PARTS: [(&str, &[&str]); 3] = [
             "game",
             "lightring",
             "memory",
+            "mqtt",
             "notices",
             "power",
             "timer",

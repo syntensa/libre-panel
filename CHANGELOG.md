@@ -13,6 +13,15 @@
   and changes when you go straight from one game to another. If it is no longer installed, the
   log says so and game mode's theme shows. A second panel that follows the first shows the
   companion of that theme; one with a `game_theme` of its own keeps it for every game.
+- **This PC's readings go to MQTT and Home Assistant, if you want them there.** *Settings →
+  Game mode and more → Readings to MQTT / Home Assistant* sends temperatures, loads, memory,
+  drives, network rates, fans, power and the game's frame rate to your own broker, and Home
+  Assistant shows them by itself as a device with the computer's name, with no other agent on
+  the PC. Off until you switch it on; if you read MQTT already, that is all it takes. Never what
+  plays, the game's name, addresses, calendars or notices, unless you write one of them into the
+  list. It goes out every ten seconds if something changed, and Home Assistant is told when the
+  PC sleeps or Libre Panel quits. The password stays in config.toml: neither the app's pages nor
+  the log have it.
 
 **Changed**
 - **JONSBO's DS360 is verified** (#98): its owner's doctor report on 0.9.11 passed every check

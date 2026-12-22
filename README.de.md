@@ -612,6 +612,10 @@ Anfragen mit einem geheimen Token, der bei jedem Start neu ist.
   Home Assistant, MQTT, eine JSON-Adresse, der upsd einer USV. Der Ping verbindet sich mit
   1.1.1.1 (oder den Hosts, die du einstellst), solange ein Theme ihn zeigt, und ein Cover, das ein
   Player per Webadresse nennt, wird von dort geladen.
+- **Messwerte an MQTT / Home Assistant** sind aus, bis du sie einschaltest. Dann gehen
+  Temperaturen, Auslastung und Lüfter dieses PCs und die Bildrate des Spiels an deinen eigenen
+  Broker, unter dem Namen des Computers; kein Titel, kein Spiel und keine Adresse, außer du
+  fügst sie hinzu ([was genau](docs/CONFIGURATION.md#readings-to-mqtt-and-home-assistant)).
 - **Die optionalen Dienste** behalten, was sie lernen, auf diesem PC: Gedächtnis und
   Rundenbericht in einer SQLite-Datei, die du öffnen oder löschen kannst; die Kühlungsanalyse
   liest die Konfiguration von FanControl und schreibt sie nie. Kein Titel, kein Fenstertitel

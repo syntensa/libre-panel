@@ -723,6 +723,16 @@ fn mqtt_brokers(
     Ok((brokers, said))
 }
 
+/// The first broker `[sensors.mqtt]` names, for the service that sends this computer's
+/// readings to one; none where it names none (localhost is a broker only where it is written).
+pub fn first_broker(config: &lp_config::Config) -> Option<lp_sensors::mqtt::Options> {
+    let table = config.sensors.options.get("mqtt")?;
+    let get = |key: &str| table.get(key).map(value_of).filter(lp_py::Value::truthy);
+    get("host").or(get("topics")).or(get("brokers"))?;
+    let (brokers, _) = mqtt_brokers(Some(table)).ok()?;
+    brokers.into_iter().next()
+}
+
 /// The source `name` (homeassistant, json, nut, mqtt) as its table of config.toml sets it
 /// up; why it could not be.
 fn web_source(name: &str, table: Option<&Table>) -> Result<Box<dyn Source>, String> {

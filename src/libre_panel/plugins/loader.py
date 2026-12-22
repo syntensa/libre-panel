@@ -55,7 +55,7 @@ BUILT_IN = "built in"  # the source of what Libre Panel brings itself
 # a plugin cannot use their names.
 BUILT_IN_PARTS: dict[str, tuple[str, ...]] = {
     "services": ("agents", "autopilot", "cooling", "devices", "downloads", "game", "lightring",
-                 "memory", "notices", "power", "timer", "waveshare"),
+                 "memory", "mqtt", "notices", "power", "timer", "waveshare"),
     "editor_pages": ("autopilot", "control"),
     "devices": ("auto", "hongtai", "turzx", "virtual"),
 }  # fmt: skip

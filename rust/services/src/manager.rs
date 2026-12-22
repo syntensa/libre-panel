@@ -13,6 +13,10 @@ use crate::host::{PluginHost, ServiceHost};
 /// Settings that are no more: let be, their values unread (config.GONE's of the services).
 pub const GONE: [&str; 2] = ["services.agents.cloud", "services.agents.cloud_token"];
 
+/// The options that are secrets: what is wrong with one is said without its value, and the
+/// app's pages are told whether there is one, not which (settings.rs).
+pub const SECRETS: [&str; 1] = ["services.mqtt.password"];
+
 /// A service: a long-running helper such as a game mode. `start` must return quickly (start
 /// your own threads); `stop` must end them within a few seconds.
 pub trait Service: Send {
@@ -21,6 +25,12 @@ pub trait Service: Send {
     }
 
     fn stop(&mut self) {}
+
+    /// The computer goes to sleep, or woke: for a service that others count on from outside.
+    /// Both must return at once.
+    fn sleep(&mut self) {}
+
+    fn wake(&mut self) {}
 
     /// What the service is doing now, for its card in the app, as data the card words; None
     /// says nothing.
@@ -78,10 +88,11 @@ pub fn apply_options(
                 | ("list", Value::List(_))
         );
         if !fits {
-            return Err(format!(
-                "{place}.{key}: expected {kind}, got {}",
-                value.repr()
-            ));
+            let got = match SECRETS.contains(&format!("{place}.{key}").as_str()) {
+                true => value.type_name().to_string(),
+                false => value.repr(),
+            };
+            return Err(format!("{place}.{key}: expected {kind}, got {got}"));
         }
         result.insert(key.clone(), value.clone());
     }
@@ -276,6 +287,16 @@ impl Manager {
         self.state.insert(name.to_string(), "stopped".into());
     }
 
+    /// The computer goes to sleep (or woke): the services of the app hear of it.
+    pub fn sleep(&mut self, asleep: bool) {
+        for (service, _) in self.running.values_mut() {
+            match asleep {
+                true => service.sleep(),
+                false => service.wake(),
+            }
+        }
+    }
+
     /// Stops every service, the last started first.
     pub fn stop(&mut self) {
         // (before the services stop and lose their listeners)
@@ -378,6 +399,26 @@ mod tests {
             },
         );
         parts
+    }
+
+    #[test]
+    fn a_secret_of_the_wrong_kind_is_said_without_its_value() {
+        let schema = vec![
+            ("password", "string", Value::Str(String::new())),
+            ("port", "int", Value::int(1)),
+        ];
+        let said = |key: &str, value: Value| {
+            let given = [(key.to_string(), value)].into_iter().collect();
+            apply_options(&schema, &given, "services.mqtt", &mut Vec::new()).unwrap_err()
+        };
+        assert_eq!(
+            said("password", Value::int(4711)),
+            "services.mqtt.password: expected string, got int"
+        );
+        assert_eq!(
+            said("port", Value::Str("4711".into())),
+            "services.mqtt.port: expected int, got '4711'"
+        );
     }
 
     #[test]

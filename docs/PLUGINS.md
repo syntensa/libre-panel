@@ -276,6 +276,7 @@ do. Their names cannot be used by a plugin.
 | `notices` | messages for the volume, a new track, the microphone muted, an appointment soon, sensors that cross a limit and a panel that restarted |
 | `timer` | minutes counted down, focus and break in turn, started by a keyboard shortcut or in the app |
 | `power` | the watts the PC draws and the energy of today and of the month, with what it costs |
+| `mqtt` | sends this PC's readings to an MQTT broker, where Home Assistant finds them by itself |
 | `game` | game mode: finds the game you play (a list of programs, Steam's library) and switches the mode with an entrance, and back |
 | `autopilot` | picks the theme by rules: music, microphone, load, program, time of day |
 | `devices` | messages for drives, USB devices and controllers that come and go, a full drive and a hot SSD (Windows) |

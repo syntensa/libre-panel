@@ -2038,13 +2038,14 @@ Each stage ends with its pieces checked against the Python app as above, pushed 
 - [x] MQTT (sensors/mqtt.py, lp-sensors' mqtt): a client of its own for MQTT 3.1.1 as the
       Python app's (paho) speaks it: a clean session, the user's name, the topics subscribed
       at quality 0, a ping every minute, another try after 1 to 60 seconds; through TLS with
-      the system's certificates where `tls` is set (lp-net's stream; compiled, not yet run
-      against a broker). A message as a number, a text or a JSON object taken apart, with
+      the system's certificates where `tls` is set (lp-net's stream; run against Mosquitto
+      2.0.18, both ways). A message as a number, a text or a JSON object taken apart, with
       the unit of the first pattern that matches. 3000 messages and 3000 pairs of pattern and
       topic compared with Python; the app talks to a broker of the test's own. A broker
       that is not there is said once (Python says nothing). Beyond Python: more brokers at
       once (`[[sensors.mqtt.brokers]]`), each on a connection of its own, and a `prefix` that
-      keeps a broker's readings apart (two of the test's own brokers)
+      keeps a broker's readings apart (two of the test's own brokers); and the way out, this
+      PC's readings to a broker and to Home Assistant (lp-services' mqtt, over the same client)
 - [x] Dell's fans (sensors/dell.py, lp-sensors' dell): Dell Command | Monitor's numeric
       sensors (CIM_NumericSensor in `root\dcim\sysman`) as fan.dell.* in RPM and
       temp.dell.* in °C, each reading scaled by its UnitModifier, its name made a key and

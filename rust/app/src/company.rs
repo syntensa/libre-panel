@@ -218,6 +218,21 @@ impl Company {
         done
     }
 
+    /// The computer goes to sleep: the services hear of it, unless one is being started or
+    /// stopped just then (the computer would not wait for it either).
+    pub fn sleep(&self) {
+        if let Ok(mut manager) = self.manager.try_lock() {
+            manager.sleep(true);
+        }
+    }
+
+    /// The computer woke.
+    pub fn wake(&self) {
+        if let Ok(mut manager) = self.manager.lock() {
+            manager.sleep(false);
+        }
+    }
+
     /// Every service stopped, the last started first.
     pub fn stop_services(&self) {
         if let Ok(mut manager) = self.manager.lock() {

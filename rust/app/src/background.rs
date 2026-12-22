@@ -1133,6 +1133,19 @@ impl BackgroundApp {
         lp_services::host::ServiceHost::new(&self.company.host, "editor").notify(toast)
     }
 
+    /// The computer goes to sleep: the services hear of it first (their word takes no time),
+    /// then the panel's loop stops (PanelService::sleep: whether it did).
+    pub fn sleep(&self) -> bool {
+        self.company.sleep();
+        self.panel.sleep()
+    }
+
+    /// The computer woke (PanelService::wake: whether the panel's loop starts again).
+    pub fn wake(&self) -> bool {
+        self.company.wake();
+        self.panel.wake()
+    }
+
     pub fn snapshot(&self) -> Dict {
         let mut told = Dict::default();
         told.insert("panel".into(), Value::Dict(self.panel.state()));
@@ -1168,12 +1181,12 @@ impl BackgroundApp {
                     ("pause", _) => app.panel.pause(),
                     ("resume", _) => app.panel.resume(),
                     ("sleep", _) => {
-                        if app.panel.sleep() {
+                        if app.sleep() {
                             say("the computer went to sleep; the panel stopped until it wakes");
                         }
                     }
                     ("wake", _) => {
-                        if app.panel.wake() {
+                        if app.wake() {
                             say("the computer woke; the panel starts again");
                         }
                     }

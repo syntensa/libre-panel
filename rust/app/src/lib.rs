@@ -859,7 +859,7 @@ fn follow_session(
     let say = |message: &str| logs::log(logs::Level::Info, "libre_panel.tray", message);
     let asleep = std::sync::Arc::clone(app);
     let sleeps = Box::new(move || {
-        if asleep.panel.sleep() {
+        if asleep.sleep() {
             say("the computer went to sleep; the panel stopped until it wakes");
         }
     });
@@ -868,7 +868,7 @@ fn follow_session(
         let quitting = awake
             .quit_requested
             .load(std::sync::atomic::Ordering::Relaxed);
-        if !quitting && awake.panel.wake() {
+        if !quitting && awake.wake() {
             say("the computer woke; the panel starts again");
         }
     });

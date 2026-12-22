@@ -591,6 +591,10 @@ every start.
   Home Assistant, MQTT, a JSON address, a UPS's upsd. The ping connects to 1.1.1.1 (or the
   hosts you set) while a theme shows it, and a cover that a player names by a web
   address is loaded from there.
+- **Readings to MQTT / Home Assistant** are off until you switch them on. Then this PC's
+  temperatures, loads, fans and the game's frame rate go to your own broker, under the computer's
+  name; no title, game or address unless you add it
+  ([what exactly](docs/CONFIGURATION.md#readings-to-mqtt-and-home-assistant)).
 - **The optional services** keep what they learn on this PC: the memory and the round report
   in a SQLite file you can open or delete; the cooling analysis reads FanControl's
   configuration and never writes it. No track title, window title or file name is read.

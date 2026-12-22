@@ -4285,10 +4285,10 @@ def test_settings_services(app_url, isolated_home):
     with browser_page(app_url, "settings/services") as page:
         page.wait_for_selector(".settings-card.service")
         cards = page.locator(".settings-card.service")
-        # (the light ring of Lian Li's screen among them)
+        # (the light ring of Lian Li's screen and the readings to a broker among them)
         assert [cards.nth(i).get_attribute("data-service") for i in range(cards.count())] == [
             "game", "memory", "notices", "autopilot", "devices", "cooling", "downloads", "timer",
-            "power", "agents", *(["lightring"]), "waveshare",
+            "power", "mqtt", "agents", *(["lightring"]), "waveshare",
         ]  # fmt: skip
         assert page.locator("[role='switch'][aria-checked='true']").count() == 0  # off until asked
         game = page.locator("[data-service='game']")
@@ -4405,6 +4405,48 @@ def test_the_timer_is_started_and_set_back_from_its_card(isolated_home):
         card.get_by_role("button", name="Back to the start").click()
         assert wait_for(lambda: not runs())
         assert wait_for(lambda: app.reading("timer.text") == "25:00")
+
+
+def test_settings_the_readings_to_a_broker(isolated_home):
+    """The card says what is missing, then how the connection is; the password is saved without
+    the page ever being given it, and taken out again."""
+    from test_rust_mqtt_out import broker
+
+    with (
+        broker() as home,
+        settings_app(isolated_home) as (app, url),
+        browser_page(url, "settings/services") as page,
+    ):
+        card = page.locator("[data-service='mqtt']")
+        expect(card).to_contain_text("to your own MQTT broker")
+        card.get_by_role("switch", name="Readings to MQTT / Home Assistant", exact=True).click()
+        assert wait_for(lambda: app.services().get("mqtt") == "running")
+        status = card.locator(".mqtt-status")
+        expect(status).to_have_text("Give the broker's name or address in the options below.")
+        card.locator(".settings-disclosure").click()
+        expect(card.locator("[data-option='readings'] .list-items li").first).to_have_text(
+            "cpu.load"
+        )
+        options = lambda: settings_config().services.options.get("mqtt", {})  # noqa: E731
+        port = card.locator("[data-option='port'] input")
+        port.fill(str(home.port))
+        port.press("Enter")
+        waits_for(page, lambda: options().get("port") == home.port)
+        secret = card.locator("[data-option='password']")
+        secret.locator("input[type='password']").fill("Zebra-77")
+        secret.get_by_role("button", name="Save").click()
+        expect(secret).to_contain_text("A password is saved.")
+        waits_for(page, lambda: options().get("password") == "Zebra-77")
+        host = card.locator("[data-option='host'] input")
+        host.fill("127.0.0.1")
+        host.press("Enter")
+        expect(status).to_contain_text(f"Connected to 127.0.0.1:{home.port}", timeout=20000)
+        assert "Zebra-77" not in page.content()
+        assert page.evaluate("JSON.stringify([...document.querySelectorAll('input')]"
+                             ".map((input) => input.value))").count("Zebra") == 0  # fmt: skip
+        secret.get_by_role("button", name="Remove").click()
+        expect(secret.locator("input[type='password']")).to_have_value("")
+        waits_for(page, lambda: "password" not in options())
 
 
 @pytest.fixture

@@ -72,6 +72,10 @@ export const SERVICES = {
     title: () => t("Power use"),
     hint: () => t("The watts the PC draws, from the sensors of the processor and the graphics card, and the energy of today and of the month with what it costs."),
   },
+  mqtt: {
+    title: () => t("Readings to MQTT / Home Assistant"),
+    hint: () => t("Sends this PC's temperatures, loads, fans and the game's frame rate to your own MQTT broker, where Home Assistant finds them by itself. Never what plays, the game's name, addresses, calendars or messages, unless you add them."),
+  },
   lightring: {
     title: () => t("Light ring (Lian Li Universal Screen)"),
     hint: () => t("The 60 LEDs round the Lian Li Universal Screen 8.8″: one colour, breathing, a rainbow, a light running round, or the colour of a reading. Only one program can have the ring: close L-Connect while it runs."),
@@ -224,6 +228,32 @@ const OPTIONS = {
   "power.rest_w": { label: () => t("The rest of the PC"), hint: () => t("Mainboard, drives, fans and what the power supply loses, in watts: some 40 to 80."), unit: "W", min: 0, max: 2000 },
   "power.price": { label: () => t("Price of a kWh"), hint: () => t("0: no cost."), min: 0, max: 100, step: 0.01 },
   "power.currency": { label: () => t("Currency") },
+  "mqtt.host": {
+    label: () => t("Broker"),
+    hint: () => t("Its name or address, such as homeassistant.local or 192.168.1.10. Empty: the broker of [sensors.mqtt] in config.toml, with its port, name, password and TLS."),
+  },
+  "mqtt.port": { label: () => t("Port"), hint: () => t("1883, or 8883 with TLS."), min: 1, max: 65535 },
+  "mqtt.username": { label: () => t("User name"), hint: () => t("Only if the broker wants one.") },
+  "mqtt.password": {
+    label: () => t("Password"),
+    hint: () => t("It stays in config.toml on this computer and goes only to the broker, without TLS in the clear."),
+    secret: true,
+  },
+  "mqtt.tls": { label: () => t("Encrypted (TLS)"), hint: () => t("Checked against the certificates the system trusts.") },
+  "mqtt.prefix": {
+    label: () => t("Beginning of the topics"),
+    hint: () => t("Empty: libre-panel/ and this computer's name. Two PCs on one broker need two of them."),
+  },
+  "mqtt.readings": {
+    label: () => t("Readings that are sent"),
+    hint: () => t("A sensor such as ups.charge or a pattern such as game.*. A pattern takes numbers alone; a text (game.name) goes only if you write its whole name. What you add is read for this even while no screen shows it: with game.* PresentMon runs all the time."),
+  },
+  "mqtt.every_s": { label: () => t("Send the readings every"), hint: () => t("Only when something changed, and once a minute."), unit: "s", min: 2, max: 3600 },
+  "mqtt.discovery": {
+    label: () => t("Tell Home Assistant of the readings"),
+    hint: () => t("Each becomes a sensor of a device with this computer's name. Off: Home Assistant forgets them again."),
+  },
+  "mqtt.discovery_prefix": { label: () => t("Home Assistant's discovery topic"), hint: () => t("homeassistant, unless you changed it there.") },
   "lightring.mode": {
     label: () => t("What the ring shows"),
     choices: () => [
@@ -331,7 +361,55 @@ function ListField({ value, onChange, label, numbers }) {
 
 // -- one option ---------------------------------------------------------------------------------
 
-function OptionRow({ service, option, given }) {
+/** A password: whether one is saved (never the password itself: the page is not given it), a
+ * field to give one or another, and a way to take it out. */
+function SecretField({ label, saved, onSave }) {
+  const [editing, setEditing] = useState(!saved);
+  const [given, setGiven] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setEditing(!saved), [saved]);
+  const save = async () => {
+    if (!given || busy) return;
+    setBusy(true);
+    const ok = await onSave(given);
+    setBusy(false);
+    if (ok) {
+      setGiven("");
+      setEditing(false);
+    }
+  };
+  if (!editing) {
+    return html`<div class="key-saved">
+      <span>${t("A password is saved.")}</span>
+      <button type="button" class="link-btn" onClick=${() => setEditing(true)}>${t("Replace")}</button>
+      <button type="button" class="link-btn" onClick=${() => onSave(null)}>${t("Remove")}</button>
+    </div>`;
+  }
+  return html`<form
+    class="place-search"
+    onSubmit=${(event) => {
+      event.preventDefault();
+      save();
+    }}
+  >
+    <input
+      type="password"
+      class="input"
+      aria-label=${label}
+      value=${given}
+      maxlength="500"
+      autocomplete="off"
+      spellcheck="false"
+      onInput=${(event) => setGiven(event.currentTarget.value)}
+    />
+    <button type="submit" class="btn" disabled=${busy || !given}>${t("Save")}</button>
+    ${saved
+      ? html`<button type="button" class="link-btn" onClick=${() => (setGiven(""), setEditing(false))}>${t("Cancel")}</button>`
+      : null}
+  </form>`;
+}
+
+function OptionRow({ service, option, given, saved }) {
   const themes = useStore((s) => s.themes);
   const meta = OPTIONS[`${service}.${option.key}`] || {};
   const name = `services.${service}.${option.key}`;
@@ -352,6 +430,7 @@ function OptionRow({ service, option, given }) {
   >
     ${control}
   <//>`;
+  if (meta.secret) return row(html`<${SecretField} label=${label} saved=${Boolean(saved)} onSave=${save} />`, true);
   if (option.type === "bool") {
     return row(html`<${Toggle} label=${label} checked=${value === true} onChange=${save} />`);
   }
@@ -474,6 +553,19 @@ function WaveshareStatus({ summary }) {
   return html`<${Status}>${t("Looking for the display …")}<//>`;
 }
 
+/** What the service that sends the readings says of the broker (rust/services/src/mqtt.rs,
+ * summary()). */
+function MqttStatus({ summary }) {
+  const { state, broker, reason, readings, topic } = summary;
+  if (state === "connected") {
+    return html`<${Status} tone="ok">${t("Connected to {broker}: {count} readings on {topic}", { broker, count: readings, topic })}<//>`;
+  }
+  if (state === "no-broker") return html`<${Status} tone="warn">${t("Give the broker's name or address in the options below.")}<//>`;
+  if (state === "refused") return html`<${Status} tone="error">${t("The broker {broker} refuses the user name or the password.", { broker })}<//>`;
+  if (state === "failed") return html`<${Status} tone="warn">${t("No connection to {broker}: {reason}", { broker, reason })}<//>`;
+  return html`<${Status}>${t("Connecting to {broker} …", { broker })}<//>`;
+}
+
 /** The timer's buttons: start or pause it and set it back, as its keyboard shortcuts do. */
 function TimerButtons() {
   const press = (action) => control.shortcut(action).catch(toastError);
@@ -527,6 +619,9 @@ function ServiceCard({ service, config, row, loaded, background }) {
     ${service.name === "lightring" && enabled && row?.summary
       ? html`<div class="settings-row lightring-status"><${LightringStatus} summary=${row.summary} /></div>`
       : null}
+    ${service.name === "mqtt" && enabled && row?.summary
+      ? html`<div class="settings-row mqtt-status"><${MqttStatus} summary=${row.summary} /></div>`
+      : null}
     ${service.name === "game" ? html`<${GameScreen} running=${row?.summary?.game || ""} />` : null}
     ${service.name === "timer" && enabled && background && row?.state === "running" ? html`<${TimerButtons} />` : null}
     ${service.name === "agents" && enabled ? html`<${AgentsSetup} />` : null}
@@ -538,7 +633,7 @@ function ServiceCard({ service, config, row, loaded, background }) {
           ${open
             ? html`<div id=${`${id}-options`} class="settings-disclosure-body">
                 ${service.options.map(
-                  (option) => html`<${OptionRow} key=${option.key} service=${service.name} option=${option} given=${given[option.key]} />`,
+                  (option) => html`<${OptionRow} key=${option.key} service=${service.name} option=${option} given=${given[option.key]} saved=${given[`${option.key}_set`]} />`,
                 )}
               </div>`
             : null}`

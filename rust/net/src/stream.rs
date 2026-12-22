@@ -75,6 +75,12 @@ impl Stream {
         self.socket().set_read_timeout(Some(wait))
     }
 
+    /// Whether a read gives up at once where nothing came (WouldBlock); the bytes out are
+    /// waited for as ever once this is off again.
+    pub fn set_nonblocking(&self, on: bool) -> std::io::Result<()> {
+        self.socket().set_nonblocking(on)
+    }
+
     /// Ends the connection, both ways.
     pub fn close(&mut self) {
         if let Stream::Tls(stream) = self {

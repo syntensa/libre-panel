@@ -12,6 +12,7 @@ use lp_config::{Config, DeviceConfig};
 use lp_devices::models::PanelModel;
 use lp_py::toml::{Table, Toml};
 use lp_py::{repr, Dict, Value};
+use lp_services::manager::SECRETS;
 use num_bigint::BigInt;
 
 use crate::background::BackgroundApp;
@@ -20,7 +21,7 @@ use crate::sensors::value_of;
 pub const PROJECT_URL: &str = "https://github.com/syntensa/libre-panel";
 const MAX_NOTICE: usize = 200_000;
 /// The built-in services in the order the app lists them; plugins' come after them.
-const SERVICE_ORDER: [&str; 12] = [
+const SERVICE_ORDER: [&str; 13] = [
     "game",
     "memory",
     "notices",
@@ -30,6 +31,7 @@ const SERVICE_ORDER: [&str; 12] = [
     "downloads",
     "timer",
     "power",
+    "mqtt",
     "agents",
     "lightring",
     "waveshare",
@@ -632,7 +634,14 @@ impl Settings<'_> {
                 let kept = table
                     .iter()
                     .filter(|(key, _)| !GONE.contains(&format!("services.{name}.{key}").as_str()))
-                    .map(|(key, value)| (key.clone(), plain(&value_of(value))))
+                    .map(|(key, value)| {
+                        let value = value_of(value);
+                        // (whether there is a password, not the password)
+                        match SECRETS.contains(&format!("services.{name}.{key}").as_str()) {
+                            true => (format!("{key}_set"), Value::Bool(value.truthy())),
+                            false => (key.clone(), plain(&value)),
+                        }
+                    })
                     .collect();
                 (name.clone(), Value::Dict(kept))
             })

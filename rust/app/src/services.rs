@@ -27,6 +27,7 @@ pub fn parts() -> IndexMap<&'static str, Part> {
     parts.insert("game", lp_services::game::part());
     parts.insert("lightring", lp_services::lightring::part());
     parts.insert("memory", lp_services::memory::part());
+    parts.insert("mqtt", lp_services::mqtt::part());
     parts.insert("notices", lp_services::notices::part());
     parts.insert("power", lp_services::power::part());
     parts.insert("timer", lp_services::timer::part());
@@ -167,10 +168,34 @@ impl Service for Script {
     }
 }
 
+/// `[services.mqtt]` with its broker: where it names none, the first of `[sensors.mqtt]`, with
+/// its port, name, password and TLS, so that who reads MQTT already only switches it on. A name
+/// or a password of digits is a text, as `[sensors.mqtt]` takes it.
+fn mqtt_options(config: &lp_config::Config, mut options: Dict) -> Dict {
+    for key in ["username", "password"] {
+        if let Some(value @ Value::Int(_)) = options.get(key) {
+            let text = Value::Str(value.str());
+            options.insert(key.into(), text);
+        }
+    }
+    let host = options.get("host").and_then(Value::as_str).unwrap_or("");
+    if !lp_py::strip(host).is_empty() {
+        return options;
+    }
+    if let Some(broker) = crate::sensors::first_broker(config) {
+        options.insert("host".into(), Value::Str(broker.host));
+        options.insert("port".into(), Value::int(i64::from(broker.port)));
+        options.insert("username".into(), Value::Str(broker.username));
+        options.insert("password".into(), Value::Str(broker.password));
+        options.insert("tls".into(), Value::Bool(broker.tls));
+    }
+    options
+}
+
 /// config.toml's tables of the services as the services take them.
 pub fn options_of(config: &lp_config::Config) -> IndexMap<String, Dict> {
     let tables = config.services.options.iter();
-    tables
+    let mut options: IndexMap<String, Dict> = tables
         .map(|(name, table)| {
             let options = table
                 .iter()
@@ -178,5 +203,57 @@ pub fn options_of(config: &lp_config::Config) -> IndexMap<String, Dict> {
                 .collect();
             (name.clone(), options)
         })
-        .collect()
+        .collect();
+    if config.services.enabled.iter().any(|name| name == "mqtt") {
+        let given = options.shift_remove("mqtt").unwrap_or_default();
+        options.insert("mqtt".into(), mqtt_options(config, given));
+    }
+    options
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mqtt_of(text: &str) -> Option<Dict> {
+        let table = lp_py::toml::loads(text).unwrap();
+        let config = lp_config::parse_config(&table, None, "linux").unwrap();
+        options_of(&config).get("mqtt").cloned()
+    }
+
+    #[test]
+    fn the_readings_go_to_the_broker_that_is_read_unless_another_is_named() {
+        let reads = "[services]\nenabled = [\"mqtt\"]\n[sensors.mqtt]\nhost = \"10.0.0.2\"\n\
+                     port = 8883\nusername = \"ada\"\npassword = 4711\ntls = true\n";
+        let got = |options: &Dict, key: &str| options.get(key).cloned().unwrap_or(Value::None);
+        let text = |text: &str| Value::Str(text.into());
+        let theirs = mqtt_of(reads).unwrap();
+        assert_eq!(got(&theirs, "host"), text("10.0.0.2"));
+        assert_eq!(got(&theirs, "port"), Value::int(8883));
+        assert_eq!(got(&theirs, "username"), text("ada"));
+        assert_eq!(got(&theirs, "password"), text("4711"));
+        assert_eq!(got(&theirs, "tls"), Value::Bool(true));
+
+        // (one named by the service: nothing of the other; its digits a text all the same)
+        let own = "[services.mqtt]\nhost = \"home\"\npassword = 12\nevery_s = 5\n";
+        let own = mqtt_of(&format!("{reads}{own}")).unwrap();
+        assert_eq!(got(&own, "host"), text("home"));
+        assert_eq!(got(&own, "password"), text("12"));
+        assert!(!own.contains_key("username") && !own.contains_key("tls"));
+
+        // the first of several; none where [sensors.mqtt] names none, or is wrong
+        let of = |sensors: &str| {
+            let text = format!("[services]\nenabled = [\"mqtt\"]\n{sensors}");
+            got(&mqtt_of(&text).unwrap(), "host")
+        };
+        let listed = "[[sensors.mqtt.brokers]]\nhost = \"nas\"\n\
+                      [[sensors.mqtt.brokers]]\nhost = \"vps\"\n";
+        assert_eq!(of(listed), text("nas"));
+        assert_eq!(of("[sensors.mqtt]\ntopics = [\"a\"]\n"), text("localhost"));
+        assert_eq!(of("[sensors.mqtt]\nunits = { }\n"), Value::None);
+        assert_eq!(of("[sensors.mqtt]\nhost = \"x\"\nport = []\n"), Value::None);
+        assert_eq!(of(""), Value::None);
+        // (the service off: its options as they are written, no broker's in them)
+        assert_eq!(mqtt_of("[sensors.mqtt]\nhost = \"10.0.0.2\"\n"), None);
+    }
 }

@@ -24,6 +24,7 @@ pub mod machine;
 pub mod manager;
 pub mod memory;
 pub mod memory_store;
+pub mod mqtt;
 pub mod notices;
 pub mod paths;
 pub mod power;

@@ -1044,6 +1044,9 @@ tls = true
 topics = ["nas/#"]
 ```
 
+This PC's own readings go the other way, to a broker and to Home Assistant, with the
+[`mqtt` service](#readings-to-mqtt-and-home-assistant).
+
 Agents others have written put what a machine does onto MQTT:
 [macos-mqtt-monitor](https://github.com/wwdaher/macos-mqtt-monitor) for a Mac and
 [synology-mqtt-monitor](https://github.com/wwdaher/synology-mqtt-monitor) for a Synology NAS,
@@ -1528,6 +1531,91 @@ are made of `cpu.power` and `gpu.power` (as they are unless `sensors` names othe
 start from what it recorded of today and of this month where that is more, as *Status →
 History* adds them up: so "this month" is the month from its first day, also for the time
 the count did not run.
+
+### Readings to MQTT and Home Assistant
+
+The other way round from the [MQTT source](#more-sensor-sources): this PC's readings go to your
+own MQTT broker, and Home Assistant finds them there by itself, with no other agent on the PC.
+Off until you switch it on, in *Settings → Game mode and more → Readings to MQTT / Home
+Assistant* or here:
+
+```toml
+[services]
+enabled = ["mqtt"]
+
+[services.mqtt]
+host = "homeassistant.local"   # the broker; left out: the first of [sensors.mqtt]
+port = 1883            # with TLS mostly 8883
+username = "libre-panel"       # only where the broker wants one
+password = "..."
+tls = false            # true: checked against the certificates the system trusts
+prefix = ""            # the topics' beginning; "": libre-panel/ and this computer's name
+every_s = 10           # 2 to 3600
+discovery = true       # tell Home Assistant of each reading
+discovery_prefix = "homeassistant"
+# readings = ["cpu.load", "cpu.temp", "gpu*", "ups.*"]  # instead of the ones below
+```
+
+If you read MQTT already, `enabled = ["mqtt"]` is all it takes: without a `host` the first
+broker of `[sensors.mqtt]` is used, with its port, name, password and TLS.
+
+**What is sent**: numbers that say how the PC is doing, and nothing else unless you add it.
+
+| | `readings` by itself |
+|---|---|
+| processor | `cpu.load`, `cpu.temp`, `cpu.power`, `cpu.freq` |
+| graphics cards | `gpu*` (`gpu.load`, `gpu.temp`, `gpu.mem.used` … and `gpu2.*` of a second card) |
+| memory and drives | `mem.*`, `disk.*` |
+| network | `net.down`, `net.up` |
+| temperatures and fans | `temp.*`, `fan.*` |
+| power and battery | `power.*` (the [power use](#power-use) service, where it runs), `battery.*` |
+| the game | `game.fps`, `game.frametime` |
+
+**What is not**: what plays, the game's name, IP addresses, the calendar, the weather and its
+place, notices, AI activity, the names of programs. A pattern takes **numbers alone**; a text
+goes out only if you write its whole key (`game.name`, `cpu.name`). What came in from a broker
+(`mqtt.*`) or from Home Assistant (`ha.*`) is never sent, whatever the list says: it would go
+round in circles. The computer's name is in the topics and is the device's name in Home
+Assistant; `prefix` changes the topics. The broker and whoever may read it sees all of this,
+and without `tls` so does your network, the password too.
+
+**Choosing readings**: `readings` takes keys (`libre-panel sensors` lists them) and patterns
+(`cpu.core.*`, `ups.*`, `net.today.*`). A list replaces the one above, so keep of it what you
+want; in Settings you take out and add one by one. At most 200 readings are sent. What you add
+is read for this service even while no theme shows it, and costs what it costs then: `game.*`
+keeps [PresentMon](#more-sensor-sources) running on Windows, `net.ping` makes its connections.
+The list above starts nothing: the game's frame rate goes out while the game mode, the memory
+or a theme reads it anyway. On Windows the processor and the first graphics card are read each
+second for this, other sensors that nobody shows once a minute; name one (`fan.lpc.*`) to have
+it as often. A hard drive that sleeps is not woken for its temperature, unless you add
+`temp.drivetemp.*`.
+
+**On the broker**, every message retained:
+
+| Topic | |
+|---|---|
+| `libre-panel/<computer>/state` | one JSON object, `{"cpu.temp": 61, "gpu.load": 98, "game.fps": null}`: rounded as the panel shows them, `null` for one that is not there now. Every `every_s` seconds if something changed, and once a minute in any case |
+| `libre-panel/<computer>/status` | `online`, or `offline` once Libre Panel quits, the service is switched off, the PC sleeps or the panel has been paused for some two minutes; the broker says it by itself when the PC is gone without a word |
+| `homeassistant/sensor/libre-panel-<computer>/<reading>/config` | what Home Assistant makes a sensor of (`discovery`) |
+
+**In Home Assistant** (with its MQTT integration set up on the same broker) a device with the
+computer's name appears under *Settings → Devices & services → MQTT*, with a sensor for each
+reading: its unit, its history and *unavailable* while the PC is off. A new reading (a second
+graphics card, a pattern you added) appears when it first has a value, one you take out of the
+list leaves again. A sensor of a part that is gone stays as *unknown*: delete the device in Home
+Assistant and press *Restart* on the service's card, and it comes back with what there is now.
+Two PCs of the same name on one broker need a `prefix` each.
+
+**Taking it away again**: switch off *Tell Home Assistant of the readings*
+(`discovery = false`) while the service still runs, and the device leaves Home Assistant; then
+switch the service off. Switched off at once, its sensors stay there as *unavailable*, until
+you delete the device in Home Assistant. The last `state` stays on the broker until something
+empties it (`mosquitto_pub -h <broker> -r -n -t libre-panel/<computer>/state`). After a change
+of the broker, what the old one holds is yours to delete.
+
+The card in Settings says whether the broker answers, or why not; the log says it once. The
+password stays in config.toml: the app's pages are only told whether there is one, and neither
+the log nor a report has it (a [backup](#backup) does: it holds config.toml).
 
 ### Waveshare USB monitor (experimental)
 

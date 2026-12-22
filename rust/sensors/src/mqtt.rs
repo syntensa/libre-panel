@@ -13,6 +13,9 @@
 //! The broker is spoken to here as the Python app's client (paho) speaks to it: MQTT 3.1.1,
 //! a clean session, the topics subscribed at quality 0, a ping every minute, and after a
 //! lost connection another try after 1, 2, 4 ... 60 seconds.
+//!
+//! The connection itself ([`Link`]) and the tries ([`keep`]) also serve the way out: the
+//! service that sends this computer's readings to a broker (lp-services' mqtt).
 
 use std::io::{Read, Write};
 use std::sync::{Arc, Condvar, Mutex};
@@ -226,16 +229,37 @@ fn packet(first: u8, body: &[u8]) -> Vec<u8> {
 
 /// CONNECT: MQTT 3.1.1, a clean session, a ping expected every `KEEPALIVE_S` seconds.
 pub fn connect_packet(client: &str, username: &str, password: &str) -> Vec<u8> {
+    connect_with_will(client, username, password, None)
+}
+
+/// What the broker says for this computer where the connection ends without a goodbye: a
+/// topic and its message, kept for who comes later (retained).
+pub type Will<'a> = (&'a str, &'a str);
+
+/// CONNECT with a last will (none: as `connect_packet`).
+pub fn connect_with_will(
+    client: &str,
+    username: &str,
+    password: &str,
+    will: Option<Will>,
+) -> Vec<u8> {
     let mut body = Vec::new();
     text_field(&mut body, b"MQTT");
     body.push(4); // the protocol's level: 3.1.1
     let mut flags = 0x02; // a clean session
+    if will.is_some() {
+        flags |= 0x04 | 0x20; // a will, at quality 0, retained
+    }
     if !username.is_empty() {
         flags |= 0x80 | 0x40; // (paho sends the password with the name, empty or not)
     }
     body.push(flags);
     body.extend(KEEPALIVE_S.to_be_bytes());
     text_field(&mut body, client.as_bytes());
+    if let Some((topic, message)) = will {
+        text_field(&mut body, topic.as_bytes());
+        text_field(&mut body, message.as_bytes());
+    }
     if !username.is_empty() {
         text_field(&mut body, username.as_bytes());
         text_field(&mut body, password.as_bytes());
@@ -249,6 +273,15 @@ pub fn subscribe_packet(id: u16, topic: &str) -> Vec<u8> {
     text_field(&mut body, topic.as_bytes());
     body.push(0);
     packet(0x82, &body)
+}
+
+/// PUBLISH at quality 0, retained where `retain` says so (an empty retained message clears
+/// the topic on the broker).
+pub fn publish_packet(topic: &str, payload: &[u8], retain: bool) -> Vec<u8> {
+    let mut body = Vec::with_capacity(2 + topic.len() + payload.len());
+    text_field(&mut body, topic.as_bytes());
+    body.extend(payload);
+    packet(0x30 | u8::from(retain), &body)
 }
 
 /// What the broker sent.
@@ -343,6 +376,137 @@ impl Default for Options {
     }
 }
 
+/// A connection to a broker, both ways: what is read (`MqttSource`) and what is sent
+/// (lp-services' mqtt) talk through one.
+pub struct Link {
+    stream: Stream,
+    /// what came and is no whole packet yet
+    data: Vec<u8>,
+    /// when it was last pinged, and when it last said anything
+    pinged: Instant,
+    heard: Instant,
+}
+
+/// how long a ping may wait, and a broker be silent
+const KEEPALIVE: Duration = Duration::from_secs(KEEPALIVE_S as u64);
+
+impl Link {
+    /// Opens the connection and says CONNECT; the answer comes as the first of `receive`.
+    pub fn open(options: &Options, client: &str, will: Option<Will>) -> Result<Link, String> {
+        let stream = Stream::connect(&options.host, options.port, options.tls, 10.0)
+            .map_err(|why| why.to_string())?;
+        let now = Instant::now();
+        let mut link = Link {
+            stream,
+            data: Vec::new(),
+            pinged: now,
+            heard: now,
+        };
+        let (username, password) = (&options.username, &options.password);
+        link.send(&connect_with_will(client, username, password, will))?;
+        (link.stream.set_read_timeout(0.5)).map_err(|why| why.to_string())?;
+        Ok(link)
+    }
+
+    pub fn send(&mut self, packet: &[u8]) -> Result<(), String> {
+        self.stream.write_all(packet).map_err(|why| why.to_string())
+    }
+
+    /// When the next ping is due.
+    pub fn next_ping(&self) -> Instant {
+        self.pinged + KEEPALIVE
+    }
+
+    /// PINGREQ once a minute; an error for a broker that says nothing any more.
+    pub fn keep_alive(&mut self) -> Result<(), String> {
+        if self.pinged.elapsed() >= KEEPALIVE {
+            self.ping()?;
+        }
+        if self.heard.elapsed() > KEEPALIVE + KEEPALIVE / 2 {
+            return Err("the broker is silent".into());
+        }
+        Ok(())
+    }
+
+    /// PINGREQ: the broker answers it after what was sent before it.
+    pub fn ping(&mut self) -> Result<(), String> {
+        self.pinged = Instant::now();
+        self.send(&[0xc0, 0])
+    }
+
+    /// The packets that came: waits half a second at most for the next bytes.
+    pub fn receive(&mut self) -> Result<Vec<Incoming>, String> {
+        self.read()?;
+        self.whole_packets()
+    }
+
+    /// The packets that came, without waiting for more.
+    pub fn arrived(&mut self) -> Result<Vec<Incoming>, String> {
+        let failed = |why: std::io::Error| why.to_string();
+        self.stream.set_nonblocking(true).map_err(failed)?;
+        let mut read = Ok(true);
+        while read == Ok(true) {
+            read = self.read();
+        }
+        self.stream.set_nonblocking(false).map_err(failed)?;
+        read?;
+        self.whole_packets()
+    }
+
+    /// One read; whether anything came.
+    fn read(&mut self) -> Result<bool, String> {
+        let mut buffer = [0u8; 4096];
+        match self.stream.read(&mut buffer) {
+            Ok(0) => Err("the broker closed the connection".into()),
+            Ok(count) => {
+                self.data.extend(&buffer[..count]);
+                self.heard = Instant::now();
+                Ok(true)
+            }
+            Err(why)
+                if matches!(
+                    why.kind(),
+                    std::io::ErrorKind::WouldBlock
+                        | std::io::ErrorKind::TimedOut
+                        | std::io::ErrorKind::Interrupted
+                ) =>
+            {
+                Ok(false)
+            }
+            Err(why) => Err(why.to_string()),
+        }
+    }
+
+    fn whole_packets(&mut self) -> Result<Vec<Incoming>, String> {
+        let mut found = Vec::new();
+        while let Some((incoming, used)) = parse_packet(&self.data)? {
+            self.data.drain(..used);
+            found.push(incoming);
+        }
+        Ok(found)
+    }
+
+    /// DISCONNECT: a goodbye, after which the broker does not say the will.
+    pub fn close(&mut self) {
+        let _ = self.send(&[0xe0, 0]);
+        self.stream.close();
+    }
+}
+
+/// Why a broker did not take the connection, by CONNACK's code.
+pub fn refusal(code: u8) -> String {
+    format!("the broker refused the connection ({code})")
+}
+
+/// Who holds a connection through its failures.
+pub trait Keeper {
+    /// A line for the log.
+    fn note(&self, text: String);
+    /// Waits so long, or until something else is to be done; whether the connection is to
+    /// end for good.
+    fn wait(&self, pause: Duration) -> bool;
+}
+
 #[derive(Default)]
 struct State {
     stop: bool,
@@ -392,12 +556,6 @@ impl Shared {
         self.state.lock().map(|state| state.stop).unwrap_or(true)
     }
 
-    fn note(&self, text: String) {
-        if let Ok(mut state) = self.state.lock() {
-            state.notes.push(text);
-        }
-    }
-
     fn settle(&self) {
         if let Ok(mut state) = self.state.lock() {
             state.settled = true;
@@ -406,69 +564,46 @@ impl Shared {
     }
 }
 
+impl Keeper for Shared {
+    fn note(&self, text: String) {
+        if let Ok(mut state) = self.state.lock() {
+            state.notes.push(text);
+        }
+    }
+
+    fn wait(&self, pause: Duration) -> bool {
+        self.settle();
+        let Ok(state) = self.state.lock() else {
+            return true;
+        };
+        self.changed
+            .wait_timeout_while(state, pause, |state| !state.stop)
+            .map(|(state, _)| state.stop)
+            .unwrap_or(true)
+    }
+}
+
 /// One connection to the broker, to its end: why it ended (none: asked to stop).
 fn session(shared: &Shared, options: &Options, client: &str) -> Result<(), String> {
-    let failed = |why: std::io::Error| why.to_string();
-    let mut stream = Stream::connect(&options.host, options.port, options.tls, 10.0)
-        .map_err(|why| why.to_string())?;
-    stream
-        .write_all(&connect_packet(
-            client,
-            &options.username,
-            &options.password,
-        ))
-        .map_err(failed)?;
-    stream.set_read_timeout(0.5).map_err(failed)?;
-    let keepalive = Duration::from_secs(u64::from(KEEPALIVE_S));
-    let mut sent = Instant::now();
-    let mut heard = Instant::now();
-    let mut data: Vec<u8> = Vec::new();
-    let mut buffer = [0u8; 4096];
+    let mut link = Link::open(options, client, None)?;
     let mut pending: Vec<Message> = Vec::new();
     loop {
         if shared.stopped() {
-            let _ = stream.write_all(&[0xe0, 0]); // DISCONNECT
-            stream.close();
+            link.close();
             return Ok(());
         }
-        if sent.elapsed() >= keepalive {
-            stream.write_all(&[0xc0, 0]).map_err(failed)?; // PINGREQ
-            sent = Instant::now();
-        }
-        if heard.elapsed() > keepalive + keepalive / 2 {
-            return Err("the broker is silent".into());
-        }
-        match stream.read(&mut buffer) {
-            Ok(0) => return Err("the broker closed the connection".into()),
-            Ok(count) => {
-                data.extend(&buffer[..count]);
-                heard = Instant::now();
-            }
-            Err(why)
-                if matches!(
-                    why.kind(),
-                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
-                ) => {}
-            Err(why) if why.kind() == std::io::ErrorKind::Interrupted => {}
-            Err(why) => return Err(why.to_string()),
-        }
+        link.keep_alive()?;
         let mut subscribed = false;
-        while let Some((incoming, used)) = parse_packet(&data)? {
-            data.drain(..used);
+        for incoming in link.receive()? {
             match incoming {
                 Incoming::Connected(0) => {
                     for (n, topic) in options.topics.iter().enumerate() {
                         let id = (n % 65535) as u16 + 1;
-                        stream
-                            .write_all(&subscribe_packet(id, topic))
-                            .map_err(failed)?;
+                        link.send(&subscribe_packet(id, topic))?;
                     }
-                    sent = Instant::now();
                     subscribed = true;
                 }
-                Incoming::Connected(code) => {
-                    return Err(format!("the broker refused the connection ({code})"));
-                }
+                Incoming::Connected(code) => return Err(refusal(code)),
                 Incoming::Message(topic, payload) => {
                     let found = if lp_py::strip(&String::from_utf8_lossy(&payload)).is_empty() {
                         None
@@ -510,7 +645,15 @@ fn port_hint(port: u16, tls: bool) -> &'static str {
     }
 }
 
-fn run(shared: &Shared, options: &Options) {
+/// A connection to the broker of `options` for as long as `keeper` wants one: `session` is one
+/// of them to its end (Ok: asked to end), given the name this computer goes by there. After a
+/// failure another try, 1, 2, 4 ... 60 seconds later; why it failed goes to the log once, until
+/// a connection held for a while.
+pub fn keep(
+    options: &Options,
+    keeper: &dyn Keeper,
+    session: &mut dyn FnMut(&str) -> Result<(), String>,
+) {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.subsec_nanos());
@@ -520,7 +663,7 @@ fn run(shared: &Shared, options: &Options) {
     let mut failed = false;
     loop {
         let began = Instant::now();
-        match session(shared, options, &client) {
+        match session(&client) {
             Ok(()) => return,
             Err(why) => {
                 if !failed {
@@ -529,35 +672,20 @@ fn run(shared: &Shared, options: &Options) {
                         name => name.to_string(),
                     };
                     let hint = port_hint(options.port, options.tls);
-                    shared.note(format!("MQTT: {place}: {why}{hint}"));
+                    keeper.note(format!("MQTT: {place}: {why}{hint}"));
                     failed = true;
                 }
             }
         }
-        shared.settle();
         if began.elapsed() > Duration::from_secs(120) {
             // (it held for a while: start anew, and say it again if it fails)
             delay = 1;
             failed = false;
         }
-        let Ok(mut state) = shared.state.lock() else {
+        if keeper.wait(Duration::from_secs(delay)) {
             return;
-        };
-        let until = Instant::now() + Duration::from_secs(delay);
+        }
         delay = (delay * 2).min(60);
-        while !state.stop {
-            let left = until.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                break;
-            }
-            state = match shared.changed.wait_timeout(state, left) {
-                Ok((state, _)) => state,
-                Err(_) => return,
-            };
-        }
-        if state.stop {
-            return;
-        }
     }
 }
 
@@ -587,7 +715,11 @@ impl MqttSource {
             let theirs = Arc::clone(&shared);
             thread = std::thread::Builder::new()
                 .name("sensors-mqtt".into())
-                .spawn(move || run(&theirs, &options))
+                .spawn(move || {
+                    keep(&options, &*theirs, &mut |client| {
+                        session(&theirs, &options, client)
+                    });
+                })
                 .ok();
         }
         MqttSource { shared, thread }
@@ -837,6 +969,22 @@ mod tests {
         for (port, tls) in [(1883, false), (8883, true), (8884, true), (1884, false)] {
             assert_eq!(port_hint(port, tls), "");
         }
+    }
+
+    #[test]
+    fn a_will_and_a_message_are_written_as_mqtt_has_them() {
+        let will = Some(("pc/status", "offline"));
+        let packet = connect_with_will("me", "ada", "pw", will);
+        let mut wanted = b"\x10\x2b\x00\x04MQTT\x04\xe6\x00\x3c\x00\x02me".to_vec();
+        wanted.extend(b"\x00\x09pc/status\x00\x07offline\x00\x03ada\x00\x02pw");
+        assert_eq!(packet, wanted);
+        assert_eq!(connect_packet("me", "", "")[9], 0x02); // (no will, no name)
+        assert_eq!(publish_packet("a/b", b"12", true), b"\x31\x07\x00\x03a/b12");
+        assert_eq!(publish_packet("a/b", b"", false), b"\x30\x05\x00\x03a/b");
+        let long = publish_packet("t", &[b'x'; 300], true);
+        assert_eq!(long[..3], [0x31, 0xaf, 0x02]); // (303 bytes, in two of seven bits)
+        let read = parse_packet(&long).unwrap().unwrap();
+        assert_eq!(read, (Incoming::Message("t".into(), vec![b'x'; 300]), 306));
     }
 
     #[test]
