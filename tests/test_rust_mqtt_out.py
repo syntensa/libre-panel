@@ -16,12 +16,26 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from test_rust_app import _asked, _libraries, _program, _run, draws
+from test_rust_app import _asked, _libraries, _program, _run
 from test_rust_server import WITH, _get, _post
 
 from libre_panel.datadir import DATA
 
-DEMO = 'theme = "slate"\nfps = 2\n[device]\ndriver = "virtual"\noutput = "panel.png"\n'
+DEMO = 'theme = "red"\nfps = 2\n[device]\ndriver = "virtual"\noutput = "panel.png"\n'
+# (a theme without a letter: what draws letters is not everywhere the tests run)
+RED = {"format": "libre-panel-theme/1", "name": "Red",
+       "display": {"model": "turing-5", "orientation": "landscape", "width": 800, "height": 480},
+       "palette": {"bg": "#DC1E1E"}, "font": "builtin:Barlow-Medium",
+       "background": {"color": "@bg", "image": None}, "refresh_ms": 1000,
+       "widgets": []}  # fmt: skip
+
+
+def settings(home: Path, config: str) -> None:
+    """config.toml of ``home``, and the theme it names."""
+    folder = home / "themes" / "red"
+    folder.mkdir(parents=True)
+    (folder / "theme.json").write_text(json.dumps(RED), encoding="utf-8")
+    (home / "config.toml").write_text(config, encoding="utf-8")
 
 
 class Broker:
@@ -102,7 +116,6 @@ def until(done: Callable[[], Any], seconds: float = 40.0) -> bool:
     return bool(done())
 
 
-@draws
 def test_the_app_sends_its_readings_until_it_sleeps_quits_or_is_told_not_to(
     tmp_path: Path,
 ) -> None:
@@ -112,11 +125,11 @@ def test_the_app_sends_its_readings_until_it_sleeps_quits_or_is_told_not_to(
     computer sleeps, as the service is switched off and as the app quits. The password is in no
     answer, no line and no file but config.toml."""
     with broker() as home:
-        (tmp_path / "config.toml").write_text(
+        settings(
+            tmp_path,
             f'{DEMO}[sensors]\nproviders = ["demo"]\n[sensors.mqtt]\nhost = "127.0.0.1"\n'
             f'port = {home.port}\nusername = "panel"\npassword = 80154362\ntopics = ["x/#"]\n'
             '[services]\nenabled = ["mqtt"]\n[services.mqtt]\nevery_s = 2\nprefix = "pcs/desk"\n',
-            encoding="utf-8",
         )
         env = {**os.environ, "LIBRE_PANEL_HOME": str(tmp_path), "LIBRE_PANEL_DATA": str(DATA),
                "LIBRE_PANEL_CONTROL": "stdin", "XDG_CONFIG_HOME": str(tmp_path / "xdg"),
@@ -236,29 +249,27 @@ def test_the_app_sends_its_readings_until_it_sleeps_quits_or_is_told_not_to(
         assert secret not in everywhere, secret
 
 
-@draws
 def test_switched_off_it_says_nothing_to_any_broker(tmp_path: Path) -> None:
     """A broker that is read (`[sensors.mqtt]`) hears nothing of this PC while the service is
     off, as it is by itself."""
     with broker() as home:
-        (tmp_path / "config.toml").write_text(
+        settings(
+            tmp_path,
             f'{DEMO}[sensors]\nproviders = ["demo"]\n[sensors.mqtt]\nhost = "127.0.0.1"\n'
             f'port = {home.port}\ntopics = ["x/#"]\n[services.mqtt]\nevery_s = 2\n',
-            encoding="utf-8",
         )
         done = _run(tmp_path, "run", "--frames", "6")
         assert done.returncode == 0, done.stderr
         assert home.heard == [] and "MQTT" not in done.stderr, (home.heard, done.stderr)
 
 
-@draws
 def test_a_password_that_is_no_text_is_not_said(tmp_path: Path) -> None:
     """A wrong value of the password is told by its kind, unlike another option's."""
     with broker() as home:
-        (tmp_path / "config.toml").write_text(
+        settings(
+            tmp_path,
             f'{DEMO}[sensors]\nproviders = ["demo"]\n[services]\nenabled = ["mqtt"]\n'
             f'[services.mqtt]\nhost = "127.0.0.1"\nport = {home.port}\npassword = [80154362]\n',
-            encoding="utf-8",
         )
         done = _run(tmp_path, "run", "--frames", "2")
         assert done.returncode == 0 and home.heard == [], done.stderr

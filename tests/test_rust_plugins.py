@@ -806,9 +806,14 @@ def test_a_plugin_sees_the_apps_readings_and_histories_in_every_frame(plugin_fol
         err = _drain(program.stderr)
         try:
             until = time.monotonic() + HOST_S
-            while time.monotonic() < until and not any(
-                seen["where"] == "frame" and seen["n"] >= 45 for seen in told()
-            ):
+            while time.monotonic() < until:
+                seen = told()
+                frames = [s for s in seen if s["where"] == "frame"]
+                samples = [s for s in seen if s["where"] == "sample"]
+                # (a service is handed the newest sample alone where it is slower than they
+                # come, as on a busy Windows: so many are waited for, not counted on)
+                if frames and frames[-1]["n"] >= 45 and len(samples) >= 20:
+                    break
                 time.sleep(0.1)
         finally:
             said = _ended(program, err)
