@@ -14,6 +14,10 @@
   log says so and game mode's theme shows. A second panel that follows the first shows the
   companion of that theme; one with a `game_theme` of its own keeps it for every game.
 
+**Changed**
+- **JONSBO's DS360 is verified** (#98): its owner's doctor report on 0.9.11 passed every check
+  at the panel's own size, both ways up, with no hidden edges.
+
 ## 0.9.11 — 2026-12-21
 
 Your own themes can be removed, and every graphics card has its readings (gpu2.*, gpu3.* ...).

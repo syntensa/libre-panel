@@ -28,7 +28,6 @@
     "It takes whole pictures, their pixels as they are. Its brightness goes into the picture: dimming darkens it. Close Myth.Cool while Libre Panel runs. When Libre Panel quits, the panel shows its own screen again.": "画像を丸ごと、ピクセルそのままで受け取ります。明るさは画像に反映されるため、減光すると画像が暗くなります。Libre Panelの実行中は、Myth.Coolを閉じてください。Libre Panelを終了すると、パネルは本来の画面に戻ります。",
     "Not yet seen on the hardware. Its three screens take their pictures one after the other, so what moves changes less often than on a single panel. No smooth motion.": "実機ではまだ確認されていません。3つの画面に画像を順番に送るため、動くものの更新は単独のパネルより間隔が空きます。なめらかな動きはありません。",
     "It takes whole JPEG pictures: no smooth motion, and fine detail may soften. It has no backlight control: dimming darkens the picture. When Libre Panel quits, the panel shows its own animation again.": "JPEG画像を丸ごと受け取るため、なめらかな動きはなく、細部がぼやけることがあります。バックライト制御はなく、減光すると画像自体が暗くなります。Libre Panelを終了すると、パネルは本来のアニメーションに戻ります。",
-    "It takes whole JPEG pictures: no smooth motion, and fine detail may soften. It has no backlight control: dimming darkens the picture.": "JPEG画像を丸ごと受け取るため、なめらかな動きはなく、細部がぼやけることがあります。バックライト制御はなく、減光すると画像自体が暗くなります。",
     "Context": "コンテキスト",
     "5 hours": "5時間",
     "AI activity": "AIの稼働状況",

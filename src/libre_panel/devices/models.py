@@ -875,6 +875,10 @@ _CONFIRMED: set[str] = {
     # interfaces had WinUSB: its owner's report (issue 82 on GitHub, 0.9.8); only its picture
     # stood a quarter turn anticlockwise, which its model turns
     "jonsbo-tx360",
+    # both test cards at its own size, no hidden edges, the picture dimmed, 110 pictures a
+    # second, closed and opened again: its owner's doctor report, every check passed (issue 98
+    # on GitHub, 0.9.11, Windows 11)
+    "jonsbo-ds360",
 }
 # What the panels whose drivers were written from other projects' notes cannot do (their
 # drivers say why); each begins with what all of them share: nobody has run them yet.
@@ -883,6 +887,11 @@ _JPEG_SERIAL = (
     "Not yet seen on the hardware. It takes whole JPEG pictures over a USB serial port: a few a "
     "second, no smooth motion, and a busy picture loses detail. When Libre Panel quits, the "
     "panel shows its own animation again."
+)
+_JONSBO_JPEG = (
+    "It takes whole JPEG pictures: no smooth motion, and fine detail may soften. It has no "
+    "backlight control: dimming darkens the picture. When Libre Panel quits, the panel shows its "
+    "own animation again."
 )
 # (Libre Panel's own USB layer talks to WinUSB alone on Windows: the maker's drivers, libusb0
 # on the video interface and Windows' HID driver on the other, are not enough for it)
@@ -924,16 +933,8 @@ _LIMITS = {
         "of their own, so what moves changes less often than on a single panel. No smooth "
         "motion."
     ),
-    "jonsbo-ds916": (
-        "It takes whole JPEG pictures: no smooth motion, and "
-        "fine detail may soften. It has no backlight control: dimming darkens the picture. "
-        "When Libre Panel quits, the panel shows its own animation again."
-    ),
-    # (the DS916's, but for what it shows after Libre Panel quits: not seen on it yet)
-    "jonsbo-ds360": (
-        "It takes whole JPEG pictures: no smooth motion, and fine detail may soften. It has no "
-        "backlight control: dimming darkens the picture."
-    ),
+    "jonsbo-ds916": _JONSBO_JPEG,
+    "jonsbo-ds360": _JONSBO_JPEG,
     "jonsbo-ds339": _MS9132,
     "vmax-4.6": f"{_UNSEEN} {_MS9132}",
     # (Valkyrie's on the chip, the VK03 and the B360-GT VK's revision: the driver starts them alike)
