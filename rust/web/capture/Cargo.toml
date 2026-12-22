@@ -1,0 +1,27 @@
+# The reader of USB captures (rust/usbtrace) for the website's page (site/capture): plain
+# WebAssembly without WASI or a line of glue, so that the page's script needs five calls and the
+# program can ask the browser for nothing. A workspace of its own, as the live panel's is
+# (docs/WEBSITE.md).
+[workspace]
+
+[package]
+name = "lp-web-capture"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.87"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+lp-usbtrace = { path = "../../usbtrace" }
+
+[profile.release]
+opt-level = "s"
+debug = false
+codegen-units = 1
+lto = "fat"
+panic = "abort"
+strip = true

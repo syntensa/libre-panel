@@ -48,7 +48,10 @@ bytes the drivers of the Python app sent, on ports the test scripts.
   DISPLAY_BITMAP `C8 EF 69 00 3E 80` (the pixels' size, nothing after it) and
   goes twice; its framebuffer is 800 pixels a row (portrait), a landscape frame
   in it a quarter turn anticlockwise; a box's row of one pixel has 0x80 on its
-  offset and no width. Hummer's once-a-second opening of 1a86:ca21 (no data)
+  offset and no width. Hummer's own boxes are no rectangles: each holds only the
+  pixels that changed, as runs of any width, several in one row (up to 1,652 in the
+  captures), each written like such a row; where nothing changed, it sends a box of
+  `80 00 00 00 00 00`. Hummer's once-a-second opening of 1a86:ca21 (no data)
   is left out.
 - **Rev. C 8.8" in portrait.** For a box (not a whole frame) the reference
   computes the column from the panel's height, which leaves the 480 px wide

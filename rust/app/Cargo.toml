@@ -33,6 +33,7 @@ lp-devices = { path = "../devices" }
 lp-decode = { path = "../decode" }
 lp-sensors = { path = "../sensors" }
 lp-services = { path = "../services" }
+lp-usbtrace = { path = "../usbtrace" }
 indexmap = "2"
 num-bigint = "0.4"
 sha2 = "0.10"

@@ -38,4 +38,7 @@ body:
     id: details
     attributes:
       label: Details
-      description: Error output, a photo of the panel and of the back label help a lot.
+      description: >-
+        Error output, a photo of the panel and of the back label help a lot. A panel Libre Panel
+        does not drive yet: [this page](https://syntensa.github.io/libre-panel/capture/) reads a
+        USB capture of its maker's program in your browser, and writes the text to paste here.

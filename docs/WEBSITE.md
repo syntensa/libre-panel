@@ -176,6 +176,40 @@ steer it, the German page draws in German, the globe comes with its maps, no the
 anything, the fans turn, the time zone is the visitor's, a transition plays from its
 beginning, and the clip stands in where it cannot run.
 
+## The page that reads a USB capture
+
+`site/capture/index.html` (German: `site/de/capture/index.html`), with `capture.js`,
+`capture.css` and `program.js` beside it, takes a USB capture of a maker's program and says which
+protocol the panel speaks ([HARDWARE.md](HARDWARE.md#record-how-its-makers-program-talks-to-it)).
+A capture may hold anything that went over the bus, so the page is built so that it cannot pass
+any of it on:
+
+| Piece | Where | What it does |
+|---|---|---|
+| The rule | the `Content-Security-Policy` in the head of both pages | `connect-src 'none'`, nothing from another site, no form sent: the page can open no connection, not even to its own site. |
+| The program | `rust/usbtrace`, through `rust/web/capture` → `site/capture/program.js` | The reader of `libre-panel usb-capture`, the same code, as plain WebAssembly without a single import: it can ask the browser for nothing. As the page may fetch nothing, the program comes as a script (packed with gzip, written as text), loaded with the page before any file is chosen: 193 KB, 146 KB packed for the way. |
+| The worker | made by `capture.js` of one of its own functions | A worker made so (from a `blob:`) is under the page's rule; one from an address would have only what its server says. It reads the file in pieces of 4 MB, twice: first which devices there are, then the panels among them. A file is never in memory whole. |
+| The words | the `capture-words` block of each page | What the page says, in its language. The text for the issue is English on both. |
+
+The reader leaves out every device that is a keyboard, a mouse, storage, sound, a camera, the
+network and the like, and says only its kind; a device whose short reports could be keys, too,
+where the capture has no descriptors. The serial number a panel states is left out wherever it
+comes again; in a protocol nobody knows a number of its own in other bytes cannot be told from
+the rest. The pictures it found are handed to the page beside the text and shown there alone.
+
+`python tools/web_capture.py` makes `program.js`; it needs Rust's target
+(`rustup target add wasm32-unknown-unknown`) and nothing else, and the file is kept in the
+repository. It names the sources it was made of: where the reader or the catalog of the panels
+(`rust/devices/src/table.rs`) changed since, `--check` says so and `tests/test_pages.py` fails
+until it is made anew. CI checks that the sources compile for the browser, and
+`tests/test_site_capture.py` reads captures in Chromium: it keeps every request the page makes
+(none once a file is chosen), and tries every way out from the page and from a worker, with the
+rule and, to see that the tries are real ones, without it.
+
+A protocol Libre Panel learns gets its reader in `rust/usbtrace/src/proto` and its German name
+in the German page's words; the crate's tests let every driver speak to its simulated panel and
+hold the reader to name it and to find nothing new.
+
 ## Changing the page
 
 - Words: in both `site/index.html` and `site/de/index.html`.

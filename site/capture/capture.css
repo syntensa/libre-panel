@@ -1,0 +1,51 @@
+/* The page that reads a USB capture: what it has beside the website's own parts (site.css). */
+
+.page { padding-bottom: 40px; }
+.page > section:first-child { padding-top: 56px; }
+.page h1 { font-size: clamp(34px, 4.6vw, 60px); }
+.page .head { max-width: 860px; margin-bottom: 28px; }
+.page .head p:not(.kicker) { margin-top: 18px; }
+.promise { margin-top: 18px; max-width: 860px; }
+
+.drop { display: grid; justify-items: center; gap: 12px; padding: 40px 24px; border: 1.5px dashed var(--line-3); border-radius: 22px; background: linear-gradient(180deg, var(--surface), rgba(10, 14, 19, 0.6)); text-align: center; color: var(--muted); transition: border-color 0.18s, background 0.18s; }
+.drop.is-over { border-color: var(--accent); background: var(--accent-softer); }
+.drop b { color: var(--text); font-weight: 600; font-size: 20px; }
+.drop > .icon { width: 34px; height: 34px; color: var(--accent); }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.drop input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 3px; }
+.drop input:disabled + label { opacity: 0.45; pointer-events: none; }
+.drop label { cursor: pointer; }
+.drop progress { width: min(420px, 100%); height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: var(--surface-3); -webkit-appearance: none; appearance: none; }
+.drop progress::-webkit-progress-bar { background: var(--surface-3); }
+.drop progress::-webkit-progress-value { background: var(--accent); }
+.drop progress::-moz-progress-bar { background: var(--accent); }
+.state-line { min-height: 1.6em; color: var(--text-2); }
+.state-line.is-bad { color: var(--warn); }
+
+#result { padding-top: 56px; }
+#sentences:focus { outline: none; }
+#sentences h2 { font-size: clamp(24px, 2.6vw, 34px); line-height: 1.2; }
+#sentences > div + div { margin-top: 26px; }
+#sentences p { margin-top: 10px; font-size: 18px; color: var(--text-2); max-width: 860px; }
+.beside { margin-top: 18px; color: var(--muted); max-width: 860px; }
+.part { margin-top: 36px; }
+.part h3 { margin-bottom: 8px; }
+.part > p { color: var(--muted); max-width: 860px; }
+.shots { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; margin-top: 16px; }
+.shots li { padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--picture); }
+.shots img, .shots canvas { max-height: 220px; width: auto; border-radius: 6px; }
+.report { max-height: 460px; overflow: auto; margin-top: 16px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.part .actions { justify-content: flex-start; align-items: center; margin-top: 18px; }
+.copied { color: var(--accent-hi); }
+
+.how { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.how .os ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; list-style: decimal; padding-left: 1.3em; color: var(--muted); font-size: 16px; }
+.how .os li::marker { color: var(--accent); font-weight: 600; }
+.how .os b { color: var(--text); font-weight: 600; }
+.how pre { margin-top: 8px; }
+.page .callout + .how, .how + .callout { margin-top: 16px; }
+.callout ul { display: grid; gap: 4px; margin-top: 6px; }
+
+@media (max-width: 900px) {
+  .how { grid-template-columns: minmax(0, 1fr); }
+}

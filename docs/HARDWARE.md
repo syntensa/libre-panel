@@ -897,6 +897,33 @@ inches and in pixels.
 
 The report of `libre-panel doctor` ends with the same lines where it finds no panel.
 
+### Record how its maker's program talks to it
+
+That report says what the panel is, not how it is spoken to. What does is a **USB capture**:
+what went over the cable while its maker's own program drove it, recorded with
+[Wireshark](https://www.wireshark.org/) (USBPcap on Windows, usbmon on Linux) or tcpdump. Drop
+the file into [the page that reads captures](https://syntensa.github.io/libre-panel/capture/),
+which also says how to make one, or read it in a terminal:
+
+```bash
+libre-panel usb-capture panel.pcapng
+```
+
+Both say which of the protocols Libre Panel knows the panel speaks, or that it speaks none of
+them, and write a text for the issue: the panel's descriptors, its pictures' kind and size, every
+command in the order of first use, what of it is new to Libre Panel, and for an unknown protocol
+its first exchange in full and how its repeating frame is built. A driver is written or corrected
+from that.
+
+- **Unplug what you can and type no password while it records**: a capture holds the traffic of
+  every device on the bus, a keyboard's keys among it. Twenty seconds are enough, from before the
+  maker's program starts.
+- **The file stays with you.** The page reads it in your browser and can open no connection; the
+  command writes to the terminal. The text has no picture, leaves out the serial number the panel
+  states, and names of the other devices only their kind ("a keyboard"). It does show the first
+  bytes of what an unknown protocol says, so look through it; then put the text into the issue,
+  not the file.
+
 ## Help add your panel
 
 Is it on the list, but unverified? Run the [panel test](#check-your-panel) and open a

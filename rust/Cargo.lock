@@ -1347,6 +1347,7 @@ dependencies = [
  "lp-services",
  "lp-text",
  "lp-theme",
+ "lp-usbtrace",
  "num-bigint",
  "rusqlite",
  "sha2",
@@ -1616,6 +1617,15 @@ dependencies = [
  "lp-text",
  "num-bigint",
  "num-traits",
+]
+
+[[package]]
+name = "lp-usbtrace"
+version = "0.1.0"
+dependencies = [
+ "lp-decode",
+ "lp-devices",
+ "lp-pixels",
 ]
 
 [[package]]

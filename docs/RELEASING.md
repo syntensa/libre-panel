@@ -32,7 +32,10 @@ python tools/readme_media.py && python tools/readme_images.py && python tools/ch
 # 4. the website's live panel as this release draws it (docs/WEBSITE.md): the renderer for the
 #    browser, the themes and the catalog (clang with the wasm32 target, wasm32-wasip1)
 python tools/web_panel.py
-git add docs/images docs/media site/live
+#    and its reader of USB captures, where the reader or the catalog changed (a test says so;
+#    wasm32-unknown-unknown)
+python tools/web_capture.py
+git add docs/images docs/media site/live site/capture
 git commit -am "Release 0.1.0"
 git tag v0.1.0
 git push origin main v0.1.0
@@ -317,7 +320,9 @@ formats keep loading.
 
 `site/index.html` (English) and `site/de/index.html` (German), with `site/site.css`,
 `site/site.js` and the live panel in `site/live` ([WEBSITE.md](WEBSITE.md): Libre Panel's
-renderer as WebAssembly, made by `tools/web_panel.py`), are the project's page on GitHub Pages.
+renderer as WebAssembly, made by `tools/web_panel.py`), are the project's page on GitHub Pages;
+`site/capture` and `site/de/capture` are the page that reads a USB capture (its program made by
+`tools/web_capture.py`).
 `pages.yml` puts the site together with
 `python tools/check_pages.py --build _site`: the pictures of `docs/images` in `images/` and the
 clips of `docs/media` in `media/` that the pages name (no others), the app's icon and the fonts

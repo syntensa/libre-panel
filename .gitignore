@@ -28,6 +28,8 @@ packaging/bundled-tools/
 # the native engine, built with cargo in engine/ (never committed)
 engine/target/
 rust/target/
+rust/web/target/
+rust/web/capture/target/
 
 # the sensor service's .NET program, built with dotnet in sensorhost/ (never committed)
 sensorhost/bin/
