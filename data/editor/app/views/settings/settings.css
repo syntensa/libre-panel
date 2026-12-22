@@ -1349,6 +1349,10 @@ a.btn-primary:hover {
 }
 
 .health-action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -1562,4 +1566,113 @@ a.btn-primary:hover {
 .transition-pick.on,
 .option-pick.on {
   color: var(--text);
+}
+
+/* -- a phone or tablet as a panel ---------------------------------------------------------------- */
+
+.phone-pairing {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  gap: 20px 24px;
+  padding: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* (white round it in every look: it is read by a camera) */
+.phone-qr {
+  display: block;
+  width: 208px;
+  height: 208px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.phone-steps {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.phone-steps:first-child {
+  grid-column: 1 / -1; /* (no address, no code to read) */
+}
+
+.phone-steps strong {
+  font-size: 15px;
+}
+
+.phone-steps ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0 0 0 20px;
+  line-height: 1.45;
+}
+
+.phone-steps p {
+  margin: 0;
+  max-width: 560px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.phone-typed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.phone-typed .mono {
+  color: var(--accent);
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.phone-code {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.phone-code b {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+
+.phone-pairing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 2px;
+  font-size: 13px;
+}
+
+.phone-pairing > .note {
+  grid-column: 1 / -1;
+}
+
+.phone-hints {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0 0 0 18px;
+}
+
+.settings-row-control .input.phone-port {
+  width: 96px;
+}
+
+.phone-row .settings-row-control {
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .phone-pairing {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

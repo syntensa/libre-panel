@@ -667,6 +667,18 @@ The `grep` shows `/usr/bin/libre-panel-backlight &` on the line before `/usr/bin
 start as it was (copy it back over `qt_app` to undo). An earlier one-off `dispdbg` line in
 `qt_app` is replaced.
 
+## A phone or tablet
+
+No panel at hand? A phone or tablet you no longer use can be one, or one more beside the others:
+its browser draws Libre Panel's screens in its own size, upright or lying, and nothing is
+installed on it. *Settings → Panel → Phone or tablet as a panel* shows a QR code for it; it has to
+be in the same Wi-Fi as the PC. How it works, what goes over your network and how the screen stays
+on: [A phone or tablet as a panel](CONFIGURATION.md#a-phone-or-tablet-as-a-panel).
+
+By what the page uses, the browser has to be of about 2021 or later: Safari 15 (iOS 15, the last
+one for an iPhone 6s or an iPad Air 2) or a Chrome, Edge or Firefox of that time. The page says so
+where a browser is too old.
+
 ## Setup per operating system
 
 **All systems:** quit the vendor app (TURZX etc.) — it holds the panel

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Libre Panel</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#0a0e13">
+    <meta name="format-detection" content="telephone=no">
+    <!-- opened from the home screen: without the browser round it -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Libre Panel">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="icon" href="phone/icon.png">
+    <link rel="apple-touch-icon" href="phone/icon.png">
+    <link rel="manifest" href="phone/manifest.json">
+    <link rel="stylesheet" href="phone/phone.css">
+    <script nomodule src="phone/old.js"></script>
+    <script type="module" src="phone/phone.js"></script>
+  </head>
+  <body>
+    <!-- black and silent, behind the panel: while it plays, the screen stays on -->
+    <video id="awake" muted playsinline disablepictureinpicture disableremoteplayback preload="auto" tabindex="-1" aria-hidden="true">
+      <source src="phone/awake.mp4" type="video/mp4">
+      <source src="phone/awake.webm" type="video/webm">
+    </video>
+    <!-- the PC's own pictures (its screen, the Player), a stream under the panel's canvas -->
+    <div id="stream"></div>
+    <canvas id="panel" hidden></canvas>
+    <p id="note" role="status" hidden></p>
+    <main id="start" hidden>
+      <img id="mark" src="phone/icon.png" alt="" width="88" height="88">
+      <h1>Libre Panel</h1>
+      <p id="lead"></p>
+      <form id="enter">
+        <label id="code-field" hidden>
+          <span id="code-label"></span>
+          <input id="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" placeholder="ABCD-EFGH">
+        </label>
+        <p id="wrong" role="alert" hidden></p>
+        <button id="go" type="submit"></button>
+        <a id="in-app" hidden></a>
+      </form>
+      <details id="hints">
+        <summary id="hints-title"></summary>
+        <ul id="hints-list"></ul>
+      </details>
+    </main>
+  </body>
+</html>

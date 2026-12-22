@@ -421,6 +421,13 @@ const ROUTES: &[Route] = &[
         let all = (query.get("all")).is_some_and(|all| all.iter().any(|asked| asked == "1"));
         x.json(&crate::panel_report::told(all), 200);
     }),
+    // phones and tablets as panels (phones.rs): a code for one, those let in, their names
+    private("GET", "/api/phones", |s, x, _, _| phones(s, x, None)),
+    private("POST", "/api/phones", |s, x, _, _| {
+        if let Some(asked) = x.read_json(MAX_JSON) {
+            phones(s, x, Some(&asked));
+        }
+    }),
     // a panel as a monitor (mirror.rs)
     private("GET", "/api/mirror", |s, x, _, u| {
         mirror_state(s, x, &u.query)
@@ -818,6 +825,22 @@ fn update_install(state: &State, exchange: &mut Exchange) {
     match answered {
         Ok(told) => exchange.json(&Value::Dict(told), 200),
         Err(why) => exchange.error(&why, 409, ""),
+    }
+}
+
+/// `/api/phones`: the phones that are panels, or something done with them (Phones::act).
+fn phones(state: &State, exchange: &mut Exchange, asked: Option<&Value>) {
+    let Some(app) = state.controls.upgrade() else {
+        // (asked with each look at the Settings: no error, there are none here)
+        return match asked {
+            None => exchange.json(&Value::None, 200),
+            Some(_) => exchange.error("this editor does not run the panel", 404, ""),
+        };
+    };
+    match asked.map(|asked| app.phones.act(asked)) {
+        None => exchange.json(&app.phones.state(), 200),
+        Some(Ok(told)) => exchange.json(&told, 200),
+        Some(Err(why)) => exchange.error(&why, 409, ""),
     }
 }
 
@@ -3325,7 +3348,7 @@ fn serve(state: &State, token: &str, hosts: &[String; 2], exchange: &mut Exchang
 /// inherited, and the plugin host, started inside the first request that needs it, would hold
 /// the connection open after the answer, the browser waiting for its end. (Linux: Rust takes
 /// it with SOCK_CLOEXEC already.)
-fn own_socket(stream: &TcpStream) {
+pub(crate) fn own_socket(stream: &TcpStream) {
     #[cfg(windows)]
     {
         use std::os::windows::io::AsRawSocket;
@@ -3438,7 +3461,7 @@ impl EditorServer {
         controls: Weak<BackgroundApp>,
         token: Option<String>,
     ) -> std::io::Result<EditorServer> {
-        let listener = bind_alone(port)?;
+        let listener = bind_alone(Ipv4Addr::LOCALHOST, port)?;
         let token = match token {
             Some(token) => token,
             None => access::new_token()?,
@@ -3571,11 +3594,12 @@ pub fn serve_until(
     Ok(())
 }
 
-/// The server's port on this computer's own address, this server's alone: on Windows another
-/// program's socket with SO_REUSEADDR could otherwise be bound to it too and take requests,
-/// the token with them (SO_EXCLUSIVEADDRUSE, as editor/server.py held it); elsewhere as std
-/// binds it (a port in use is refused).
-fn bind_alone(port: u16) -> std::io::Result<TcpListener> {
+/// A server's port on `address` (this computer's own for the app's server, all of them for the
+/// phones': phones.rs), that server's alone: on Windows another program's socket with
+/// SO_REUSEADDR could otherwise be bound to it too and take requests, the token with them
+/// (SO_EXCLUSIVEADDRUSE, as editor/server.py held it); elsewhere as std binds it (a port in use
+/// is refused).
+pub(crate) fn bind_alone(address: Ipv4Addr, port: u16) -> std::io::Result<TcpListener> {
     #[cfg(windows)]
     {
         use std::os::windows::io::FromRawSocket;
@@ -3613,7 +3637,7 @@ fn bind_alone(port: u16) -> std::io::Result<TcpListener> {
                 sin_port: port.to_be(),
                 sin_addr: IN_ADDR {
                     S_un: IN_ADDR_0 {
-                        S_addr: u32::from(Ipv4Addr::LOCALHOST).to_be(),
+                        S_addr: u32::from(address).to_be(),
                     },
                 },
                 sin_zero: [0; 8],
@@ -3636,7 +3660,7 @@ fn bind_alone(port: u16) -> std::io::Result<TcpListener> {
         }
     }
     #[cfg(not(windows))]
-    TcpListener::bind((Ipv4Addr::LOCALHOST, port))
+    TcpListener::bind((address, port))
 }
 
 #[cfg(test)]
@@ -3715,10 +3739,10 @@ mod tests {
 
     #[test]
     fn the_port_is_this_servers_alone() {
-        let held = bind_alone(0).unwrap();
+        let held = bind_alone(Ipv4Addr::LOCALHOST, 0).unwrap();
         let port = held.local_addr().unwrap().port();
         // (another bind of the port is refused; on Windows even with SO_REUSEADDR)
-        assert!(bind_alone(port).is_err());
+        assert!(bind_alone(Ipv4Addr::LOCALHOST, port).is_err());
         #[cfg(windows)]
         {
             use windows_sys::Win32::Networking::WinSock::{

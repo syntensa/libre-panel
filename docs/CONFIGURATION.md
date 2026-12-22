@@ -121,6 +121,10 @@ fps = 10                       # 1-60; values glide between readings
 # theme = "lumen"
 # model = "turing-3.5"
 
+# [phones]                     # phones and tablets as panels (see "A phone or tablet as a panel")
+# on = true                    # off until you pair one in the app
+# port = 8766                  # where their page is answered in your home network
+
 # [sequence]                   # screens in turn (see "Screens in turn"), instead of one theme
 # on = true
 # [[sequence.steps]]
@@ -523,6 +527,72 @@ stay its own, and a change saved in Design shows on both at once; while it is on
 so for that panel, with *A look of its own* to switch it off. A change in config.toml
 reaches every panel, and a panel that is added, switched on or off, or taken out starts or
 ends while the others go on.
+
+## A phone or tablet as a panel
+
+An old phone or a tablet in your home network can be a panel: its browser shows Libre Panel's
+screens, full screen, and nothing is installed on it. It is the first panel where you have no
+other, else one beside it, with a theme of its own ([More panels at once](#more-panels-at-once));
+game mode, the screens in turn, the night's brightness and the notices work on it as on any.
+
+**Connecting one.** *Settings → Panel → Phone or tablet as a panel → Show the code*. Point the
+device's camera at the QR code, open the address and tap *Start now*. Without a camera, type the
+address and the code. A code is good once and for ten minutes, and gone after five wrong tries.
+The device keeps what it needs to come back: open the page again and tap *Start now*.
+
+```toml
+[phones]
+on = true                      # off by default; the click on "Show the code" switches it on
+port = 8766                    # 1024 to 65535
+
+[device]                       # or [[panels]]: Settings writes the panel's entry
+driver = "browser"
+phone = "5f0656ecae6af022"     # which one, as phones.json beside this file knows it
+```
+
+**If the phone does not reach the PC**
+
+- Both must be in the same network. A guest Wi-Fi often keeps devices from one another, and a
+  phone with mobile data on may look for the PC out there.
+- Windows asks the first time whether Libre Panel may use the network: allow it for private
+  networks. Answered with no, it is changed under *Windows Security → Firewall & network
+  protection → Allow an app through firewall*. The network itself must be set as private.
+- On Linux a firewall may have to let the port in: `sudo ufw allow 8766/tcp`, or
+  `sudo firewall-cmd --add-port=8766/tcp --permanent` and `--reload`.
+- With several network cards, a VPN or virtual machines the PC has several addresses. Libre Panel
+  shows the likeliest; the others are under it.
+- The address the PC gets from your router may change. The page then no longer opens under the old
+  one: *Connect again* beside the device gives it a new code, and its theme and settings stay. A
+  fixed address for the PC in the router's settings spares you that.
+
+**The screen stays on** while the panel runs. The way browsers have for that needs https, which an
+address at home does not have, so the page plays a tiny black video without sound behind the
+panel. Where a browser lets the screen go dark all the same, set it on the device: on an iPhone or
+iPad *Settings → Display & Brightness → Auto-Lock → Never*; on Android the longest screen timeout
+under *Display*, or *Stay awake* in the developer options. An iPhone shows a page in full screen
+only from its home screen: *Share → Add to Home Screen*. Keep the device on its charger.
+
+**What goes over your network, and what does not**
+
+- The device draws the panel itself. The PC sends it the theme, the readings that theme shows, the
+  notices, and fonts and pictures the theme needs; what a plugin, the *Player* or the *Screen*
+  draws goes as pictures. The device sends back the size of its screen, how many frames a second it
+  manages and what it could not draw.
+- It goes **unencrypted**, titles of music and covers too where the theme shows them: whoever can
+  listen in on your network can read it. Use it in a network of your own, not in one you share with
+  strangers, and **never forward the port in your router**.
+- Nothing goes to the internet for it, and Libre Panel answers no address outside a home network.
+- Every device in your network can open the page and see that Libre Panel is there. Without a code
+  it gets nothing else. A device that was let in can only look: it cannot change a setting, start a
+  program or read a file.
+- While no phone is paired, or with `on = false`, nothing listens.
+
+`phones.json` beside `config.toml` keeps each device's name and the day it was let in, for your
+user only; of its key only a fingerprint, so a copy of the file lets nobody in. *Remove* in
+Settings takes the device and its panel away at once.
+
+Phones are served by the Libre Panel that runs in the background (*Start*, the tray), not by
+`libre-panel run`.
 
 ## Transitions
 

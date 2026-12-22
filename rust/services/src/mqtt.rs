@@ -148,7 +148,7 @@ fn field_of(key: &str) -> String {
 }
 
 /// This computer's name ("" where the system does not say).
-fn computer_name() -> String {
+pub fn computer_name() -> String {
     #[cfg(windows)]
     {
         use windows_sys::Win32::System::SystemInformation::{
