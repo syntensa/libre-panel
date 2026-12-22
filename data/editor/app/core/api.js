@@ -137,6 +137,9 @@ export const endpoints = {
   // (theme/share.py), and the themes the community shares on GitHub (editor/community.py)
   themeZip: (id) => api("GET", `/api/themes/${enc(id)}/export`, undefined, { blob: true }),
   importThemeZip: (bytes, name) => api("POST", `/api/themes/import?name=${enc(name)}`, bytes, { raw: true }),
+  // Libre Panel's tools for the person's AI assistant (rust/app/src/mcp_setup.rs)
+  assistants: () => get("/api/assistants"),
+  setAssistant: (program, action) => post("/api/assistants", { program, action }),
   communityThemes: () => get("/api/community/themes"),
   communityPreviewUrl: (id) => withToken(`/api/community/themes/${enc(id)}/preview`),
   // as it would show on a panel of that model, adapted where it is made for another size

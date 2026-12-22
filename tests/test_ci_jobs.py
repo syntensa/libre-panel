@@ -230,8 +230,8 @@ def test_the_crates_comparisons_are_split_into_parts_each_test_in_one():
         assert any(word in name for name in names), word
     files = re.findall(r"tests/(\w+\.py)", third)
     assert len(files) == len(set(files)) and "test_rust_render.py" not in files
-    elsewhere = {"test_rust_render.py", "test_rust_app.py", "test_rust_mqtt_out.py",
-                 "test_rust_plugins.py", "test_rust_server.py",
+    elsewhere = {"test_rust_render.py", "test_rust_app.py", "test_rust_mcp.py",
+                 "test_rust_mqtt_out.py", "test_rust_plugins.py", "test_rust_server.py",
                  "test_rust_wayland.py"}  # fmt: skip
     comparisons = {path.name for path in (ROOT / "tests").glob("test_rust_*.py")} - elsewhere
     assert set(files) == comparisons | {"test_branding.py", "test_design_tool.py",

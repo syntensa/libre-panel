@@ -359,6 +359,9 @@ theme = "slate"                # any built-in theme, or a folder in the user the
   known only once it connects (a serial 8.8", or one plugged in later) is taken from the
   connection, and the theme then changes once, with the `transition` of `config.toml`.
   Unplugging the panel changes nothing.
+- **Your AI assistant**, once you let it (*Start → Themes → Design with your AI assistant*),
+  writes `theme` as the app does and can put back what was there
+  ([Themes](THEMES.md#design-with-your-ai-assistant)).
 - **In the app**, *Start* asks "How should it look?" on a first start (no `theme` in
   `config.toml` yet) with the panel's default first, marked *Default*. Choosing a theme
   there, in the tray's *Theme* menu or in Design writes `theme`.

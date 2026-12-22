@@ -25,6 +25,7 @@ import { MountedChoice, PanelCard, PanelStrip, asksMounting, panelModelNow, useP
 import { Gallery, ThemeRow, collectionsOf, fitsPanel, startThemes } from "./themes.js";
 import { ScenesCard } from "./scenes.js";
 import { SequenceCard, SequencePage } from "./sequence.js";
+import { ASSISTANT, AssistantSection } from "./assistant.js";
 import { CommunityThemes, exportZip, importZip, shareWithEveryone, useDropFile } from "./sharing.js";
 import { RangeCard } from "./range.js";
 import { CardsCard } from "./cards.js";
@@ -192,6 +193,11 @@ function ThemesPage({ asked }) {
   const select = (id) => id && setSelected(id);
   const [dropping, drop] = useDropFile(async (file) => select(await importZip(file)));
   const pick = async () => select(await importZip(await pickFile(".zip,application/zip")));
+  // (its section is below all the themes; the address may name it already)
+  const toAssistant = () => {
+    navigate("home", `themes/${ASSISTANT}`);
+    document.querySelector(".assistant-section")?.scrollIntoView({ block: "start" });
+  };
   return html`<div class=${`start gallery${dropping ? " dropping" : ""}`} ...${drop}>
     <${PanelStrip} compact />
     <div class="start-head">
@@ -208,12 +214,14 @@ function ThemesPage({ asked }) {
                 { value: "all", label: t("All sizes") },
               ]} />`
           : null}
+        <button type="button" class="btn theme-assistant" onClick=${toAssistant}><${Icon} name="pencil" size=${16} /> ${t("Design with your AI assistant")}</button>
         <button type="button" class="btn theme-import" title=${t("A theme someone shared as a .zip, added to your themes. Dropping the file on this page does the same.")}
           onClick=${pick}><${Icon} name="upload" size=${16} /> ${t("Import…")}</button>
       </div>
     </div>
     <${Gallery} items=${shown} asked=${asked} label=${themeLabel} onChoose=${choose} onEdit=${edit} onExport=${exportZip} onShare=${shareWithEveryone}
       onRemove=${removeTheme} />
+    <${AssistantSection} asked=${asked === ASSISTANT} />
     <${CommunityThemes} model=${model} onInstalled=${select} />
     <${StartActions} />
     ${dropping ? html`<div class="gallery-drop" aria-hidden="true"><${Icon} name="upload" size=${22} /> ${t("Drop the .zip to add the theme to yours")}</div>` : null}
@@ -384,6 +392,7 @@ registerView({ id: "home", title: () => t("Start"), order: 10, icon: "home", com
 registerCommands([
   { id: "home.empty", title: () => t("Start with an empty theme"), group: () => t("Theme"), icon: "plus", rank: 24, run: startEmpty },
   { id: "home.themes", title: () => t("All themes"), hint: () => t("the gallery on Start"), group: () => t("Go to"), icon: "home", rank: 6, run: () => navigate("home", "themes") },
+  { id: "home.assistant", title: () => t("Design with your AI assistant"), hint: () => t("Claude Code, Codex, Claude Desktop"), keywords: () => t("ai mcp chat claude codex assistant design theme"), group: () => t("Theme"), icon: "pencil", rank: 25, run: () => navigate("home", `themes/${ASSISTANT}`) },
   { id: "home.sequence", title: () => t("Screens in turn"), hint: () => t("themes one after another"), group: () => t("Go to"), icon: "refresh", rank: 7, run: () => navigate("home", "sequence") },
 ]);
 

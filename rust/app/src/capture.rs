@@ -121,7 +121,7 @@ pub fn quiet(command: &mut Command) -> &mut Command {
 }
 
 /// What a program printed, if it ended well within the time given (stdout, stderr, code).
-fn output(command: &mut Command, timeout: f64) -> Option<(String, String, i32)> {
+pub fn output(command: &mut Command, timeout: f64) -> Option<(String, String, i32)> {
     let mut child = quiet(command)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

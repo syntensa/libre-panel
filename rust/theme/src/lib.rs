@@ -7,6 +7,7 @@ pub mod defaults;
 pub mod design;
 pub mod grid;
 pub mod light;
+pub mod limits;
 pub mod model;
 pub mod modules;
 pub mod paths;

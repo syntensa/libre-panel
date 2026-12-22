@@ -1838,6 +1838,15 @@ pub fn panel_model(config: &Config) -> Option<&'static PanelModel> {
     })
 }
 
+/// panel_model, else the panel found on the bus whatever its driver (a serial one, another
+/// maker's), none of it opened: what a theme is made for where config.toml names no model.
+pub fn panel_at_hand(config: &Config) -> Option<&'static PanelModel> {
+    panel_model(config).or_else(|| match config.device.model.as_str() {
+        "auto" => find_panel(config).map(|found| found.model),
+        _ => None,
+    })
+}
+
 /// What the video mode lacks on a panel, as codes; none where it is off or the panel is no
 /// TURZX USB one.
 fn gaps_of(mode: &str, clip: &str, model: Option<&PanelModel>, usb: bool) -> Vec<&'static str> {
@@ -1853,7 +1862,7 @@ fn gaps_of(mode: &str, clip: &str, model: Option<&PanelModel>, usb: bool) -> Vec
 }
 
 /// video_mode's first: whether a TURZX USB panel runs in video mode.
-fn video_on(mode: &str, clip: &str, model: Option<&PanelModel>) -> bool {
+pub fn video_on(mode: &str, clip: &str, model: Option<&PanelModel>) -> bool {
     match mode {
         "auto" => {
             model.is_some_and(|m| lp_devices::turzx::video_gaps(clip, Some(m), true).is_empty())

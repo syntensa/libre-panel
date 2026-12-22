@@ -2904,7 +2904,7 @@ fn darken(panel: &mut Display, size: Option<(i64, i64)>, now: f64) -> Option<Res
 
 /// shine_kinds: the kinds of moving light a panel shows (render/shine.py): those `[shine]` has
 /// on, of the ones the theme shows (`animation.shine`; all where it names none).
-fn shine_kinds<'a>(config: &'a Config, theme: &'a lp_theme::Theme) -> Vec<&'a str> {
+pub fn shine_kinds<'a>(config: &'a Config, theme: &'a lp_theme::Theme) -> Vec<&'a str> {
     let own = theme.shine.as_deref();
     config
         .shine

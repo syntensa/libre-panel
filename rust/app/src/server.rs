@@ -527,6 +527,20 @@ const ROUTES: &[Route] = &[
             Err(crate::ai::Refused::Failed(why)) => failed(x, &why),
         }
     }),
+    // Libre Panel's tools for the person's own AI assistant (mcp_setup.rs)
+    private("GET", "/api/assistants", |s, x, _, _| {
+        x.json(&crate::mcp_setup::state(&assistants_entry(s)), 200)
+    }),
+    private("POST", "/api/assistants", |s, x, _, _| {
+        let Some(payload) = x.read_json(MAX_JSON) else {
+            return;
+        };
+        let entry = assistants_entry(s);
+        match crate::mcp_setup::set_up(&s.home.settings, &entry, &payload) {
+            Ok(told) => x.json(&told, 200),
+            Err(crate::mcp_setup::Refused(why, status)) => x.error(&why, status, ""),
+        }
+    }),
     picture("GET", "/api/backup/file", |s, x, _, _| {
         // (the person's settings and own themes in one zip, to keep)
         let themes = lp_config::dirs::user_themes_dir();
@@ -700,6 +714,11 @@ const ROUTES: &[Route] = &[
         save_theme(s, x, m[0])
     }),
 ];
+
+/// How an AI assistant starts this Libre Panel's tools.
+fn assistants_entry(state: &State) -> crate::mcp_setup::Entry {
+    crate::mcp_setup::entry(&state.config_file, &state.home.config_file())
+}
 
 fn settings_of(state: &State) -> Settings<'_> {
     Settings {
@@ -1294,7 +1313,7 @@ fn theme_list(state: &State) -> Value {
 }
 
 /// The files under `folder`, each as its path from there.
-fn files_under(folder: &Path, inside: &str, found: &mut Vec<String>) {
+pub fn files_under(folder: &Path, inside: &str, found: &mut Vec<String>) {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return;
     };
@@ -1630,18 +1649,7 @@ fn theme_preview(state: &State, exchange: &mut Exchange, theme_id: &str, url: &U
     };
     let config = lp_config::load_config(&state.config_file, lp_config::platform())
         .unwrap_or_else(|_| lp_config::Config::new(None, lp_config::platform()));
-    let asked = crate::previews::Asked {
-        folder: &folder,
-        size,
-        width,
-        accent: crate::accent::accent_of(&config.accent),
-        symbols: config.symbols.clone(),
-        chosen: crate::previews::chosen_switches(&config, theme_id),
-        cards: config.cards.clone(),
-        card_opacity: config.card_opacity,
-        light: config.light_colours,
-        first_day: config.first_day.clone(),
-    };
+    let asked = crate::previews::asked_of(&config, theme_id, &folder, size, width);
     // (and how amounts of data are said, as the language: the process's)
     let key = format!(
         "{theme_id}\0{stamp:?}\0{width}\0{}\0{}\0{:?}\0{:?}\0{:?}\0{}\0{size:?}\0{}\0{}\0{}",
@@ -1754,6 +1762,21 @@ const PICTURES: [(&str, &str); 3] = [
     ("media.app_icon", "Player icon"),
     ("game.logo", "Game logo"),
 ];
+
+/// The keys of the readings that work on demand and of the pictures, whatever this computer
+/// has (for `mcp`).
+pub fn reading_keys() -> Vec<&'static str> {
+    let on_demand = ON_DEMAND.iter().map(|(key, ..)| *key);
+    on_demand
+        .chain(PICTURES.iter().map(|(key, _)| *key))
+        .collect()
+}
+
+/// The readings that work on demand and the pictures a source has, with unit and label.
+pub fn on_demand() -> Vec<(&'static str, &'static str, &'static str)> {
+    let pictures = PICTURES.iter().map(|(key, label)| (*key, "", *label));
+    ON_DEMAND.iter().copied().chain(pictures).collect()
+}
 
 /// The local time of now, and its fold.
 fn moment() -> (lp_render::Moment, bool) {

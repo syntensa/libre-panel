@@ -1,0 +1,24 @@
+{
+  "format": "libre-panel-theme/1",
+  "name": "Harbour",
+  "author": "you",
+  "license": "CC-BY-4.0",
+  "description": "A calm example for a small panel: the time and three bars.",
+  "display": {"model": "custom", "width": 480, "height": 320},
+  "palette": {"bg": "#0d1420", "bg2": "#080c14", "text": "#eef3fa", "muted": "#8fa0b8", "track": "#1d2a3d", "accent": "#5cc8ff", "warm": "#ffb35c", "crit": "#ff6b5c"},
+  "font": "builtin:Barlow-Medium",
+  "background": {"color": "@bg", "gradient": ["@bg", "@bg2"]},
+  "widgets": [
+    {"type": "clock", "id": "time", "x": 24, "y": 12, "format": "%H:%M", "font": "builtin:Barlow-SemiBold", "font_size": 92, "color": "@text"},
+    {"type": "clock", "id": "date", "x": 456, "y": 50, "align": "right", "format": "%a %d %b", "font_size": 28, "color": "@muted"},
+    {"type": "text", "id": "cpu-name", "x": 24, "y": 130, "text": "CPU", "font_size": 26, "color": "@muted"},
+    {"type": "bar", "id": "cpu-bar", "x": 104, "y": 138, "w": 230, "h": 18, "radius": 9, "sensor": "cpu.load", "color": "@accent", "background": "@track", "color_rules": [{"above": 90, "color": "@crit"}]},
+    {"type": "metric", "id": "cpu-temp", "x": 456, "y": 124, "align": "right", "sensor": "cpu.temp", "format": "{value:.0f} °C", "font_size": 34, "color": "@text", "color_rules": [{"above": 85, "color": "@crit"}]},
+    {"type": "text", "id": "gpu-name", "needs": "gpu.load", "x": 24, "y": 190, "text": "GPU", "font_size": 26, "color": "@muted"},
+    {"type": "bar", "id": "gpu-bar", "needs": "gpu.load", "x": 104, "y": 198, "w": 230, "h": 18, "radius": 9, "sensor": "gpu.load", "color": "@warm", "background": "@track"},
+    {"type": "metric", "id": "gpu-temp", "needs": "gpu.load", "x": 456, "y": 184, "align": "right", "sensor": "gpu.temp", "format": "{value:.0f} °C", "font_size": 34, "color": "@text"},
+    {"type": "text", "id": "mem-name", "x": 24, "y": 250, "text": "RAM", "font_size": 26, "color": "@muted"},
+    {"type": "bar", "id": "mem-bar", "x": 104, "y": 258, "w": 230, "h": 18, "radius": 9, "sensor": "mem.load", "color": "@text", "background": "@track"},
+    {"type": "metric", "id": "mem-load", "x": 456, "y": 244, "align": "right", "sensor": "mem.load", "format": "{value:.0f} %", "font_size": 34, "color": "@text"}
+  ]
+}

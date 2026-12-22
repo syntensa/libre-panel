@@ -226,6 +226,78 @@ pub fn theme_preview(
     draw_theme(&theme, asked, env).map_err(Refused::Drawing)
 }
 
+/// What the theme `theme_id` in `folder` is drawn with, as config.toml sets it.
+pub fn asked_of<'a>(
+    config: &Config,
+    theme_id: &str,
+    folder: &'a Path,
+    size: Option<(i64, i64)>,
+    width: usize,
+) -> Asked<'a> {
+    Asked {
+        folder,
+        size,
+        width,
+        accent: crate::accent::accent_of(&config.accent),
+        symbols: config.symbols.clone(),
+        chosen: chosen_switches(config, theme_id),
+        cards: config.cards.clone(),
+        card_opacity: config.card_opacity,
+        light: config.light_colours,
+        first_day: config.first_day.clone(),
+    }
+}
+
+/// The renderer of `theme` in the person's choices.
+pub fn renderer_of(
+    theme: &lp_theme::Theme,
+    asked: &Asked,
+    env: &lp_theme::Env,
+    options: lp_render::Options,
+) -> Result<lp_render::Renderer, String> {
+    let dressed = versions::with_accent(theme, asked.accent.as_deref());
+    let dressed = versions::with_light_colours(&dressed, asked.light).map_err(|e| e.msg)?;
+    let dressed = versions::with_card_opacity(&dressed, asked.card_opacity);
+    let dressed = versions::with_first_day(&dressed, &asked.first_day);
+    let dressed = lp_theme::modules::slots::with_cards(&dressed, &asked.cards, "first", "light")
+        .unwrap_or(dressed);
+    let mut renderer = lp_render::Renderer::new(dressed, env, options).map_err(|e| e.0)?;
+    crate::plugins::attach(&mut renderer);
+    crate::player::give_ffmpeg(&mut renderer);
+    renderer.symbols = asked.symbols.clone();
+    renderer.switches = asked.chosen.iter().cloned().collect();
+    Ok(renderer)
+}
+
+/// The moment the pictures are drawn at, the same for every one.
+pub const MOMENT: f64 = 1_700_000_000.0;
+
+/// `frame` in RGB, on a panel of `size` as the panel's loop fits it.
+pub fn on_panel(frame: &Image, size: Option<(i64, i64)>) -> Result<Image, String> {
+    let frame = frame.convert(Mode::RGB).map_err(|e| e.to_string())?;
+    let Some((w, h)) = size else {
+        return Ok(frame);
+    };
+    let size = (w as usize, h as usize);
+    if frame.size() == size {
+        return Ok(frame);
+    }
+    frame
+        .pad(size, Filter::Lanczos, Some(&[0, 0, 0]), (0.5, 0.5))
+        .map_err(|e| e.to_string())
+}
+
+/// `frame` at most `width` wide.
+pub fn at_most(frame: Image, width: usize) -> Result<Image, String> {
+    if frame.width() <= width {
+        return Ok(frame);
+    }
+    let height = (frame.height() as f64 * width as f64 / frame.width() as f64).round_ties_even();
+    frame
+        .resize(width, (height as usize).max(1), Filter::Bicubic, None, None)
+        .map_err(|e| e.to_string())
+}
+
 /// draw_theme: `theme` as a PNG `asked.width` wide at most (on a panel of `asked.size`:
 /// scaled into it where it is not laid out on it).
 fn draw_theme(
@@ -233,61 +305,25 @@ fn draw_theme(
     asked: &Asked,
     env: &lp_theme::Env,
 ) -> Result<Vec<u8>, String> {
-    let dressed = versions::with_accent(theme, asked.accent.as_deref());
-    let dressed = versions::with_light_colours(&dressed, asked.light).map_err(|e| e.msg)?;
-    let dressed = versions::with_card_opacity(&dressed, asked.card_opacity);
-    let dressed = versions::with_first_day(&dressed, &asked.first_day);
-    let dressed = lp_theme::modules::slots::with_cards(&dressed, &asked.cards, "first", "light")
-        .unwrap_or(dressed);
     let options = lp_render::Options {
         preview: true,
         animate: false,
         dither: false,
     };
-    let mut renderer = lp_render::Renderer::new(dressed, env, options).map_err(|e| e.0)?;
-    crate::plugins::attach(&mut renderer);
-    crate::player::give_ffmpeg(&mut renderer);
-    renderer.symbols = asked.symbols.clone();
-    renderer.switches = asked.chosen.iter().cloned().collect();
+    let mut renderer = renderer_of(theme, asked, env, options)?;
     let utc = lp_py::zones::Zone::utc();
     let zone = lp_py::zones::local().unwrap_or(&utc);
-    let mut snapshot = lp_services::demo::demo_snapshot(
-        1_700_000_000.0,
-        lp_services::demo::HISTORY_SAMPLES,
-        zone,
-    )?;
+    let mut snapshot =
+        lp_services::demo::demo_snapshot(MOMENT, lp_services::demo::HISTORY_SAMPLES, zone)?;
     snapshot.images = lp_render::snapshot::shared(demo_pictures(&env.fonts_dir)?);
     let drawn = renderer.render(snapshot, lp_render::video::monotonic());
     renderer.close();
     let (frame, _boxes) = drawn.map_err(|why| format!("not drawn: {}", why.0))?;
-    let mut frame = frame.convert(Mode::RGB).map_err(|e| e.to_string())?;
-    if let Some((w, h)) = asked.size {
-        let size = (w as usize, h as usize);
-        if frame.size() != size {
-            // (as the panel's loop fits it)
-            frame = frame
-                .pad(size, Filter::Lanczos, Some(&[0, 0, 0]), (0.5, 0.5))
-                .map_err(|e| e.to_string())?;
-        }
-    }
-    if frame.width() > asked.width {
-        let height =
-            (frame.height() as f64 * asked.width as f64 / frame.width() as f64).round_ties_even();
-        frame = frame
-            .resize(
-                asked.width,
-                (height as usize).max(1),
-                Filter::Bicubic,
-                None,
-                None,
-            )
-            .map_err(|e| e.to_string())?;
-    }
-    png(&frame)
+    png(&at_most(on_panel(&frame, asked.size)?, asked.width)?)
 }
 
 /// The demo's pictures (an album cover, the player's icon, a game's logo), made once.
-fn demo_pictures(fonts: &Path) -> Result<IndexMap<String, Image>, String> {
+pub fn demo_pictures(fonts: &Path) -> Result<IndexMap<String, Image>, String> {
     static MADE: std::sync::OnceLock<Result<IndexMap<String, Image>, String>> =
         std::sync::OnceLock::new();
     MADE.get_or_init(|| lp_services::demo::pictures(fonts))
@@ -295,7 +331,7 @@ fn demo_pictures(fonts: &Path) -> Result<IndexMap<String, Image>, String> {
 }
 
 /// The picture as Pillow saves a PNG (compress_level 6).
-fn png(frame: &Image) -> Result<Vec<u8>, String> {
+pub fn png(frame: &Image) -> Result<Vec<u8>, String> {
     lp_devices::png::encode_with(frame, lp_devices::png::Compression::new(6))
 }
 

@@ -1,0 +1,28 @@
+{
+  "format": "libre-panel-theme/1",
+  "name": "Harbour",
+  "author": "you",
+  "license": "CC-BY-4.0",
+  "description": "A calm example: the time large, two rings, a graph.",
+  "display": {"model": "custom", "width": 1920, "height": 480},
+  "palette": {"bg": "#0d1420", "bg2": "#080c14", "text": "#eef3fa", "muted": "#8fa0b8", "track": "#1d2a3d", "accent": "#5cc8ff", "warm": "#ffb35c", "crit": "#ff6b5c"},
+  "font": "builtin:Barlow-Medium",
+  "background": {"color": "@bg", "gradient": ["@bg", "@bg2"]},
+  "animation": {"smoothing_ms": 400},
+  "widgets": [
+    {"type": "clock", "id": "time", "x": 90, "y": 92, "format": "%H:%M", "font": "builtin:Barlow-SemiBold", "font_size": 210, "color": "@text", "digits": "roll"},
+    {"type": "clock", "id": "date", "x": 100, "y": 336, "format": "%A, %d %B", "font_size": 44, "color": "@muted", "max_width": 620},
+    {"type": "gauge", "id": "cpu-ring", "x": 800, "y": 70, "w": 270, "h": 270, "thickness": 20, "sensor": "cpu.load", "color": "@accent", "background": "@track", "color_rules": [{"above": 90, "color": "@crit"}]},
+    {"type": "metric", "id": "cpu-load", "x": 935, "y": 158, "align": "center", "sensor": "cpu.load", "format": "{value:.0f}%", "font": "builtin:Barlow-SemiBold", "font_size": 76, "color": "@text", "smooth": true},
+    {"type": "text", "id": "cpu-name", "x": 935, "y": 360, "align": "center", "text": "CPU", "font_size": 34, "color": "@muted"},
+    {"type": "metric", "id": "cpu-temp", "x": 935, "y": 400, "align": "center", "sensor": "cpu.temp", "format": "{value:.0f} °C", "font_size": 40, "color": "@text", "hide_if_missing": true, "color_rules": [{"above": 80, "color": "@warm"}, {"above": 90, "color": "@crit"}]},
+    {"type": "gauge", "id": "gpu-ring", "needs": "gpu.load", "x": 1140, "y": 70, "w": 270, "h": 270, "thickness": 20, "sensor": "gpu.load", "color": "@warm", "background": "@track"},
+    {"type": "metric", "id": "gpu-load", "needs": "gpu.load", "x": 1275, "y": 158, "align": "center", "sensor": "gpu.load", "format": "{value:.0f}%", "font": "builtin:Barlow-SemiBold", "font_size": 76, "color": "@text", "smooth": true},
+    {"type": "text", "id": "gpu-name", "needs": "gpu.load", "x": 1275, "y": 360, "align": "center", "text": "GPU", "font_size": 34, "color": "@muted"},
+    {"type": "metric", "id": "gpu-temp", "needs": "gpu.load", "x": 1275, "y": 400, "align": "center", "sensor": "gpu.temp", "format": "{value:.0f} °C", "font_size": 40, "color": "@text", "hide_if_missing": true},
+    {"type": "text", "id": "net-name", "x": 1500, "y": 76, "text": "Download", "font_size": 30, "color": "@muted"},
+    {"type": "metric", "id": "net-down", "x": 1830, "y": 69, "align": "right", "sensor": "net.down", "format": "{value:bytes}/s", "font_size": 38, "color": "@text"},
+    {"type": "graph", "id": "net-graph", "x": 1500, "y": 140, "w": 330, "h": 190, "sensor": "net.down", "min": 0, "max": null, "color": "@accent", "seconds": 30},
+    {"type": "text", "id": "memory", "x": 1500, "y": 366, "text": "Memory {mem.load:.0f} %", "font_size": 40, "color": "@text"}
+  ]
+}

@@ -45,6 +45,8 @@ mod load;
 mod logind;
 mod logs;
 mod mainloop;
+mod mcp;
+mod mcp_setup;
 mod meter;
 mod mirror;
 mod modes;
@@ -155,6 +157,10 @@ Libre Panel
                                 a TURZX USB panel's standby clip as it makes it, into OUT
   libre-panel udev-rules        the Linux udev rule for the panels' access
   libre-panel location NAME     latitude and longitude for the weather
+  libre-panel mcp               themes made in conversation: Libre Panel's tools for an AI
+                                assistant of yours (Claude Code, Claude Desktop, Codex), which
+                                starts this itself (Model Context Protocol, on its input and
+                                output; the app sets it up: Start, Themes)
   libre-panel version
 
 Options:
@@ -643,6 +649,7 @@ fn run(command: &str, args: &[String]) -> Result<(), String> {
         // (tools/media_panel.py's: the README's clips of the panels)
         "clip" => std::process::exit(clip::command(args)?),
         "location" => std::process::exit(location_command(args)?),
+        "mcp" => mcp::command(args)?,
         // (the app's own: its capture program on Wayland, wayland.rs)
         "wayland-feed" => std::process::exit(wayland_feed::run(args)),
         "doctor" => {

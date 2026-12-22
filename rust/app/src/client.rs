@@ -1,5 +1,5 @@
-//! Asking the running app (cli.py's `quit` and `notify`): one request to its server on this
-//! computer, without a proxy, as urllib's opener without ProxyHandler sends it.
+//! Asking the running app (cli.py's `quit` and `notify`, and `mcp`): one request to its server
+//! on this computer, without a proxy, as urllib's opener without ProxyHandler sends it.
 
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -21,6 +21,27 @@ pub fn post(
     body: &[u8],
     seconds: f64,
 ) -> Result<(u16, Vec<u8>), String> {
+    asked("POST", url, path, headers, body, seconds)
+}
+
+/// The same for a reading route.
+pub fn get(
+    url: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    seconds: f64,
+) -> Result<(u16, Vec<u8>), String> {
+    asked("GET", url, path, headers, &[], seconds)
+}
+
+fn asked(
+    method: &str,
+    url: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    body: &[u8],
+    seconds: f64,
+) -> Result<(u16, Vec<u8>), String> {
     let port = port_of(url).ok_or_else(|| format!("no port in {url}"))?;
     let address = std::net::SocketAddr::from(([127, 0, 0, 1], port));
     let wait = Duration::from_secs_f64(seconds);
@@ -30,7 +51,7 @@ pub fn post(
     link.set_write_timeout(Some(wait))
         .map_err(|e| e.to_string())?;
     let mut head = format!(
-        "POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\n\
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\n\
          Content-Length: {}\r\nConnection: close\r\n",
         body.len()
     );
