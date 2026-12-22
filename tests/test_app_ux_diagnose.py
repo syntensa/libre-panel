@@ -2,6 +2,8 @@
 buttons (its server answers are stood in for: no panel here) and the log."""
 
 import json
+import urllib.error
+import urllib.request
 
 import pytest
 
@@ -11,6 +13,17 @@ from playwright.sync_api import expect  # noqa: E402
 from test_app_browser import app_url, browser_page, server_language  # noqa: E402, F401
 
 FORM = "https://github.com/syntensa/libre-panel/issues/new?template=panel_support.yml&doctor=x"
+
+
+# the notice "No panel found" of the overview and of Start, its button pressed
+NOTICE_CLICKED = """async () => {
+  const { store } = await import("/app/core/state.js");
+  const { healthOf } = await import("/app/views/settings/health.js");
+  const panelInfo = { found: null, model: null, running: null, video: { gaps: [] } };
+  const app = { available: true, panel: { state: "waiting", stats: {} } };
+  const { items } = healthOf({ ...store.get(), app, panelInfo });
+  items.find((item) => item.id === "no-panel").action.go();
+}"""
 
 
 class Doctor:
@@ -137,6 +150,74 @@ def test_a_port_other_devices_have_too_is_asked_about_and_can_be_none(app_url): 
         question.locator('[data-answer="none"]').click()
         expect(page.locator('[data-diagnose="report"]')).to_be_visible()
         assert doctor.answers == [{"id": 1}]
+
+
+def test_a_panel_that_is_not_found_is_described_on_a_click_to_copy_into_the_form(app_url):  # noqa: F811
+    """What is plugged in is asked for on a click alone, shown, copied and opened in the form;
+    everything on USB on another click."""
+    asked = []
+
+    def devices(route, request):
+        everything = request.url.endswith("?all=1")
+        asked.append((request.method, everything))
+        text = "1. ab12:0c01  (unknown to Libre Panel)\n" + "2. a keyboard\n" * everything
+        told = {"text": text, "form": FORM, "filled": not everything, "listed": 1 + everything,
+                "left_out": 0 if everything else 1}  # fmt: skip
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(told))
+
+    routes = {"**/api/devices": devices, "**/api/devices?*": devices}
+    with browser_page(app_url, "live/diagnose", routes=routes) as page:
+        card = page.locator("#diagnose-notfound")
+        expect(card.locator("h2")).to_have_text("My panel is not found")
+        expect(card).to_contain_text("Nothing is sent to a device.")
+        expect(card.locator("pre")).to_have_count(0)
+        assert asked == []
+        card.locator('[data-notfound="show"]').click()
+        expect(card.locator("pre")).to_have_text("1. ab12:0c01  (unknown to Libre Panel)\n")
+        form = card.locator('[data-notfound="form"]')
+        expect(form).to_have_text("Open the report form")
+        assert form.get_attribute("href") == FORM and form.get_attribute("target") == "_blank"
+        expect(card).to_contain_text("The form on GitHub opens with this filled in.")
+        page.evaluate(
+            "Object.defineProperty(navigator.clipboard, 'writeText',"
+            " {value: async (text) => { window.copied = text; }})"
+        )
+        card.locator('[data-notfound="copy"]').click()
+        assert page.evaluate("window.copied") == "1. ab12:0c01  (unknown to Libre Panel)\n"
+        card.locator('[data-notfound="all"]').click()
+        expect(card.locator("pre")).to_contain_text("2. a keyboard")
+        expect(card).to_contain_text("too long to fill in the form with it")
+        expect(card.locator('[data-notfound="all"]')).to_have_count(0)
+        card.locator('[data-notfound="again"]').click()
+        expect(card.locator("pre")).not_to_contain_text("2. a keyboard")
+        assert asked == [("GET", False), ("GET", True), ("GET", False)]
+
+
+def test_the_search_finds_what_to_do_with_a_panel_that_is_not_found(app_url, monkeypatch):  # noqa: F811
+    """Ctrl+K leads to the card, and the app's own server answers it: the panels of the tests'
+    bus, with the models they are."""
+    from test_app_browser import plugged_in
+
+    plugged_in(monkeypatch, usb=[{"vid": "1cbe", "pid": "0092"}])
+    with browser_page(app_url, "") as page:
+        page.keyboard.press("Control+k")
+        page.keyboard.type("unknown panel")
+        page.locator(".palette-item", has_text="My panel is not found").first.click()
+        card = page.locator("#diagnose-notfound")
+        expect(card).to_be_in_viewport()
+        card.locator('[data-notfound="show"]').click()
+        expect(card.locator("pre")).to_contain_text("1. 1cbe:0092  -> turing-9.2-usb")
+        form = card.locator('[data-notfound="form"]').get_attribute("href")
+        assert "template=panel_support.yml&devices=libre-panel+" in form
+        # and so does the notice that says no panel was found
+        page.evaluate("location.hash = '#/settings/overview'")
+        expect(card).to_have_count(0)
+        page.evaluate(NOTICE_CLICKED)
+        expect(card).to_be_in_viewport()
+    # (what is plugged in is told to the app alone: not to another page of the browser)
+    with pytest.raises(urllib.error.HTTPError) as refused:
+        urllib.request.urlopen(f"{app_url}/api/devices", timeout=30)
+    assert refused.value.code == 403
 
 
 MB = 1024**2

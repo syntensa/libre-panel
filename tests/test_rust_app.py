@@ -2279,6 +2279,107 @@ def test_the_doctor_says_each_step_in_the_terminal(tmp_path: Path) -> None:
     assert any(line.startswith("Result: ") for line in lines)
 
 
+def usb_devices(root: Path, *left_out: str) -> None:
+    """A computer's USB devices as Linux has them in /sys, below ``root``: a panel no one knows
+    (an interface of the maker's own, two bulk endpoints), a keyboard and a Turing 3.5", but
+    those ``left_out`` ("1a86")."""
+
+    def descriptors(*parts: list[int]) -> bytes:
+        inside = b"".join(bytes(part) for part in parts)
+        head = bytes([18, 1, 0, 2, 0, 0, 0, 64, *[0] * 10])
+        return head + bytes([9, 2, 9 + len(inside), 0, 1, 1, 0, 0x80, 50]) + inside
+
+    def interface(*of: int) -> list[int]:
+        return [9, 4, 0, 0, 0, *of, 0]
+
+    bulk = [[7, 5, address, 2, 0, 2, 0] for address in (0x81, 0x01)]
+    panel = descriptors(interface(0xFF, 0, 0), *bulk)
+    keyboard = descriptors(interface(3, 1, 1), [7, 5, 0x81, 3, 8, 0, 10])
+    serial = descriptors(interface(2, 2, 1), [7, 5, 0x83, 3, 8, 0, 10])
+    devices = [
+        ("1-2", "ab12", "0c01", "Smart Display", "XK47201938ABQ", panel),
+        ("1-3", "046d", "c31c", "Keys", "KEYBOARDSECRET1", keyboard),
+        ("1-4", "1a86", "5722", "UsbMonitor", "USB35INCHIPSV2", serial),
+    ]
+    for name, vid, pid, product, number, raw in devices:
+        if vid in left_out:
+            continue
+        folder = root / "sys/bus/usb/devices" / name
+        folder.mkdir(parents=True)
+        told = {"idVendor": vid, "idProduct": pid, "bcdDevice": "0207", "speed": "480",
+                "product": product, "serial": number, "bConfigurationValue": "1"}  # fmt: skip
+        for file, text in told.items():
+            (folder / file).write_text(f"{text}\n", encoding="utf-8")
+        (folder / "descriptors").write_bytes(raw)
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux's list of USB devices")
+def test_a_panel_nobody_knows_is_described_for_an_issue(tmp_path: Path) -> None:
+    """`libre-panel devices --report`: what is plugged in on USB and could be a panel, with what
+    the system knows of it, and how many are left out as none (`--all`: those too); a serial
+    number is told whole only where the catalogue has it. `devices` alone lists as before, and
+    what is no option is refused."""
+    root = tmp_path / "pc"
+    usb_devices(root)
+    env = {"LP_SETUP_ROOT": str(root)}
+    report = _run(tmp_path, "devices", "--report", **env)
+    assert report.returncode == 0, report.stderr
+    said = report.stdout
+    assert re.match(r"libre-panel [\d.]+ \(Rust\), Linux ", said), said
+    unknown = """\
+2. ab12:0c01  (unknown to Libre Panel)
+   product "Smart Display", maker none
+   revision 2.07, speed 480 Mbit/s, serial number: 13 characters (2 letters, 8 digits, 3 letters)
+   interface 0: vendor (ff/00/00), driver none
+     endpoints: 0x81 bulk in 512 bytes, 0x01 bulk out 512 bytes
+"""
+    assert unknown in said, said
+    assert "1. 1a86:5722  -> turing-3.5\n" in said and "USB35INCHIPSV2" in said, said
+    assert "Left out as no panels: 1 keyboard (" in said and "046d" not in said, said
+    assert "issues/new?template=panel_support.yml" in said
+    everything = _run(tmp_path, "devices", "--report", "--all", **env).stdout
+    assert "3. 046d:c31c  (keyboard)\n" in everything and "Left out" not in everything
+    for text in (said, everything):
+        for private in ("XK47201938ABQ", "KEYBOARDSECRET1", str(tmp_path)):
+            assert private not in text, text
+    bus = tmp_path / "bus"
+    bus.write_text("COM7=turing-3.5\nturing-9.2-usb\n", encoding="utf-8")
+    listed = _run(tmp_path, "devices", LP_TEST_BUS=str(bus)).stdout.splitlines()
+    assert listed == [
+        "drivers: auto, turzx, virtual",
+        "COM7             1a86:5722  n/a  serial=USB35INCHIPS  -> turing-3.5",
+        "usb              1cbe:0092  -> turing-9.2-usb",
+    ]
+    refused = _run(tmp_path, "devices", "--reports")
+    assert refused.returncode != 0 and refused.stdout == ""
+    assert "unrecognized argument: --reports" in refused.stderr
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux's list of USB devices")
+def test_the_doctor_that_finds_no_panel_says_what_is_plugged_in(tmp_path: Path) -> None:
+    """The report of `libre-panel doctor` where it finds no panel ends with what `devices
+    --report` says of what is plugged in, so that one report is enough; the same where the
+    panel of config.toml is not there and no other is. With a panel that is there but does not
+    open the report is as it was."""
+    root, report = tmp_path / "pc", tmp_path / "report.txt"
+    usb_devices(root, "1a86")
+
+    def doctor(config: str, **env: str) -> str:
+        (tmp_path / "config.toml").write_text(config, encoding="utf-8")
+        _run(tmp_path, "doctor", "--no-questions", "--report", str(report), **env)
+        return report.read_text("utf-8")
+
+    named = '[device]\nmodel = "lianli-universal-8.8"\n'
+    for config in ("", named):
+        checks, block = doctor(config, LP_SETUP_ROOT=str(root)).split("What is plugged in on USB")
+        assert "[FAIL] " in checks and "RESULT: problems found\n" in checks, checks
+        assert "1. ab12:0c01  (unknown to Libre Panel)\n" in block, block
+        assert "Left out as no panels: 1 keyboard (" in block and "XK47201938ABQ" not in block
+    bus = tmp_path / "bus"
+    bus.write_text("lianli-universal-8.8 held\n", encoding="utf-8")
+    assert "What is plugged in on USB" not in doctor(named, LP_TEST_BUS=str(bus))
+
+
 def test_it_lists_librehardwaremonitor_s_readings_as_the_python_app_names_them(
     tmp_path: Path,
 ) -> None:

@@ -23,6 +23,7 @@ import { Toggle } from "../../ui/controls.js";
 import { Icon } from "../../ui/icons.js";
 import { toast, toastError } from "../../ui/toast.js";
 import { DiagnoseView } from "../diagnose/index.js";
+import { toNotFound } from "../diagnose/notfound.js";
 import { HistoryView } from "../history/index.js";
 import { connectedModel } from "../home/panel.js";
 import { SOURCES } from "../settings/sensors.js";
@@ -430,6 +431,16 @@ registerCommands([
     icon: "pulse",
     rank: 9,
     run: () => navigate("live", "diagnose"),
+  },
+  {
+    id: "live.notfound",
+    title: () => t("My panel is not found"),
+    hint: () => t("what is plugged in, for a report"),
+    keywords: () => t("panel not found missing unknown unsupported not listed usb ids devices report issue"),
+    group: () => t("Go to"),
+    icon: "pulse",
+    rank: 10,
+    run: () => toNotFound(),
   },
 ]);
 

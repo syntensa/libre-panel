@@ -39,6 +39,7 @@ import { html, useEffect, useState } from "../../lib/preact.js";
 import { panelName, stateText } from "../../shell/panel-popover.js";
 import { navigate } from "../../shell/views.js";
 import { Icon } from "../../ui/icons.js";
+import { toNotFound } from "../diagnose/notfound.js";
 import { SOURCES, withSource } from "./sensors.js";
 import { SERVICES } from "./services.js";
 
@@ -217,7 +218,7 @@ export function healthOf(facts) {
         text: [plugIn, why ? t("Libre Panel says: {reason}", { reason: why }) : "", t("Plugged in and still not found? Then it may be a panel Libre Panel does not know yet.")]
           .filter(Boolean)
           .join(" "),
-        action: go(t("Report a panel"), "settings", "about/about-report"),
+        action: { label: t("Report a panel"), go: () => toNotFound() },
       });
     } else if (info.model && info.found && info.found.id !== info.model.id) {
       add({

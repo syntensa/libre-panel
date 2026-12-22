@@ -639,7 +639,9 @@ The product name and the back label usually say it. Plugged in, `libre-panel dev
 what it sees: a TURZX USB panel shows up with the USB id `1cbe:…` and its size, the others
 as a virtual COM port (`COM3`, `/dev/ttyACM0`). *Start* in the app names the panel it found;
 *Another panel* lets you choose. When in doubt, `libre-panel doctor` asks and checks. The
-[hardware list](docs/HARDWARE.md) has every model.
+[hardware list](docs/HARDWARE.md) has every model. Yours is not found? *Status → Diagnose → My
+panel is not found* (or `libre-panel devices --report`) says what the project needs to know
+[to add it](docs/HARDWARE.md#my-panel-is-not-in-the-list).
 </details>
 
 <details>

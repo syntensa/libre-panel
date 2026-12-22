@@ -80,6 +80,20 @@ pub(crate) fn ids() -> Option<Vec<(u16, u16)>> {
     )
 }
 
+/// The devices of the tests' bus, as plugged::plugged has them: their ids and serial numbers.
+pub(crate) fn devices() -> Option<Vec<crate::plugged::Device>> {
+    let made = |(_, model): (_, &'static PanelModel)| {
+        let &(vid, pid) = model.usb_ids.first()?;
+        Some(crate::plugged::Device {
+            vid,
+            pid,
+            serial: model.serial_numbers.first().map(|s| (*s).to_string()),
+            ..Default::default()
+        })
+    };
+    Some(plugged()?.into_iter().filter_map(made).collect())
+}
+
 /// The serial ports of the tests' bus, as serial::ports lists them.
 pub(crate) fn ports() -> Option<Vec<PortInfo>> {
     let plugged = plugged()?;

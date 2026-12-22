@@ -4,12 +4,13 @@
 // only Libre Panel's own state and ask for no rights), and "Restart the panel", which lets the
 // panel go and connects it again (no command restarts the panel itself). Then the panel test: the
 // doctor (doctor_session.py) shows test pictures on the panel and asks what is seen, with buttons;
-// its report goes to the project's form on GitHub with one click, and the person sends it. Then
-// the log (/api/logs, logview.py): its last entries, the problems or all, in detail on request, to
-// copy or keep, without the names of the person's folders. And what Libre Panel costs the PC
-// (/api/load, load_report.py): its processes, the main one's threads and the rounds of the sensor
-// service, asked for every two seconds while the card is on screen. Built on the shell: see
-// ../../README.md.
+// its report goes to the project's form on GitHub with one click, and the person sends it. For a
+// panel Libre Panel does not know, "My panel is not found" (notfound.js) shows what is plugged in
+// on USB. Then the log (/api/logs, logview.py): its last entries, the problems or all, in detail
+// on request, to copy or keep, without the names of the person's folders. And what Libre Panel
+// costs the PC (/api/load, load_report.py): its processes, the main one's threads and the rounds of
+// the sensor service, asked for every two seconds while the card is on screen. Built on the shell:
+// see ../../README.md.
 
 import { endpoints } from "../../core/api.js";
 import { formatNumber, t } from "../../core/i18n.js";
@@ -21,6 +22,7 @@ import { Icon } from "../../ui/icons.js";
 import { toast, toastError } from "../../ui/toast.js";
 import { AtAGlance, HealthCard, useHealth } from "../settings/health.js";
 import { copyText } from "../settings/parts.js";
+import { NotFound } from "./notfound.js";
 
 // -- check and fix, restart ----------------------------------------------------------------------------
 
@@ -573,6 +575,7 @@ export function DiagnoseView({ switcher }) {
         <${Mend} />
         <${HealthCard} />
         <${PanelTest} />
+        <${NotFound} />
       </div>
       <div class="diagnose-column">
         <${AtAGlance} />

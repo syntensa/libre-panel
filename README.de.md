@@ -663,7 +663,10 @@ Produktname und Aufkleber auf der Rückseite sagen es meist. Angesteckt listet `
 devices`, was es sieht: Ein TURZX-USB-Panel meldet sich mit der USB-ID `1cbe:…` und seiner
 Größe, die anderen als virtueller COM-Port (`COM3`, `/dev/ttyACM0`). *Start* in der App nennt
 das gefundene Panel; unter *Anderes Panel* wählst du selbst. Im Zweifel fragt und prüft
-`libre-panel doctor`. Die [Hardware-Liste](docs/HARDWARE.md) kennt jedes Modell.
+`libre-panel doctor`. Die [Hardware-Liste](docs/HARDWARE.md) kennt jedes Modell. Deins wird nicht
+gefunden? *Zustand → Diagnose → Mein Panel wird nicht gefunden* (oder `libre-panel devices
+--report`) sagt, was das Projekt wissen muss, um
+[es aufzunehmen](docs/HARDWARE.md#my-panel-is-not-in-the-list).
 </details>
 
 <details>

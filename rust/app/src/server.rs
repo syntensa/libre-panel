@@ -415,6 +415,12 @@ const ROUTES: &[Route] = &[
         x.json(&s.doctor.status(), 200)
     }),
     private("POST", "/api/doctor", |s, x, _, _| doctor_action(s, x)),
+    // (what is plugged in, for a panel that is not found: `?all=1` everything on USB)
+    private("GET", "/api/devices", |_, x, _, u| {
+        let query = crate::http::parse_qs_blank(&u.query);
+        let all = (query.get("all")).is_some_and(|all| all.iter().any(|asked| asked == "1"));
+        x.json(&crate::panel_report::told(all), 200);
+    }),
     // a panel as a monitor (mirror.rs)
     private("GET", "/api/mirror", |s, x, _, u| {
         mirror_state(s, x, &u.query)

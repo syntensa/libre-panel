@@ -18,8 +18,11 @@ body:
   - type: textarea
     id: devices
     attributes:
-      label: Output of `libre-panel devices`
-      description: If doctor finds no panel. Serial numbers can be removed.
+      label: Your panel is not found? What `libre-panel devices --report` says
+      description: >-
+        The app shows the same: Status → Diagnose → My panel is not found. It is what your system
+        knows of the devices on USB; nothing is sent to them, and serial numbers are not shown
+        whole. Not needed if the doctor's report ends with it.
       render: text
   - type: dropdown
     id: result

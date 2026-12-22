@@ -117,15 +117,16 @@ fn hid_paths() -> Vec<Vec<u16>> {
 }
 
 /// What a HID device at a path is: its ids and its reports' lengths.
-struct Seen {
+pub(crate) struct Seen {
     vendor: u16,
     product: u16,
-    out_len: usize,
-    in_len: usize,
+    pub(crate) out_len: usize,
+    pub(crate) in_len: usize,
+    pub(crate) feature_len: usize,
 }
 
 /// seen: a HID device looked at without reading or writing it; None where it cannot be.
-fn seen(path: &[u16]) -> Option<Seen> {
+pub(crate) fn seen(path: &[u16]) -> Option<Seen> {
     // SAFETY: a NUL-ended path; the handle and the preparsed data are let go before the return.
     unsafe {
         let handle = CreateFileW(
@@ -153,6 +154,7 @@ fn seen(path: &[u16]) -> Option<Seen> {
                         product: attributes.ProductID,
                         out_len: usize::from(caps.OutputReportByteLength),
                         in_len: usize::from(caps.InputReportByteLength),
+                        feature_len: usize::from(caps.FeatureReportByteLength),
                     });
                 }
                 HidD_FreePreparsedData(data);

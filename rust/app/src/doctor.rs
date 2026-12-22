@@ -25,7 +25,7 @@ const BRIGHTNESS_SECONDS: f64 = 1.5;
 /// whole frames for the speed: fewer than in a terminal, as a slow serial panel takes up to
 /// half a minute for one, and the app waits with the person
 pub const FRAMES: usize = 8;
-const REPORT_FORM: &str =
+pub const REPORT_FORM: &str =
     "https://github.com/syntensa/libre-panel/issues/new?template=panel_support.yml";
 /// the form's answer for a panel that works
 const WORKS: &str = "The panel shows the theme correctly";
@@ -62,6 +62,9 @@ pub struct Report {
     pub model: Option<&'static PanelModel>,
     /// pixels the glass hides per edge (landscape), from the ruler card
     pub hidden: Vec<(&'static str, Option<i64>)>,
+    /// where no panel was found: what is plugged in (panel_report.rs), so that one report is
+    /// enough to tell what kind of panel it may be
+    pub plugged: Option<String>,
 }
 
 impl Report {
@@ -91,10 +94,20 @@ impl Report {
         });
     }
 
-    /// The report as text, for an issue.
+    /// The report as text, for an issue: the checks, and what is plugged in where no panel was
+    /// found.
     pub fn text(&self) -> String {
+        match &self.plugged {
+            Some(plugged) => format!(
+                "{}\nWhat is plugged in on USB, as the system lists it:\n\n{plugged}",
+                self.checks()
+            ),
+            None => self.checks(),
+        }
+    }
+
+    fn checks(&self) -> String {
         let [year, month, day, hour, minute, _] = crate::share::local_time(crate::clock::now());
-        let (system, release, machine) = crate::settings::platform();
         let panel = match self.model {
             Some(model) => format!("{} — {}", model.id, model.label()),
             None => "none found".to_string(),
@@ -103,10 +116,7 @@ impl Report {
             format!(
                 "Libre Panel doctor report — {year:04}-{month:02}-{day:02} {hour:02}:{minute:02}"
             ),
-            format!(
-                "libre-panel {} (Rust), {system} {release} ({machine})",
-                lp_py::VERSION
-            ),
+            crate::panel_report::system_line(),
             format!("panel: {panel}"),
             String::new(),
         ];
@@ -616,6 +626,9 @@ impl<'a> Doctor<'a> {
                 };
                 self.step(step, "fail", &why);
                 self.report_serial_ports();
+                // (one named that is not there may be another kind of panel than its name says)
+                let found = crate::panel_report::devices(false);
+                self.report.plugged = (!found.known).then_some(found.text);
                 false
             }
             _ => {
@@ -638,6 +651,7 @@ impl<'a> Doctor<'a> {
             "no USB panel and no USB serial panel (virtual COM port) with a driver",
         );
         self.report_serial_ports();
+        self.report.plugged = Some(crate::panel_report::devices(false).text);
     }
 
     /// The ports with a panel's USB ids that were not opened, and why.
@@ -1256,6 +1270,11 @@ impl Session {
 
 /// The report form on GitHub with this test filled in (the person sends it).
 fn form(report: &Report, text: &str, devices: Option<&str>) -> String {
+    if let Some(plugged) = &report.plugged {
+        // (what is plugged in has a field of its own there: once in the address, not twice)
+        let checks = report.checks();
+        return crate::panel_report::form(&[("doctor", &checks), ("devices", plugged)]);
+    }
     let mut fields = vec![("doctor", text.to_string())];
     if let Some(model) = report.model {
         fields.push(("product", model.label()));

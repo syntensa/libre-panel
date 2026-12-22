@@ -41,6 +41,7 @@ where_panels_are! {
     pub mod link;
     pub mod ms9132;
     pub mod nzxt;
+    pub mod plugged;
     pub mod ports;
     pub mod rate;
     pub mod serial;
@@ -58,5 +59,7 @@ where_panels_are! {
     pub mod valkyrie;
     pub mod waveshare;
 }
+#[cfg(windows)]
+mod plugged_windows;
 #[cfg(windows)]
 pub mod win_hid;

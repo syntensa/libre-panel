@@ -178,6 +178,8 @@ export const endpoints = {
   // Status → Diagnose: the panel test (doctor_session.py) and the log (logview.py)
   doctor: () => get("/api/doctor"),
   doctorAction: (action, answer) => post("/api/doctor", answer === undefined ? { action } : { action, answer }),
+  // what is plugged in on USB, for a panel that is not found (panel_report.rs); ``all``: everything
+  plugged: (all = false) => get(`/api/devices${all ? "?all=1" : ""}`),
   logs: (level = "DEBUG") => get(`/api/logs?level=${enc(level)}`),
   // what Libre Panel costs the PC: its processes, the main one's threads (load_report.py)
   load: () => get("/api/load"),

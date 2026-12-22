@@ -53,6 +53,7 @@ mod night;
 mod notify;
 mod osinfo;
 mod pages;
+mod panel_report;
 mod photos;
 mod player;
 mod plugins;
@@ -131,7 +132,12 @@ Libre Panel
   libre-panel quit [--timeout S]  quit the running app (and wait until it is gone)
   libre-panel notify TEXT [--title T] [--seconds S] [--icon NAME] [--level info|warning|error]
                                 a notice on the panel of the running app
-  libre-panel devices           the drivers, serial ports and USB panels there are
+  libre-panel devices [--report [--all]]
+                                the drivers, serial ports and USB panels there are; --report:
+                                a panel that is not found: what is plugged in that could be
+                                one, for an issue (its USB ids, interfaces and endpoints, as
+                                the system lists them; nothing is sent to a device), --all:
+                                everything on USB
   libre-panel start-screen [look] [remove-clip] [remove-logo] [default-start] [factory]
                            [--wait [S]] [--model ID]
                                 a TURZX USB panel's own screens, the app quit first: what it
@@ -620,7 +626,10 @@ fn run(command: &str, args: &[String]) -> Result<(), String> {
         "system-setup" => std::process::exit(i32::from(system_setup_command(args)?)),
         "quit" => std::process::exit(quit_command(args)?),
         "notify" => std::process::exit(notify_command(args)?),
-        "devices" => devices_command(),
+        "devices" => match panel_report::asked(args)? {
+            Some(all) => panel_report::print(all),
+            None => devices_command(),
+        },
         "start-screen" => std::process::exit(start_screen_command(args)?),
         "udev-rules" => print!("{}", linux_setup::udev_rules_text()),
         "share" => {

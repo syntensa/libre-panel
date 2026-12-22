@@ -13,7 +13,8 @@ USB-C. They differ in how they show up on the computer:
   (USB CDC): `COM3` on Windows, `/dev/ttyACM0` on Linux. "Serial" means
   this, not an RS-232 cable.
 
-`libre-panel devices` lists both kinds.
+`libre-panel devices` lists both kinds. A panel it does not list:
+[My panel is not in the list](#my-panel-is-not-in-the-list).
 
 **What a USB serial panel can do.** The USB serial panels are the older kind, and slower: they
 take their pictures pixel by pixel over a serial link (115200 baud for most), where a USB panel
@@ -403,7 +404,7 @@ Some of Thermaltake's screens carry Hongtai's firmware (USB serial `33c3:7788`) 
 and the pump screens of the Floe Ultra and TOUGHLIQUID Ultra coolers where they are neither the
 6" above nor Hongtai screens: no source we could read documents a protocol for them (InfoPanel
 has the 6" alone; turing-smart-screen-python and liquidctl have none), and Libre Panel does not
-guess one. A `libre-panel devices` listing and the product's name in a
+guess one. What `libre-panel devices --report` says and the product's name in a
 ["panel support" issue](https://github.com/syntensa/libre-panel/issues/new?template=panel_support.yml)
 help.
 
@@ -866,8 +867,39 @@ Where the memory goes:
 issue; the report of the panel test carries them too (as they were before the test).
 Measuring itself costs a few milliseconds every two seconds; the card says how many.
 
+## My panel is not in the list
+
+Plug it in and let Libre Panel say what the system knows of it, in the app under *Status →
+Diagnose → My panel is not found*, or in a terminal:
+
+```bash
+libre-panel devices --report          # what could be a panel
+libre-panel devices --report --all    # everything on USB
+```
+
+Put what it says into a
+["panel support" issue](https://github.com/syntensa/libre-panel/issues/new?template=panel_support.yml).
+It tells what kind of panel it is: its USB ids, its interfaces (HID, a serial port, the maker's
+own), the size of its endpoints and HID reports, the driver it has. What helps too: the name of
+the program its maker has for it, a photo of the panel and of the label on its back, its size in
+inches and in pixels.
+
+- **Nothing is sent to a device.** The report is what the system noted when the device was
+  plugged in: `/sys/bus/usb/devices` on Linux; the device manager's entries and what Windows'
+  own USB and HID drivers keep of a device on Windows. No port is opened and no command is
+  tried. On Windows the endpoints are those a driver holds open; the others only the device
+  could tell, so they are not in it.
+- **Everyone can read it.** Hubs, keyboards, mice, storage, phones and the like are left out and
+  only counted. If your panel is among them (some present themselves as a USB stick), `--all`
+  (*List everything on USB* in the app) lists them too. A serial number is told by its length
+  and its kinds of characters, never whole, unless Libre Panel knows it as one that every panel
+  of a model has. Your name, the computer's name and your folders are not in it.
+
+The report of `libre-panel doctor` ends with the same lines where it finds no panel.
+
 ## Help add your panel
 
-Run `libre-panel doctor` (USB panels) or `libre-panel devices` and open a
+Is it on the list, but unverified? Run the [panel test](#check-your-panel) and open a
 ["panel support" issue](https://github.com/syntensa/libre-panel/issues/new?template=panel_support.yml)
-with the output, the product name and a photo of the back label.
+with its report, the product name and a photo of the back label. Is it not on the list? See
+[above](#my-panel-is-not-in-the-list).

@@ -22,6 +22,13 @@
   list. It goes out every ten seconds if something changed, and Home Assistant is told when the
   PC sleeps or Libre Panel quits. The password stays in config.toml: neither the app's pages nor
   the log have it.
+- **A panel Libre Panel does not know can be described with one click.** *Status → Diagnose →
+  My panel is not found* (or `libre-panel devices --report`) shows what the system knows of what
+  is plugged in: USB ids, interfaces, the size of endpoints and HID reports, the driver, the COM
+  port. Copy it, or open the form on GitHub with it filled in. Nothing is sent to any device.
+  Keyboards, storage, phones and the like are left out and only counted, and serial numbers are
+  not shown whole. The notice *No panel found* leads there, and the panel test's report ends with
+  the same lines where it finds no panel.
 
 **Changed**
 - **JONSBO's DS360 is verified** (#98): its owner's doctor report on 0.9.11 passed every check
