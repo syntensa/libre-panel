@@ -1935,7 +1935,8 @@ def test_a_change_of_the_brightness_alone_reaches_the_panel_without_opening_it_a
             wait_for(lambda: fake.commands.count(102) >= shown + 2)
             assert fake.commands.count(10) == 1  # (opened once, never let go)
             rig.config(config.replace("brightness = 70\n", "brightness = 30\nrotate = 180\n"))
-            wait_for(lambda: fake.commands.count(10) == 2)
+            # (two at once where an answer to the last picture came first: it asks again)
+            wait_for(lambda: fake.commands.count(10) >= 2)
         finally:
             if os.name == "nt":
                 program.terminate()
