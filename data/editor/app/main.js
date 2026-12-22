@@ -1,7 +1,7 @@
 // Libre Panel's app: the shell, its views (Start, Design, Look, Status,
 // Settings) and the theme being edited. See README.md in this folder.
 
-import { blankTheme, normalTheme, openTheme, refreshPages, refreshThemes } from "./core/actions.js";
+import { blankTheme, normalTheme, openTheme, refreshPages, refreshSensors, refreshThemes } from "./core/actions.js";
 import { endpoints } from "./core/api.js";
 import { startAppPolling } from "./core/app.js";
 import * as commands from "./core/commands.js";
@@ -32,7 +32,7 @@ async function start() {
     // and config.toml's settings: on a bar on end the first theme opens in its version for it
     // (Lumen Vertical), as the panel shows it, not lying on its side
     await Promise.all([refreshThemes(), refreshPages(), loadSettings()]);
-    endpoints.sensors().then((sensors) => store.set({ sensors }), () => {});
+    refreshSensors();
     endpoints.pluginPages().then((plugins) => store.set({ plugins }), () => {});
     loadSetup(); // what the setup of Linux would bring (Start's card, Settings, Ctrl+K)
     startAppPolling();
