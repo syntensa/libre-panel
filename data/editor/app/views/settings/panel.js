@@ -30,10 +30,12 @@ import { MountedChoice, asksMounting, usePanelModel } from "../home/panel.js";
 import { fitsPanel } from "../home/themes.js";
 import { toastError } from "../../ui/toast.js";
 import { openDialog } from "../../ui/dialog.js";
+import { loadPhones, phoneOf } from "../../core/phones.js";
 import { Arrangement, arranged, arrangementItem } from "./arrangement.js";
 import { ColourCard } from "./colours.js";
 import { FOLLOW, NewPanel, chooseTheme, themeChoice } from "./newpanel.js";
 import { Card, CommitField, Disclosure, SettingRow, Status, TurnChoice, copyText, usePolling } from "./parts.js";
+import { PhoneStatus, PhonesCard, removePhone } from "./phones.js";
 import { StartScreenCard } from "./startscreen.js";
 import { ShineCard } from "./shine.js";
 import { TransitionsCard } from "./transitions.js";
@@ -116,12 +118,27 @@ function MaybePanel({ maybe, onPick }) {
   </div>`;
 }
 
+/** The first panel, where it is a phone or a tablet: its name and whether it is there. */
+function PhoneFound() {
+  const phone = useStore((s) => phoneOf(1, s.phones));
+  return html`<${Card} id="panel-found" class="panel-found">
+    <span class=${`panel-outline ${phone?.connected ? "on" : "off"}`} style=${{ width: "34px", height: "56px" }}></span>
+    <div class="panel-found-text">
+      <div class="panel-found-name">${phone?.name || t("Phone or tablet as a panel")}</div>
+      ${phone ? html`<div class="panel-found-detail"><${PhoneStatus} phone=${phone} /></div>` : null}
+      <div class="settings-row-hint">${t("Your panel is this device: open its page there. Removed below, Libre Panel looks for a panel on a cable again.")}</div>
+    </div>
+  <//>`;
+}
+
 function PanelFound() {
   const info = useStore((s) => s.panelInfo);
+  const config = useConfig();
   const [open, setOpen] = useState(false);
   const anchor = useRef(null);
   usePolling(loadPanelInfo, 6000); // a panel plugged in while this is open
   if (!info) return null;
+  if (config?.device?.driver === "browser") return html`<${PhoneFound} />`;
   const { found, model, configured, running } = info;
   // the running app says why it waits for the panel (no permission, a missing library …)
   const why = running && ["waiting", "error"].includes(running.state) && running.detail;
@@ -974,6 +991,7 @@ const pageThemes = (themes) => themes.filter((option) => option.value && option.
 
 function MorePanel({ n, panel, running, video, models, themes, companion, onChange, onRemove, onSwap }) {
   const [chosen, setChosen] = useState(null); // as the brightness slider above
+  const phone = useStore((s) => phoneOf(n + 2, s.phones)); // (a phone: known by its name, not a model)
   const model = models.find((item) => item.id === panel.model);
   const name = t("Panel {number}", { number: n + 2 });
   const brightness = (value) => {
@@ -983,12 +1001,13 @@ function MorePanel({ n, panel, running, video, models, themes, companion, onChan
   };
   const themeOptions = panelThemes(themes, companion, model);
   return html`<div class="more-panel" data-more-panel=${n}>
-    <${SettingRow} class="more-panel-head" title=${model ? `${name}: ${panelName(model)}` : name} status=${html`<${MoreStatus} panel=${panel} running=${running} />`}>
+    <${SettingRow} class="more-panel-head" title=${phone || model ? `${name}: ${phone?.name || panelName(model)}` : name}
+      status=${phone ? html`<${PhoneStatus} phone=${phone} />` : html`<${MoreStatus} panel=${panel} running=${running} />`}>
       <${Toggle} label=${t("{panel} on", { panel: name })} checked=${panel.on !== false} onChange=${(on) => onChange({ on })} />
       <button type="button" class="btn" title=${t("Its theme and this panel's change places")} onClick=${onSwap}>${t("Swap with panel 1")}</button>
-      <button type="button" class="btn" onClick=${onRemove}>${t("Remove")}</button>
+      <button type="button" class="btn" onClick=${phone ? () => removePhone(phone) : onRemove}>${t("Remove")}</button>
     <//>
-    ${panel.on === false ? null : html`<${MoreSettings} n=${n} panel=${panel} video=${video} models=${models} themes=${themeOptions} companion=${companion} chosen=${chosen} onBrightness=${brightness} onChange=${onChange} />`}
+    ${panel.on === false ? null : html`<${MoreSettings} n=${n} panel=${panel} phone=${phone} video=${video} models=${models} themes=${themeOptions} companion=${companion} chosen=${chosen} onBrightness=${brightness} onChange=${onChange} />`}
   </div>`;
 }
 
@@ -1026,21 +1045,23 @@ function MoreVideo({ panel, video, onChange }) {
       : null}`;
 }
 
-function MoreSettings({ n, panel, video, models, themes, companion, chosen, onBrightness, onChange }) {
+function MoreSettings({ n, panel, phone, video, models, themes, companion, chosen, onBrightness, onChange }) {
   // (said once, at the first: it holds for all)
   const hint = n === 0 ? t("Detect automatically takes a panel the others do not use. Two serial panels of the same kind: name the port of each below.") : null;
   return html`
-    <${SettingRow} title=${t("Panel model")} hint=${hint}>
-      <${Select}
-        label=${t("Panel model")}
-        value=${panel.model || "auto"}
-        options=${[
-          { value: "auto", label: t("Detect automatically") },
-          ...models.map((item) => ({ value: item.id, label: panelName(item), group: item.vendor })),
-        ]}
-        onChange=${(value) => onChange({ model: value })}
-      />
-    <//>
+    ${phone
+      ? null
+      : html`<${SettingRow} title=${t("Panel model")} hint=${hint}>
+          <${Select}
+            label=${t("Panel model")}
+            value=${panel.model || "auto"}
+            options=${[
+              { value: "auto", label: t("Detect automatically") },
+              ...models.map((item) => ({ value: item.id, label: panelName(item), group: item.vendor })),
+            ]}
+            onChange=${(value) => onChange({ model: value })}
+          />
+        <//>`}
     <${SettingRow} title=${t("Theme")} hint=${n === 0 ? t("The companion of panel 1's theme changes with it: Arena Companion while panel 1 shows Arena. A theme chosen by name stays, whatever panel 1 shows.") : null}>
       <${Select} label=${t("Theme")} value=${themeChoice(panel)} options=${themes} onChange=${(value) => onChange(chooseTheme(value, panel, companion))} />
     <//>
@@ -1071,14 +1092,16 @@ function MoreSettings({ n, panel, video, models, themes, companion, chosen, onBr
           <${Slider} label=${t("Brightness")} value=${chosen ?? panel.brightness} min=${0} max=${100} step=${1}
             format=${(value) => `${value} %`} onCommit=${onBrightness} />
         <//>`}
-    <${SettingRow} title=${t("Picture turned")}>
-      <${TurnChoice} value=${panel.rotate} onChange=${(rotate) => onChange({ rotate })} />
-    <//>
-    ${video?.usb ? html`<${MoreVideo} panel=${panel} video=${video} onChange=${onChange} />` : null}
-    <${SettingRow} title=${t("Port of a serial panel")}>
-      <${CommitField} label=${t("Port of a serial panel")} value=${panel.port || ""} placeholder="COM6, /dev/ttyACM1" mono
-        onCommit=${(port) => onChange({ port })} />
-    <//>
+    ${phone
+      ? null
+      : html`<${SettingRow} title=${t("Picture turned")}>
+            <${TurnChoice} value=${panel.rotate} onChange=${(rotate) => onChange({ rotate })} />
+          <//>
+          ${video?.usb ? html`<${MoreVideo} panel=${panel} video=${video} onChange=${onChange} />` : null}
+          <${SettingRow} title=${t("Port of a serial panel")}>
+            <${CommitField} label=${t("Port of a serial panel")} value=${panel.port || ""} placeholder="COM6, /dev/ttyACM1" mono
+              onCommit=${(port) => onChange({ port })} />
+          <//>`}
   `;
 }
 
@@ -1089,6 +1112,7 @@ const driverName = (name) =>
     auto: t("Automatic"),
     turzx: t("Always the panel"),
     virtual: t("Never the panel (a file only)"),
+    browser: t("A phone or tablet"),
   })[name] || name;
 
 /**
@@ -1168,16 +1192,25 @@ function AdvancedCard() {
   <//>`;
 }
 
+/** A card about a panel on a cable: none where the first panel is a phone, which moves at its own
+ * pace and has no start screen of ours. */
+const onCable = (Component) =>
+  function OnCable() {
+    const phone = useConfig()?.device?.driver === "browser";
+    return phone ? null : html`<${Component} />`;
+  };
+
 export const panelGroups = [
   { id: "found", order: 10, component: PanelFound, load: loadPanelSection },
-  { id: "video", order: 20, component: VideoCard },
+  { id: "phones", order: 12, component: PhonesCard },
+  { id: "video", order: 20, component: onCable(VideoCard) },
   { id: "display", order: 30, component: DisplayCard },
   { id: "transitions", order: 32, component: TransitionsCard },
   { id: "shine", order: 33, component: ShineCard },
-  { id: "start-screen", order: 35, component: StartScreenCard },
+  { id: "start-screen", order: 35, component: onCable(StartScreenCard) },
   { id: "advanced", order: 40, component: AdvancedCard },
 ];
 
 // Settings → Panels: the panels beside the first, where they stand and what they show, a section
 // of its own (it was a card at the end of the first panel's)
-export const panelsGroups = [{ id: "more", order: 10, component: MorePanelsCard, load: loadPanelSection }];
+export const panelsGroups = [{ id: "more", order: 10, component: MorePanelsCard, load: () => Promise.all([loadPanelSection(), loadPhones()]) }];

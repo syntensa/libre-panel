@@ -227,6 +227,16 @@ export function registerFeatureCommands() {
       run: toCard("panel/panel-found"),
     },
     {
+      id: "panel.phones",
+      title: () => t("Phone or tablet as a panel"),
+      hint: () => t("connect one with a code"),
+      keywords: () => t("phone tablet mobile android iphone ipad browser qr code wifi pair connect network"),
+      group: panel,
+      icon: "landscape",
+      rank: 31,
+      run: toCard("panel/phones"),
+    },
+    {
       id: "pages.change",
       title: () => t("What the panel shows when"),
       hint: () => t("the pages: normal, in game, music, idle"),

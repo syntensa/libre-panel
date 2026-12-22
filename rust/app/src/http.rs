@@ -23,7 +23,9 @@ pub fn status_words(status: u16) -> (&'static str, &'static str) {
     match status {
         200 => ("OK", "Request fulfilled, document follows"),
         204 => ("No Content", "Request fulfilled, nothing follows"),
+        206 => ("Partial Content", "Partial content follows"),
         301 => ("Moved Permanently", "Object moved permanently -- see URI list"),
+        304 => ("Not Modified", "Document has not changed since given time"),
         400 => ("Bad Request", "Bad request syntax or unsupported method"),
         403 => ("Forbidden", "Request forbidden -- authorization will not help"),
         404 => ("Not Found", "Nothing matches the given URI"),
@@ -31,6 +33,10 @@ pub fn status_words(status: u16) -> (&'static str, &'static str) {
         413 => ("Request Entity Too Large", "Entity is too large"),
         414 => ("Request-URI Too Long", "URI is too long"),
         415 => ("Unsupported Media Type", "Entity body in unsupported format"),
+        416 => (
+            "Requested Range Not Satisfiable",
+            "Cannot satisfy request range",
+        ),
         431 => (
             "Request Header Fields Too Large",
             "The server is unwilling to process the request because its header fields are too large",

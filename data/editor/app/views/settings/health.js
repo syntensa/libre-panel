@@ -134,7 +134,7 @@ async function readFrameRates(running) {
  * `{id, tone: "error" | "warn" | "info", title, text, action}`, the worst first; `action` is
  * `{label, run}` (a click that mends it), `{label, go}` (the way to where it is done) or
  * `{label, href}` (a page on the web, in the browser), or none when the next step is in the
- * text. `ready` is false until the panel's facts are known.
+ * text; `also` is another way, beside it. `ready` is false until the panel's facts are known.
  * An action marked `safe` changes nothing but Libre Panel's own state and asks for no rights:
  * Status → Diagnose runs all of them with one click ("Check and fix").
  */
@@ -203,7 +203,8 @@ export function healthOf(facts) {
       action: go(t("Show the log"), "live", "diagnose"),
     });
   }
-  const file = config?.device?.driver === "virtual"; // the pictures go to a file, as chosen
+  // the pictures go to a file, as chosen, or to a phone, which comes and goes as it likes
+  const file = ["virtual", "browser"].includes(config?.device?.driver);
   const setup = linuxSetup(unlock);
   const needs = setupNeeds(setup);
   if (info && !file) {
@@ -219,6 +220,7 @@ export function healthOf(facts) {
           .filter(Boolean)
           .join(" "),
         action: { label: t("Report a panel"), go: () => toNotFound() },
+        also: info.model || !running ? null : go(t("Use a phone or tablet"), "settings", "panel/phones"),
       });
     } else if (info.model && info.found && info.found.id !== info.model.id) {
       add({
@@ -528,7 +530,10 @@ function Item({ item, compact }) {
       <strong>${item.title}</strong>
       ${item.text ? html`<span class=${compact ? "health-short" : ""}>${item.text}</span>` : null}
     </div>
-    <div class="health-action"><${ActionButton} action=${item.action} quiet=${item.tone === "info"} /></div>
+    <div class="health-action">
+      ${item.also ? html`<${ActionButton} action=${item.also} quiet />` : null}
+      <${ActionButton} action=${item.action} quiet=${item.tone === "info"} />
+    </div>
   </li>`;
 }
 
@@ -597,11 +602,14 @@ export function AtAGlance() {
   if (!info || !config) return null;
   // (where the search finds none, the loop's frames going to the panel say it is there)
   const there = info.found || (info.model && info.running?.on_panel ? info.model : null);
-  const panel = there
-    ? t("{panel}, connected", { panel: panelName(there) })
-    : info.model
-      ? t("{panel}, not connected", { panel: panelName(info.model) })
-      : t("No panel found");
+  const phone = config.device.driver === "browser";
+  const panel = phone
+    ? t("A phone or tablet")
+    : there
+      ? t("{panel}, connected", { panel: panelName(there) })
+      : info.model
+        ? t("{panel}, not connected", { panel: panelName(info.model) })
+        : t("No panel found");
   const video = videoState(info.video, info.video.mode, info.video.fps);
   const readings = sources?.background ? sources.sources.reduce((sum, source) => sum + source.readings, 0) : null;
   const used = config.sensors.providers.length;
@@ -609,7 +617,7 @@ export function AtAGlance() {
   const { weather } = config;
   const placed = weather.latitude !== null && weather.longitude !== null;
   const rows = [
-    { id: "panel", title: t("Panel"), value: panel, tone: there ? "ok" : "warn", section: "panel" },
+    { id: "panel", title: t("Panel"), value: panel, tone: there || phone ? "ok" : "warn", section: phone ? "panel/phones" : "panel" },
     // the panels beside it, each as it is doing (Settings → Panels)
     ...(config.panels || []).map((more, n) => {
       const running = (info.running?.more || []).find((item) => item.index === n);

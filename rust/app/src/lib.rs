@@ -4,6 +4,7 @@
 
 mod accent;
 mod access;
+mod addresses;
 mod ai;
 mod arrangement;
 mod autostart;
@@ -54,12 +55,15 @@ mod notify;
 mod osinfo;
 mod pages;
 mod panel_report;
+mod phone_line;
+mod phones;
 mod photos;
 mod player;
 mod plugins;
 mod presence;
 mod previews;
 mod psutil;
+mod qr;
 mod rescue;
 mod sensors;
 mod server;

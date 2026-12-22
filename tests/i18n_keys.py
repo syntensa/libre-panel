@@ -21,6 +21,7 @@ RUST = ROOT / "rust"
 STATIC = ROOT / "data" / "editor" / "static"  # what the console's and plugins' pages share
 PAGES = ROOT / "data" / "pages" / "web"  # the scripts of the built-in pages
 APP = ROOT / "data" / "editor" / "app"  # the app's modules; not its vendored libraries
+PHONE = ROOT / "data" / "phone"  # the page of a phone that is a panel
 
 # a Rust string literal (raw ones are made plain first: _plain_raw)
 _RUST_STRING = re.compile(r'(?<![\w#])"((?:[^"\\]|\\.)*)"', re.S)
@@ -106,10 +107,11 @@ def _lp_check(op: str) -> dict:
 
 
 def script_files() -> list[Path]:
-    """The scripts that show texts: those the built-in pages share, the pages' own and the
-    app's (not its vendored libraries)."""
+    """The scripts that show texts: those the built-in pages share, the pages' own, a phone's
+    page and the app's (not its vendored libraries)."""
     app = (path for path in APP.rglob("*.js") if "vendor" not in path.relative_to(APP).parts)
-    return sorted(STATIC.glob("*.js")) + sorted(PAGES.glob("*.js")) + sorted(app)
+    return [*sorted(STATIC.glob("*.js")), *sorted(PAGES.glob("*.js")),
+            *sorted(PHONE.glob("*.js")), *sorted(app)]  # fmt: skip
 
 
 def js_messages() -> set[str]:

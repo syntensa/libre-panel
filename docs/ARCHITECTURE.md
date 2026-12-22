@@ -31,7 +31,7 @@ Windows, and the plugin host, in which Python plugins run.
 | `rust/web` | `lp-web`, the website's live panel: the crates that draw a panel's frames, built as WebAssembly, in a Cargo workspace of its own that the app's build never sees; `tools/web_panel.py` makes `site/live` of it ([WEBSITE.md](WEBSITE.md)). |
 | `engine/` | Libre Panel's engine for the TURZX USB panels (the program `libre-panel-engine`, a crate outside the `rust/` workspace): compositing, YUV, H.264, USB. |
 | `sensorhost/` | The sensor service on Windows (C#): LibreHardwareMonitor with the rights its sensors need. |
-| `data/` | The app's pages (`editor`, `pages`: ES modules, no build step; the app's own with Preact and htm), the themes, fonts, translations (`locale/<lang>.json`) and `assets` (the udev rules, the earth's maps, NOTICE.md's copy). |
+| `data/` | The app's pages (`editor`, `pages`: ES modules, no build step; the app's own with Preact and htm), the page of a phone that is a panel (`phone`), the themes, fonts, translations (`locale/<lang>.json`) and `assets` (the udev rules, the earth's maps, NOTICE.md's copy). |
 | `src/libre_panel` | The plugin host and the plugin API (Python): plugins run there, in a process of their own ([Plugins](PLUGINS.md)). The tests also ask some of its modules (`config`, `cards`, `devices/models`) what the Rust crates must match. |
 | `tests/` | pytest. The `test_rust_*.py` files run the crates through `lp-check`: those marked `snapshot` against the app's answers as last recorded in `tests/golden` (first the Python app's, since its removal the Rust app's; `golden.py`; `given/` what the cases were made of, `linux/` and `win32/` the answers by system), others against Pillow and Python's own library. A snapshot test passes while the app answers the same; a change meant to be seen is accepted by recording anew: `LP_GOLDEN=record` here, CI's run by hand with "answers" for both systems (`golden.py take`). |
 | `tools/` | Programs for the project, not the app: `check_pages.py` (the README's, the website's and the release notes' links and pictures), `web_panel.py`, `readme_images.py` and `readme_media.py` (the pictures and clips), `design.py`, `themes_v2.py`, `community_theme.py`, `soak.py` and others. |
@@ -113,6 +113,13 @@ website's build: [RELEASING.md](RELEASING.md), [WEBSITE.md](WEBSITE.md).
   (`rust/app`'s `access`, [the console API](#the-console-api)). Run with the highest rights, it
   also leaves the settings that name a program or a file to `config.toml`: a request does not
   change them.
+- **A phone can only look.** Phones and tablets that are panels talk to a server of their own
+  (`rust/app`'s `phones`), which listens in the home network, on a port of its own, and only while
+  one is known or being let in. It has none of the app's routes, answers only addresses of a home
+  network (`addresses`) under such an address or the computer's name, and gives everything but its
+  page's own files only to a token a phone got for a code from Settings. No route changes a
+  setting or takes a path. What it sends a phone is what the panel's loop tells it (`phone_line`);
+  the page (`data/phone`) draws it with the website's program, in a worker.
 - **With the highest rights, nothing that others can change is loaded or started**
   (`rights`). On Windows every program the same user runs may write to the user's profile,
   where `config.toml` and the plugin folders lie. So while Libre Panel runs as administrator
@@ -274,6 +281,7 @@ of in [RUST.md](RUST.md) (R9, the app), each where it was made, and a test
 | `/api/devices` | GET | for a panel that is not found: `{text, form, filled, listed, left_out}`; `text` is what `libre-panel devices --report` says of what is plugged in on USB and could be a panel (`?all=1`: of everything), `listed` and `left_out` how many devices it tells and how many it only counts, `form` the report form's address with it filled in, unless it is too long for one (`filled` false). Read from what the system noted of the devices (`rust/devices`' `plugged`): nothing is sent to one |
 | `/api/scenes` | GET, POST | the scenes: `{scenes: [{name, themes}], on}`, `themes` the first panel's first; POST `{action: "on" | "save" | "delete", name}` puts one on (`""`: none), keeps what the panels show as one (and puts it on), or takes one out, and answers the same |
 | `/api/game-themes` | GET, POST | the games with a theme of their own (`[modes.game.themes]`): `{themes: [{game, theme, missing}], running, games}`, `missing` for a theme that is not installed, `running` the game the game service found (`null`: none) and `games` those to offer, the one that runs first, then those the memory service kept rounds of and those the game service found installed; POST `{game, theme}` gives a game its theme (`null` takes the game out) and answers the same |
+| `/api/phones` | GET, POST | phones and tablets as panels (`phones.rs`): `{on, port, running, problem, place, most, pairing, phones}`, null where no panel runs. `place` is where the next one's panel would be: `"first"` (`[device]`), `"beside"` (`[[panels]]`) or `"full"`; `pairing` (null: none is open) the `code`, the seconds left, `nobody` (a minute went by and no device came) and `ways`, each address of this computer with its adapter and its QR code as an SVG path; `phones` those known: `{id, name, known, panel, connected, seen, screen, fps}`. POST `{action}`: `"pair"` (with `id`: a known one again), `"cancel"`, `"rename"` (`id`, `name`), `"remove"` (`id`), `"on"`, `"off"`, `"port"` (`port`) |
 | `/api/open` | POST | `{"folder": "config"}` (or `themes`, `logs`) shows that folder in the file manager |
 
 Beside them, *More panels* takes the picture across the panels with `POST /api/across` (a

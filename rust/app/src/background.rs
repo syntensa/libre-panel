@@ -19,6 +19,7 @@ use crate::company::Company;
 use crate::home::Home;
 use crate::hotkeys::{self, Hotkeys, BRIGHTNESS_STEP};
 use crate::mainloop::{Asked, Ending, MainLoop, RunStatus};
+use crate::phones::Phones;
 use crate::server::EditorServer;
 
 /// in the settings folder: what the running app says of itself (its pid, its address)
@@ -671,10 +672,14 @@ pub struct BackgroundApp {
     company: Arc<Company>,
     pub panel: PanelService,
     pub hotkeys: Arc<Hotkeys>,
+    /// phones and tablets as panels, and the server they talk to
+    pub phones: Arc<Phones>,
     /// the app's server, while it serves
     editor: Mutex<Option<EditorServer>>,
     /// what only the app needs goes while it is closed, and its memory back (light.rs)
     light: Mutex<Option<crate::light::Watch>>,
+    /// when a panel was last looked for on the bus for the phones, and whether there was one
+    looked: Mutex<Option<(Instant, bool)>>,
     own: Weak<BackgroundApp>,
     /// set when the app is asked to quit
     pub quit_requested: AtomicBool,
@@ -694,7 +699,14 @@ impl BackgroundApp {
             let hotkeys = Arc::new(Hotkeys::new(act, hotkeys::backend(), hotkeys::support));
             // (in the background, so that taking the keys never stalls the panel)
             let applies = Arc::clone(&hotkeys);
+            let there = app.clone();
+            let real_panel =
+                move |config: &Config| there.upgrade().is_some_and(|app| app.real_panel(config));
+            let phones = Phones::new(&home, config_file.clone(), Box::new(real_panel));
+            let phones = Arc::new(phones);
+            let lets_in = Arc::clone(&phones);
             company.set_also(Some(Box::new(move |config| {
+                lets_in.follow(config);
                 let (hotkeys, named) = (Arc::clone(&applies), held(config));
                 let thread = std::thread::Builder::new().name("hotkeys-apply".into());
                 let _ = thread.spawn(move || hotkeys.apply(&named));
@@ -707,12 +719,39 @@ impl BackgroundApp {
                 home,
                 company,
                 hotkeys,
+                phones,
+                looked: Mutex::new(None),
                 editor: Mutex::new(None),
                 light: Mutex::new(None),
                 own: app.clone(),
                 quit_requested: AtomicBool::new(false),
             }
         })
+    }
+
+    /// Whether a panel is there for `[device]`: its loop shows on one, or one is on the bus
+    /// (looked for every few seconds at most, however often Settings asks).
+    fn real_panel(&self, config: &Config) -> bool {
+        const LOOK_AGAIN: Duration = Duration::from_secs(5);
+        let shows = self
+            .panel
+            .status()
+            .lock()
+            .is_ok_and(|status| status.on_panel);
+        if shows {
+            return true;
+        }
+        let Ok(mut looked) = self.looked.lock() else {
+            return false;
+        };
+        match *looked {
+            Some((at, there)) if at.elapsed() < LOOK_AGAIN => there,
+            _ => {
+                let there = crate::settings::panel_is_there(config);
+                *looked = Some((Instant::now(), there));
+                there
+            }
+        }
     }
 
     fn config(&self) -> Result<Config, lp_config::Error> {
@@ -841,6 +880,7 @@ impl BackgroundApp {
         self.company.set_also(None);
         self.company.stop_services();
         self.panel.stop();
+        self.phones.stop(); // (after the loops: they tell the phones that Libre Panel quits)
         self.stop_editor();
         self.company.close();
     }

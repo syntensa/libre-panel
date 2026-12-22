@@ -523,6 +523,25 @@ impl Default for PanelConfig {
     }
 }
 
+/// The port of the phones' page where `[phones]` names none.
+pub const PHONES_PORT: u16 = 8766;
+
+/// `[phones]`: phones and tablets of the home network as panels (the app's phones.rs).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PhonesConfig {
+    pub on: bool,
+    pub port: u16,
+}
+
+impl Default for PhonesConfig {
+    fn default() -> PhonesConfig {
+        PhonesConfig {
+            on: false,
+            port: PHONES_PORT,
+        }
+    }
+}
+
 /// One of `[[scenes]]`: a theme for each panel, under a name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SceneConfig {
@@ -553,6 +572,8 @@ pub struct Config {
     pub modes: IndexMap<String, ModeConfig>,
     pub sequence: SequenceConfig,
     pub panels: Vec<PanelConfig>,
+    /// `[phones]`: whether phones may be panels, and the port of their page
+    pub phones: PhonesConfig,
     pub scenes: Vec<SceneConfig>,
     pub scene: String,
     pub hotkeys: IndexMap<String, String>,
@@ -606,6 +627,7 @@ impl Config {
             modes: IndexMap::new(),
             sequence: SequenceConfig::default(),
             panels: Vec::new(),
+            phones: PhonesConfig::default(),
             scenes: Vec::new(),
             scene: String::new(),
             hotkeys: IndexMap::new(),
@@ -1819,6 +1841,18 @@ pub fn parse_config(data: &Table, path: Option<&Path>, platform: &str) -> Result
         };
     }
 
+    let phones = table_of(data, "phones", &empty)?;
+    cfg.phones.on = flag(phones, "on", cfg.phones.on, "phones.on")?;
+    let port = whole(
+        phones,
+        "port",
+        i64::from(cfg.phones.port),
+        (1024, 65535),
+        "phones.port",
+        "must be between 1024 and 65535",
+    )?;
+    cfg.phones.port = u16::try_from(port).unwrap_or(PHONES_PORT);
+
     cfg.panels = panels(data.get("panels"))?;
     cfg.device.beside = cfg
         .panels
@@ -1929,6 +1963,27 @@ mod tests {
         assert_eq!(mode.theme_of(&[]), None);
         assert!(same_game(" Elden Ring", "elden ring.EXE") && !same_game("Hades", "Hades II"));
         assert!(same_game("Rainbow Six®  Siege", "rainbow six siege"));
+    }
+
+    #[test]
+    fn phones_are_off_until_they_are_switched_on() {
+        let phones = |text: &str| read(text).map(|config| (config.phones.on, config.phones.port));
+        assert_eq!(phones("").unwrap(), (false, 8766));
+        assert_eq!(phones("[phones]\nport = 9000").unwrap(), (false, 9000));
+        assert_eq!(phones("[phones]\non = true").unwrap(), (true, 8766));
+        let why = |text: &str| phones(text).unwrap_err().msg;
+        let ports = "phones.port: must be between 1024 and 65535";
+        for port in ["80", "65536", "0", "-1"] {
+            assert_eq!(why(&format!("[phones]\nport = {port}")), ports);
+        }
+        assert_eq!(
+            why("[phones]\non = 1"),
+            "phones.on: expected true/false, got a whole number"
+        );
+        assert_eq!(
+            why("phones = 1"),
+            "phones: expected a table, got a whole number"
+        );
     }
 
     #[test]

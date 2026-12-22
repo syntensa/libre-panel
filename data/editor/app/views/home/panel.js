@@ -152,6 +152,9 @@ export function PanelStrip({ compact = false }) {
       <strong>${title}</strong>
       <span class="muted">${line}</span>
     </div>
+    ${!model && app.available
+      ? html`<button type="button" class="btn" data-use-phone onClick=${() => navigate("settings", "panel/phones")}>${t("Use a phone or tablet")}</button>`
+      : null}
     <button ref=${anchor} type="button" class="btn" aria-haspopup="dialog" aria-expanded=${String(open)} onClick=${() => setOpen(!open)}>
       ${model ? t("Another panel") : t("Choose a panel")}
     </button>

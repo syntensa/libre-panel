@@ -130,7 +130,7 @@ const JSON_MOST: usize = 16;
 const GONE: [&str; 2] = ["services.agents.cloud", "services.agents.cloud_token"];
 
 /// two writes at once would each start from the same file
-static WRITING: Mutex<()> = Mutex::new(());
+pub(crate) static WRITING: Mutex<()> = Mutex::new(());
 
 /// A request the settings refuse; `status` is the HTTP status that goes with it.
 #[derive(Debug)]
@@ -1823,6 +1823,11 @@ fn find_panel(config: &Config) -> Option<Found> {
         model: port.model,
         info: port_info(&port),
     })
+}
+
+/// Whether a panel is plugged in, looked for on the bus without opening it.
+pub fn panel_is_there(config: &Config) -> bool {
+    find_panel(config).is_some()
 }
 
 /// panel_model: the panel a config is for, as far as it is known without opening anything:
