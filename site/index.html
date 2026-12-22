@@ -349,7 +349,7 @@
               <button class="btn btn-quiet live-btn live-only" type="button" data-live-show data-theme="arena-v2" data-panel="bar"><span class="live-dot" aria-hidden="true"></span>Show it on the live panel</button>
               <details class="more">
                 <summary>More<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-                <p>Libre Panel finds the game you start, from your launcher (Steam, Epic, GOG, Ubisoft Connect, the EA app, Battle.net, Rockstar, Amazon, the Xbox app, Heroic or Lutris) or a list and folders of your own, and shows the time small in a corner. The frame rate comes from Intel's PresentMon (Windows), which the download carries.</p>
+                <p>Libre Panel finds the game you start, from your launcher (Steam, Epic, GOG, Ubisoft Connect, the EA app, Battle.net, Rockstar, Amazon, the Xbox app, Heroic or Lutris) or a list and folders of your own, and shows the time small in a corner. Any game can have a theme of its own. The frame rate comes from Intel's PresentMon (Windows), which the download carries.</p>
                 <figure class="media">
                   <img src="images/arena.png" width="1920" height="480" loading="lazy" decoding="async" alt="Arena, the game screen: the frame rate large with its 1% low, the frame time and what holds it back, its course, CPU and GPU as instruments, every core and the temperatures with the fans">
                 </figure>
@@ -987,6 +987,7 @@ libre-panel doctor             <span class="c"># check your panel, write a repor
               <li><b>AI activity</b><span class="chip off">off</span><span class="desc">What Claude Code and Codex do, from their own hooks, on this PC only.</span></li>
               <li><b>Timer and power use</b><span class="chip off">off</span><span class="desc">Focus and break in turn; the watts the PC draws, kWh and what they cost.</span></li>
               <li><b>Autopilot</b><span class="chip off">off</span><span class="desc">Picks the theme by the rules you write.</span></li>
+              <li><b>Readings to Home Assistant</b><span class="chip off">off</span><span class="desc">This PC's temperatures, loads and fans to your own MQTT broker; Home Assistant shows them by itself.</span></li>
               <li><b>Devices</b><span class="chip off">off</span><span class="desc">Drives, USB devices and controllers that come and go (Windows).</span></li>
             </ul>
           </div>
@@ -1004,7 +1005,9 @@ libre-panel doctor             <span class="c"># check your panel, write a repor
                 your panel.</li>
               <li><b>What you connect yourself</b>Calendars, Home Assistant, MQTT, a JSON address and a UPS
                 talk to the addresses you give them. The ping connects to 1.1.1.1 (or the hosts you set)
-                while a theme shows it, and a cover a player names by a web address is loaded from there.</li>
+                while a theme shows it, and a cover a player names by a web address is loaded from there.
+                Switched on, this PC's readings go to your own MQTT broker, without titles, games or
+                addresses.</li>
               <li><b>AI activity</b>Off until you switch it on and set up Claude Code or Codex. Their hooks
                 hand what they do to Libre Panel on this PC only; for the plan's usage Libre Panel asks the
                 programs, which ask their own servers with your sign-in.</li>

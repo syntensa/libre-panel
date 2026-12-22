@@ -227,7 +227,8 @@ Starte ein Spiel, und der Bildschirm schließt sich zu einer Linie, der Name des
 auf, und **Arena** öffnet sich: die FPS mit jedem Frame, wie er gemessen wurde, das 1-%-Low,
 die Frametime und wer sie bremst. Das Spiel kommt aus deinem Launcher (Steam, Epic, GOG,
 Ubisoft Connect, EA app, Battle.net, Xbox-App, Heroic, Lutris und mehr), die FPS von
-PresentMon, RTSS oder MangoHud.
+PresentMon, RTSS oder MangoHud. Jedes Spiel kann
+[sein eigenes Theme](docs/CONFIGURATION.md#a-theme-for-a-game) haben.
 
 Nach einer Runde vergleicht ein optionaler **Rundenbericht** sie mit deinen letzten zehn: die
 Lows, der längste Frame, was gebremst hat und wie warm es wurde.

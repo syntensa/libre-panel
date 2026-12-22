@@ -349,7 +349,7 @@
               <button class="btn btn-quiet live-btn live-only" type="button" data-live-show data-theme="arena-v2" data-panel="bar"><span class="live-dot" aria-hidden="true"></span>Auf dem Live-Panel zeigen</button>
               <details class="more">
                 <summary>Mehr<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-                <p>Libre Panel erkennt das Spiel, das du startest, aus deinem Launcher (Steam, Epic, GOG, Ubisoft Connect, EA app, Battle.net, Rockstar, Amazon, Xbox-App, Heroic oder Lutris) oder aus eigener Liste und eigenen Ordnern, und zeigt klein in der Ecke die Uhrzeit. Die FPS kommen von Intels PresentMon (Windows), das der Download mitbringt.</p>
+                <p>Libre Panel erkennt das Spiel, das du startest, aus deinem Launcher (Steam, Epic, GOG, Ubisoft Connect, EA app, Battle.net, Rockstar, Amazon, Xbox-App, Heroic oder Lutris) oder aus eigener Liste und eigenen Ordnern, und zeigt klein in der Ecke die Uhrzeit. Jedes Spiel kann sein eigenes Theme haben. Die FPS kommen von Intels PresentMon (Windows), das der Download mitbringt.</p>
                 <figure class="media">
                   <img src="../images/arena.png" width="1920" height="480" loading="lazy" decoding="async" alt="Arena, der Spielscreen: die Bildrate groß mit ihrem 1-%-Tief, der Frametime und was sie bremst, ihrem Verlauf, CPU und GPU als Instrumente, jeder Kern und die Temperaturen mit den Lüftern">
                 </figure>
@@ -992,6 +992,7 @@ libre-panel doctor             <span class="c"># das Panel prüfen, Bericht schr
               <li><b>KI-Aktivität</b><span class="chip off">aus</span><span class="desc">Was Claude Code und Codex tun, aus ihren eigenen Hooks, nur auf diesem PC.</span></li>
               <li><b>Timer und Stromverbrauch</b><span class="chip off">aus</span><span class="desc">Fokus und Pause im Wechsel; die Watt, die der PC zieht, kWh und was sie kosten.</span></li>
               <li><b>Autopilot</b><span class="chip off">aus</span><span class="desc">Wählt das Theme nach den Regeln, die du schreibst.</span></li>
+              <li><b>Messwerte an Home Assistant</b><span class="chip off">aus</span><span class="desc">Temperaturen, Auslastung und Lüfter dieses PCs an deinen eigenen MQTT-Broker; Home Assistant zeigt sie von selbst.</span></li>
               <li><b>Geräte</b><span class="chip off">aus</span><span class="desc">Laufwerke, USB-Geräte und Controller, die kommen und gehen (Windows).</span></li>
             </ul>
           </div>
@@ -1010,7 +1011,8 @@ libre-panel doctor             <span class="c"># das Panel prüfen, Bericht schr
               <li><b>Was du selbst anbindest</b>Kalender, Home Assistant, MQTT, eine JSON-Adresse und eine
                 USV sprechen mit den Adressen, die du ihnen gibst. Der Ping verbindet sich mit 1.1.1.1
                 (oder den Hosts, die du einstellst), solange ein Theme ihn zeigt, und ein Cover, das ein
-                Player per Webadresse nennt, wird von dort geladen.</li>
+                Player per Webadresse nennt, wird von dort geladen. Eingeschaltet, gehen die Messwerte
+                dieses PCs an deinen eigenen MQTT-Broker, ohne Titel, Spiele oder Adressen.</li>
               <li><b>KI-Aktivität</b>Aus, bis du sie einschaltest und Claude Code oder Codex einrichtest.
                 Ihre Hooks geben, was sie tun, nur auf diesem PC an Libre Panel weiter; für die Nutzung des
                 Abos fragt Libre Panel die Programme, die mit deiner Anmeldung ihre eigenen Server fragen.</li>

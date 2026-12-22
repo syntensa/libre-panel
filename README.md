@@ -222,7 +222,8 @@ sensor past a limit you set, a controller plugged in (Windows) and your own scri
 Start a game and the screen closes to a line, the game's name lights up and **Arena** opens:
 the frame rate with every frame as measured, its 1% low, the frame time and who holds it back.
 The game comes from your launcher (Steam, Epic, GOG, Ubisoft Connect, the EA app, Battle.net,
-the Xbox app, Heroic, Lutris and more), its frame rate from PresentMon, RTSS or MangoHud.
+the Xbox app, Heroic, Lutris and more), its frame rate from PresentMon, RTSS or MangoHud. Any
+game can have [a theme of its own](docs/CONFIGURATION.md#a-theme-for-a-game).
 
 After a round, an optional **round report** compares it with your last ten: the lows, the
 longest frame, what held it back and how warm it got.
