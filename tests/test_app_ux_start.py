@@ -951,7 +951,15 @@ def test_a_theme_opened_from_a_file_is_yours_to_share_and_to_remove(
     themes = isolated_home / "themes"
     (themes / "neon-slate-vertical").mkdir(parents=True)  # (a version of it, made before)
     (themes / "neon-slate-vertical" / "theme.json").write_text(json.dumps(theme), "utf-8")
-    with browser_page(app_url, "home/themes", allow=PICTURE) as page:
+    # (their pictures are not the server's here: it draws those the theme menu asks for one after
+    # the other, and one asked for before the theme goes and drawn after it is 404)
+    nothing = '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="1"/>'
+    routes = {
+        "**/api/themes/neon-slate*/preview*": lambda route: route.fulfill(
+            status=200, content_type="image/svg+xml", body=nothing
+        )
+    }
+    with browser_page(app_url, "home/themes", routes=routes, allow=PICTURE) as page:
         page.wait_for_selector(".start-actions")
         with page.expect_file_chooser() as chooser:
             page.get_by_role("button", name="Open a theme file").click()
