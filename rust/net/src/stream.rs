@@ -5,7 +5,7 @@
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rustls::pki_types::ServerName;
 use rustls::{ClientConfig, ClientConnection, StreamOwned};
@@ -83,11 +83,39 @@ impl Stream {
 
     /// Ends the connection, both ways.
     pub fn close(&mut self) {
+        self.say_the_end();
+        let _ = self.socket().shutdown(std::net::Shutdown::Both);
+    }
+
+    /// Ends the connection so that what was sent last arrives: the way out first, then what the
+    /// other side still says is read and let go until it ends too, for `most` at the longest. (A
+    /// connection closed with something unread is reset, and Windows on the other side then
+    /// drops what it had not read yet.)
+    pub fn finish(&mut self, most: Duration) {
+        self.say_the_end();
+        let until = Instant::now() + most;
+        let mut socket = self.socket();
+        let _ = socket.shutdown(std::net::Shutdown::Write);
+        let mut rest = [0u8; 4096];
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() || socket.set_read_timeout(Some(left)).is_err() {
+                break;
+            }
+            match socket.read(&mut rest) {
+                Ok(count) if count > 0 => {}
+                Err(why) if why.kind() == std::io::ErrorKind::Interrupted => {}
+                _ => break,
+            }
+        }
+        let _ = socket.shutdown(std::net::Shutdown::Both);
+    }
+
+    fn say_the_end(&mut self) {
         if let Stream::Tls(stream) = self {
             stream.conn.send_close_notify();
             let _ = stream.flush();
         }
-        let _ = self.socket().shutdown(std::net::Shutdown::Both);
     }
 }
 

@@ -389,6 +389,8 @@ pub struct Link {
 
 /// how long a ping may wait, and a broker be silent
 const KEEPALIVE: Duration = Duration::from_secs(KEEPALIVE_S as u64);
+/// how long the broker may take to end the connection after a goodbye
+const GOODBYE: Duration = Duration::from_millis(500);
 
 impl Link {
     /// Opens the connection and says CONNECT; the answer comes as the first of `receive`.
@@ -486,10 +488,11 @@ impl Link {
         Ok(found)
     }
 
-    /// DISCONNECT: a goodbye, after which the broker does not say the will.
+    /// DISCONNECT: a goodbye, after which the broker does not say the will. The broker ends the
+    /// connection then, which is waited for, so that the goodbye is heard.
     pub fn close(&mut self) {
         let _ = self.send(&[0xe0, 0]);
-        self.stream.close();
+        self.stream.finish(GOODBYE);
     }
 }
 
@@ -985,6 +988,41 @@ mod tests {
         assert_eq!(long[..3], [0x31, 0xaf, 0x02]); // (303 bytes, in two of seven bits)
         let read = parse_packet(&long).unwrap().unwrap();
         assert_eq!(read, (Incoming::Message("t".into(), vec![b'x'; 300]), 306));
+    }
+
+    #[test]
+    fn a_goodbye_is_heard_whatever_the_broker_said_that_was_not_read() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let options = Options {
+            host: "127.0.0.1".into(),
+            port: listener.local_addr().unwrap().port(),
+            ..Options::default()
+        };
+        let broker = std::thread::spawn(move || {
+            let (mut client, _) = listener.accept().unwrap();
+            // (CONNACK and the answer to a ping, which the client does not read any more)
+            client.write_all(&[0x20, 2, 0, 0, 0xd0, 0]).unwrap();
+            // (slower than the goodbye: it and what came before it wait to be read)
+            std::thread::sleep(Duration::from_millis(250));
+            let mut heard = Vec::new();
+            client.read_to_end(&mut heard).map(|_| heard)
+        });
+        let mut link = Link::open(&options, "me", None).unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        link.send(&publish_packet("pc/status", b"offline", true))
+            .unwrap();
+        let began = Instant::now();
+        link.close();
+        drop(link);
+        // (the broker's end is waited for, not for ever)
+        let took = began.elapsed();
+        assert!(took >= Duration::from_millis(100), "{took:?}");
+        assert!(took < Duration::from_secs(1), "{took:?}");
+        let mut wanted = connect_packet("me", "", "");
+        wanted.extend(publish_packet("pc/status", b"offline", true));
+        wanted.extend([0xe0, 0]);
+        // (its end is an end, no connection reset)
+        assert_eq!(broker.join().unwrap().unwrap(), wanted);
     }
 
     #[test]
