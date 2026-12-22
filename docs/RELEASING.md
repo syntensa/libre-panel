@@ -23,7 +23,9 @@ is not on PyPI: pip and pipx install the release's wheel by its link.
 # 1. set the version in pyproject.toml (the one place it is set); from a candidate to a
 #    release or back, the update check's kept answers change with it (a release sees no
 #    pre-release): LP_GOLDEN=record pytest tests/test_rust_server.py -k update_check
-# 2. CHANGELOG.md: a section "## 0.1.0 — <date>"
+# 2. CHANGELOG.md: a section "## 0.1.0 — <date>": a paragraph (the app's update card shows its
+#    first 600 characters), then a line or two for each change with a link to the guide; what
+#    needs more goes under a fold (<details>, <summary>In full</summary>). A test holds it short
 # 3. the pictures and clips of this release (see below), looked at one by one; Libre Panel in
 #    Rust draws them (cargo build --release in rust/: lp-check and libre-panel)
 python tools/readme_media.py && python tools/readme_images.py && python tools/check_pages.py
@@ -113,11 +115,11 @@ source (pip would install the plugin host alone of them). A release's run builds
 that CI keeps of them between runs (`ci.yml`'s input `fresh`, which `release.yml` passes).
 Only when all of that passed, it publishes the GitHub Release with all files and `SHA256SUMS`, the SHA-256 of each (the
 app's *Update to* checks its download against it), its notes taken from the
-CHANGELOG section (a hotfix's, such as 0.9.1's, followed by the sections down to
-the release it fixes, and a candidate's, such as 0.9.5rc3's, by those of the
-candidates before it, which were drafts no one else saw, each under its heading,
-so that who updates from an older version reads all that is new; the app's update
-card shows the first paragraph),
+CHANGELOG section (under that of 0.9.1 and on, folded away, the releases before it
+down to 0.9.0, of each what stands before its own fold, for who updates from an
+older version; a candidate's, such as 0.9.5rc3's, followed by those of the
+candidates before it, which were drafts no one else saw, each under its heading;
+the app's update card shows the first paragraph),
 and GitHub's signed attestation for each file that this
 workflow built it from this commit (`gh attestation verify FILE --repo
 syntensa/libre-panel`).

@@ -1,38 +1,28 @@
 # Changelog
 
-## Unreleased
+What each version brought, in short. Everything in detail unfolds under *In full*.
+
+## 0.9.12 — 2026-12-22
+
+Every game can have a theme of its own, this PC's readings can go to Home Assistant, and a
+panel Libre Panel does not know yet is described for a report with one click.
 
 **New**
-- **A game can have a theme of its own.** Game mode showed one theme for every game; now a
-  racing simulator can have one screen and a shooter another, and every other game shows game
-  mode's theme as before. *Settings → Game mode and more → Game mode → A theme for a game*
-  lists them: type a game's name or pick it from the one that runs now, those you played and
-  those installed, then choose its theme. In `config.toml` it is a line under
-  `[modes.game.themes]`, `"Elden Ring" = "arena-v2"`, by the game's name, its program's file or
-  Steam's number (`"steam:620"`), in any case. The theme is there from game mode's first frame
-  and changes when you go straight from one game to another. If it is no longer installed, the
-  log says so and game mode's theme shows. A second panel that follows the first shows the
-  companion of that theme; one with a `game_theme` of its own keeps it for every game.
-- **This PC's readings go to MQTT and Home Assistant, if you want them there.** *Settings →
-  Game mode and more → Readings to MQTT / Home Assistant* sends temperatures, loads, memory,
-  drives, network rates, fans, power and the game's frame rate to your own broker, and Home
-  Assistant shows them by itself as a device with the computer's name, with no other agent on
-  the PC. Off until you switch it on; if you read MQTT already, that is all it takes. Never what
-  plays, the game's name, addresses, calendars or notices, unless you write one of them into the
-  list. It goes out every ten seconds if something changed, and Home Assistant is told when the
-  PC sleeps or Libre Panel quits. The password stays in config.toml: neither the app's pages nor
-  the log have it.
-- **A panel Libre Panel does not know can be described with one click.** *Status → Diagnose →
-  My panel is not found* (or `libre-panel devices --report`) shows what the system knows of what
-  is plugged in: USB ids, interfaces, the size of endpoints and HID reports, the driver, the COM
-  port. Copy it, or open the form on GitHub with it filled in. Nothing is sent to any device.
-  Keyboards, storage, phones and the like are left out and only counted, and serial numbers are
-  not shown whole. The notice *No panel found* leads there, and the panel test's report ends with
-  the same lines where it finds no panel.
+- **A theme per game**: *Settings → Game mode and more → Game mode → A theme for a game*. Every
+  other game shows game mode's theme as before ([guide](docs/CONFIGURATION.md#a-theme-for-a-game)).
+- **Readings to MQTT / Home Assistant**, off until you switch it on: temperatures, loads, fans
+  and the game's frame rate go to your own broker, and Home Assistant shows them by itself. No
+  titles, game names or addresses unless you add them
+  ([guide](docs/CONFIGURATION.md#readings-to-mqtt-and-home-assistant)). Tried with Mosquitto, not
+  yet in a running Home Assistant.
+- **My panel is not found**: *Status → Diagnose*, or `libre-panel devices --report`, says what is
+  plugged in, ready for a report. Nothing is sent to a device, and serial numbers are not shown
+  whole ([guide](docs/HARDWARE.md#my-panel-is-not-in-the-list)).
 
 **Changed**
-- **JONSBO's DS360 is verified** (#98): its owner's doctor report on 0.9.11 passed every check
-  at the panel's own size, both ways up, with no hidden edges.
+- **JONSBO's DS360 is verified** by its owner (#98).
+- More browsers are never taken for the game (#97): Maxthon, Pale Moon, Thorium, DuckDuckGo,
+  Internet Explorer, QQ, 360 and Sogou.
 
 ## 0.9.11 — 2026-12-21
 
@@ -41,6 +31,9 @@ A browser is no longer taken for the game, and reading PresentMon's frames costs
 what it did. The panel on show as the computer went to sleep is waited for as it wakes, and a
 screen another program holds is said so. JONSBO's DS360 is a panel of its own, a Turing 5"
 keeps its pace after a switch of screens, and every calendar can begin its week on Sunday.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - **A theme of your own can be removed** (#90). *Start → Themes* had no way to: the bin on
@@ -183,6 +176,8 @@ keeps its pace after a switch of screens, and every calendar can begin its week 
   0.10 to 0.11 µs where it took 2.3 to 2.4, and a frame of the game 0.46 to 0.48 µs where it
   took 2.5 to 2.7. The same frames count as before.
 
+</details>
+
 ## 0.9.10 — 2026-12-14
 
 Installed in a folder whose name is not plain ASCII (on Windows for a user named in Cyrillic),
@@ -191,6 +186,9 @@ plugin's widget keeps the panel at its pace with many readings, and a network dr
 not answer no longer stops the panel. The Calendar's week can begin on Sunday, a MAJESTY 9.16"
 on the Hongtai screens' USB ids is driven as the MAJESTY, and the names beside a module's
 readings are one size in each column.
+
+<details>
+<summary>In full</summary>
 
 **Faster**
 - **A plugin's widget or screen keeps the panel at its pace with many readings.** With every
@@ -296,12 +294,17 @@ readings are one size in each column.
   leaves it draws its month as before. The month itself shows where the module is large
   enough (2 × 2 or more, or long or tall), as before.
 
+</details>
+
 ## 0.9.9 — 2026-12-08
 
 One more panel: the JONSBO TX360's screen. The picture turns by quarters on every panel, and
 one text shows several readings at once, each written as you like. Also fixed: Libre Panel on
 Windows knows the time in other places again, the MAJESTY 9.16" rests also when its port
 failed, and a broker whose port does not go with its TLS setting is said so in the log.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - **Several readings in one text.** A text names readings in braces, each as Libre Panel
@@ -357,6 +360,8 @@ failed, and a broker whose port does not go with its TLS setting is said so in t
   portable zip and the wheel bring the zones again, the ones the Python app brought: a place
   `Europe/Istanbul = Istanbul` shows Istanbul with its time (#85).
 
+</details>
+
 ## 0.9.8 — 2026-12-03
 
 Two more panels: the Turing 8" of the Nox Hummer case and Valkyrie's B360-GT VK with the
@@ -365,6 +370,9 @@ updated in place. Also fixed: the MAJESTY 9.16" gets its pictures as its maker's
 sends them, a change of the brightness no longer opens the panel again, the Turing 3.5" turns
 off again when Libre Panel quits, plugins get what their guide promises, and with
 administrator rights Libre Panel trusts only what other programs cannot change.
+
+<details>
+<summary>In full</summary>
 
 **Website**
 - **The panel on the website is Libre Panel itself.** The page no longer shows a clip on top:
@@ -630,6 +638,8 @@ administrator rights Libre Panel trusts only what other programs cannot change.
   process of its own for each further panel and for the pictures, and restarts of FFmpeg (the
   *Faults* tile counts the errors on the panel's link and the panel's restarts).
 
+</details>
+
 ## 0.9.7 — 2026-11-28
 
 Another panel, Valkyrie's VK03 6.2"; a ring of any reading, the CPU cores of another computer,
@@ -637,6 +647,9 @@ and MQTT readings that go away with an empty message. Also fixed: pictures, font
 your own go into a theme again, the Jungle Leopard 9.16" V2 is driven as its maker's
 application drives it, and AIGO's Xingcanchen and Valkyrie's B360-GT VK are confirmed on the
 hardware.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - **Another panel: Valkyrie's VK03 6.2"** (960×360, `345f:9132`), a MacroSilicon MS9132 USB
@@ -688,6 +701,8 @@ hardware.
   fit a panel alike, Libre Panel took the first its folder listed, which depended on the file
   system; it takes them by their names now.
 
+</details>
+
 ## 0.9.6 — 2026-11-26
 
 Two more panels, AIGO's Xingcanchen case screen and Valkyrie's B360-GT VK cooler screen;
@@ -696,6 +711,9 @@ crash on Windows when a theme that shows music came back after a game, the light
 Arena and Encore v2, which showed in steps, Dell's fans where only an administrator may read
 them, the Lian Li 8.8"'s clock while the PC is off, and a MAJESTY 9.16" that went dark by
 itself.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - **MQTT takes a JSON message apart all the way.** An object or a list inside a message gives
@@ -770,10 +788,15 @@ itself.
 - **The Thermalright Trofeo Vision 9.16" is supported**: it "worked perfectly right out of the
   box" with 0.9.5, its owner's report in issue #54.
 
+</details>
+
 ## 0.9.6rc1 — 2026-11-24
 
 A candidate for 0.9.6 with one change, to try on a Lian Li Universal Screen 8.8": its clock
 when the PC is off shows the time. Everything else is 0.9.5.
+
+<details>
+<summary>In full</summary>
 
 **Fixed**
 - **The Lian Li Universal Screen 8.8"'s clock when the PC is off** counted up from 00:00
@@ -783,6 +806,8 @@ when the PC is off shows the time. Everything else is 0.9.5.
   panel does not answer, it opens as before. Not yet tried on a panel: if you have one, how it
   went is welcome in issue #65.
 
+</details>
+
 ## 0.9.5 — 2026-11-24
 
 Transitions that move across all your panels at once, among them the new Morph, Cascade, Comet
@@ -790,6 +815,9 @@ and Portal; light that moves on rings, graphs and the cover that plays; and Lume
 Encore in a second version with a light that flows over the panels. Also new: the weather from
 OpenWeatherMap, a model server of your own on the AI board, data amounts in MB, the light ring
 of Lian Li's 8.8", and finer start screens.
+
+<details>
+<summary>In full</summary>
 
 ![Morph: Lumen v2 gives way to Arena v2, and what both show flies to its new place and size: the time into the corner, the CPU and GPU rings over; then back](https://raw.githubusercontent.com/syntensa/libre-panel/v0.9.5/docs/media/morph.gif)
 
@@ -888,6 +916,8 @@ of Lian Li's 8.8", and finer start screens.
 - **Windows:** the app's folders and tools are shown without the `\\?\` prefix of Windows' long
   paths.
 
+</details>
+
 ## 0.9.5rc4 — 2026-11-22
 
 The fourth candidate for 0.9.5, and the first that is public: everything of 0.9.5rc3 below
@@ -897,6 +927,9 @@ the light ring round Lian Li's Universal Screen 8.8", which is supported. Everyt
 candidates before it stays: start screens made finer, and written to more panels. They go to
 a panel as 0.9.4 sends them, checked before and after; the finer files are run on a 9.2" and
 a 12.3" before this is 0.9.5, which has not been done yet.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - **The light ring of Lian Li's Universal Screen 8.8".** *Settings → Services → Light ring*
@@ -924,6 +957,8 @@ a 12.3" before this is 0.9.5, which has not been done yet.
   again* left the panels unplaced, so it covered none of them; they are placed in a row as the
   view shows them, as when the picture is chosen later.
 
+</details>
+
 ## 0.9.5rc3 — 2026-11-22
 
 The third candidate for 0.9.5: the weather from OpenWeatherMap, transitions that move over all
@@ -933,6 +968,9 @@ Diagnose tests panels on a serial port too. Everything of 0.9.5rc2 and 0.9.5rc1 
 start screens made finer, and written to more panels. They go to a panel as 0.9.4 sends them,
 checked before and after; the finer files are run on a 9.2" and a 12.3" before this is 0.9.5,
 which has not been done yet.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - **The weather from OpenWeatherMap.** *Settings → Weather and place → Source*: Open-Meteo as
@@ -1133,10 +1171,15 @@ which has not been done yet.
   seconds; it waited for the sensors while they were read, and said "Libre Panel does not
   answer" while one hung. It no longer waits.
 
+</details>
+
 ## 0.9.5rc2 — 2026-11-17
 
 The second candidate for 0.9.5: start screens on the family's other panels, for whoever wants
 to try them. Everything of 0.9.5rc1 below stays.
+
+<details>
+<summary>In full</summary>
 
 **Changed**
 - **Try the start screen on a panel no one has tried.** The family's other panels (the 1.6" to
@@ -1155,11 +1198,16 @@ to try them. Everything of 0.9.5rc1 below stays.
 - **The 8.8"** asks to share how it went as well, since this candidate is the first to write
   to one.
 
+</details>
+
 ## 0.9.5rc1 — 2026-11-17
 
 The candidate for 0.9.5: start screens for the 8.8", and finer start screens in the same room
 on every panel. It is run on a 9.2" and a 12.3" before it is 0.9.5, and goes to an 8.8" where
 an owner of one tries it.
+
+<details>
+<summary>In full</summary>
 
 **Changed**
 - **Start screens on the 8.8"**, the 9.2"'s sibling: its maker sells the two as one, with the
@@ -1191,12 +1239,17 @@ an owner of one tries it.
   `posixrules` file. Before, it did not know the computer's zone there, and left out what
   needs it: another place's time, the globe, slideshows by the clock.
 
+</details>
+
 ## 0.9.4 — 2026-11-17
 
 Start screens are written to the panel again, on the 9.2" and the 12.3", into a room that is
 known to be there, and it was run on both panels before this release. Coming from 0.8?
 Everything 0.9 brought follows below: a third less memory, up to 38 % less processor and a
 quicker start, with the same pictures on the panel, pixel for pixel.
+
+<details>
+<summary>In full</summary>
 
 **Changed**
 - **Start screens are written again, to the 9.2" and the 12.3"** (off since 0.9.2,
@@ -1248,6 +1301,8 @@ quicker start, with the same pictures on the panel, pixel for pixel.
   its first third of a second, not two thirds, and fewer still of the thirteen syncs the
   panel of issue 52 left unanswered can be put down to that.
 
+</details>
+
 ## 0.9.3 — 2026-11-16
 
 A hotfix for 0.9.2: `libre-panel start-screen`, the command for a panel that keeps
@@ -1256,6 +1311,9 @@ owner asked for: the JONSBO DS339's driver on Windows, the WeAct 0.96" confirmed
 brightness in steps of 1 %. Coming from 0.8? Everything 0.9 brought follows below: a third
 less memory, up to 38 % less processor and a quicker start, with the same pictures on the
 panel, pixel for pixel.
+
+<details>
+<summary>In full</summary>
 
 **Fixed**
 - **`libre-panel start-screen` took a starting panel's echo for an answer.** A sound 9.2"
@@ -1291,6 +1349,8 @@ panel, pixel for pixel.
 - **The brightness in steps of 1 %** (it was 5): the panel's, the one at night and while
   you are away, and a second panel's own or its difference to the first.
 
+</details>
+
 ## 0.9.2 — 2026-11-15
 
 A hotfix for 0.9.1: one 9.2" has kept restarting since its start screen was written with
@@ -1299,6 +1359,9 @@ forced the clip in. **Libre Panel writes no start screen for now**, and has a co
 panel in that state. Coming from 0.8? Everything 0.9 brought follows below: a
 third less memory, up to 38 % less processor and a quicker start, with the same pictures on
 the panel, pixel for pixel.
+
+<details>
+<summary>In full</summary>
 
 **Fixed**
 - **No file is written to a panel.** A TURZX USB panel keeps its boot logo and standby clip
@@ -1328,12 +1391,17 @@ the panel, pixel for pixel.
   after it began to restart. The command is there the moment the panel comes, goes on
   until its time is over and says to the millisecond how far each coming gets.
 
+</details>
+
 ## 0.9.1 — 2026-11-14
 
 A hotfix for 0.9.0, Libre Panel rewritten in Rust: a standby clip the panel kept in place of the
 new one is written again now. Coming from 0.8? Everything 0.9.0 brought follows below: a third
 less memory, up to 38 % less processor and a quicker start, with the same pictures on the panel,
 pixel for pixel.
+
+<details>
+<summary>In full</summary>
 
 **Fixed**
 - **A standby clip the panel kept in place of the new one is written again** (taken back in
@@ -1345,6 +1413,8 @@ pixel for pixel.
 - **The start screen's files to keep are turned round too** on a panel mounted upside down,
   as they are written to it (the JPEG and the H.264 were upright).
 
+</details>
+
 ## 0.9.0 — 2026-11-14
 
 > *"Just rewrite it in Rust!"* — the internet's oldest joke.
@@ -1354,6 +1424,9 @@ pixel for pixel.
 The drawing, the drivers of all 54 panel models, the sensors, the services, the app's server,
 its window and tray: some 200,000 lines of Rust in all. Your panel shows the same pictures,
 pixel for pixel; your PC does a lot less for them. Settings and themes carry over as they are.
+
+<details>
+<summary>In full</summary>
 
 **Lighter, and measured.** The 12.3" at 25 fps through Libre Panel's engine, app and engine
 together (processor in % of one core, private memory; the demo's readings, a minute each, in
@@ -1407,9 +1480,14 @@ level of light).
 - Claude Code in the cloud (the relay through ntfy): AI activity shows Claude Code and Codex on
   this PC.
 
+</details>
+
 ## 0.8.0 — 2026-11-05
 
 Lighter on the PC, smoother on the panel, and made for every panel size.
+
+<details>
+<summary>In full</summary>
 
 **Highlights**
 - **Far lighter on the PC.** Lumen on the 12.3" takes 60 % of a core instead of 157 %, and
@@ -1479,12 +1557,17 @@ Lighter on the PC, smoother on the panel, and made for every panel size.
 - The panel light, the depth dust and SPUR II's nine screens. Themes that use them load as
   before, without them.
 
+</details>
+
 ## 0.7.10 — 2026-10-31
 
 A hotfix for 0.7.9: Arena on the 12.3" runs smoothly, its frame rate graph without jumps. The
 pieces the rings, the lists and the numbers glide with are built between the panel's frames, no
 longer beside them, and on Windows Libre Panel and its encoder run above normal priority while
 they drive a panel, so that a game takes less time from them.
+
+<details>
+<summary>In full</summary>
 
 **Fixed**
 - **Arena on the 12.3" runs smoothly, its frame rate graph without jumps.** Every second, with
@@ -1501,12 +1584,17 @@ they drive a panel, so that a game takes less time from them.
   the priority raised, 12 times instead of 155, at 50 fps instead of 42, the longest frame
   46 ms instead of 114.
 
+</details>
+
 ## 0.7.9 — 2026-10-30
 
 The panel's own start screen comes in seven looks: Libre Panel's own, Aurora, Pulse, Circuit,
 Night, Levels and Dark, for every TURZX USB panel's size, round and upright, each a boot logo and
 a standby clip to choose on the card. And they look as they should on the 12.3": no bands in
 their gradients, no blocks round them, and black where they are black.
+
+<details>
+<summary>In full</summary>
 
 ![The 9.2-inch panel's own screens: the boot logo with the Libre Panel mark and name, the standby clip's light running out from the middle, then the clips of the other looks: an aurora, a heartbeat, traces into a chip, a night sky with the moon, an equaliser's bars, and a faint mark on black](https://raw.githubusercontent.com/syntensa/libre-panel/v0.7.9/docs/media/start-screen.gif)
 
@@ -1536,12 +1624,17 @@ their gradients, no blocks round them, and black where they are black.
   finer where it leaves room. The app shows the clips as animated WebP: as PNG, one whose
   light moves all over came to 14 MB.
 
+</details>
+
 ## 0.7.8 — 2026-10-29
 
 A hotfix for 0.7.7. The panel's own monitor is set up on Windows again: Libre Panel installs the
 Virtual Display Driver itself, since winget's package of it is now the driver's control app
 alone. And Arena's frame rate graph runs from 0, its top in steps of 30 fps that come at once:
 a dip or a peak no longer sets its range gliding, and the graph is drawn anew half as often.
+
+<details>
+<summary>In full</summary>
 
 **Fixed**
 - **The panel's own monitor is set up on Windows again** (the app's *Screen*). *Set it up*
@@ -1567,6 +1660,8 @@ a dip or a peak no longer sets its range gliding, and the graph is drawn anew ha
   drawn anew 2.2 times a second instead of 4.2, and with every core of the processor busy, as
   in a game, a frame took a fifth less time.
 
+</details>
+
 ## 0.7.7 — 2026-10-29
 
 A panel can be a monitor: it shows one of your screens, a window, or a monitor of its own that
@@ -1576,6 +1671,9 @@ with more cards to choose from. Arena's frame rate graph shows every frame as me
 of a soft glide from second to second. RTSS gives the frame rates where it runs anyway,
 PresentMon is a box of its own in the Windows setup, a module goes where you put it on a theme
 without a grid, and the AI card says where the plan's usage comes from, or why it does not.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - **A panel as a monitor** (the app's *Screen*). A panel shows a screen of the computer
@@ -1652,6 +1750,8 @@ without a grid, and the AI card says where the plan's usage comes from, or why i
   limits, asking switched off. Claude Code's status line runs only in a terminal; the card says
   so where the desktop app or an editor is all that reports.
 
+</details>
+
 ## 0.7.6 — 2026-10-28
 
 The Player plays your videos, GIFs and pictures on a panel instead of its theme, and a video in
@@ -1662,6 +1762,9 @@ Code's AI card lists its other sessions and what today cost, and a notice can sa
 waits for you. Slideshows play videos and GIFs to their end, at a speed of their own; the game
 card shows the game's logo; a community theme made for another panel can be seen and installed
 adapted to yours; and Waveshare's 2.8" as a USB display is verified.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - **The Player** (a tab of its own in the app). Your videos, GIFs and pictures on a panel instead
@@ -1770,12 +1873,17 @@ adapted to yours; and Waveshare's 2.8" as a USB display is verified.
   your account sends instead; network access is *Limited* in current apps (*Custom* before).
   Run the new setup script in the environment (*Show the setup script*).
 
+</details>
+
 ## 0.7.5 — 2026-10-28
 
 Pictures that move: a picture element plays an animated GIF or a video (MP4, WebM, MOV), round
 and round, at full speed on a panel that is sent every frame. Waveshare's 2.8" as a USB display
 shows its picture upright and takes a change of the brightness at once, and the hardware guide
 sets its backlight to full on its card; music on Linux shows without playerctl.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - **Animated GIFs and videos in themes** (#33). A picture element plays an animated GIF (or
@@ -1805,6 +1913,8 @@ sets its backlight to full on its card; music on Linux shows without playerctl.
   D-Bus with systemd's `busctl`: what plays in Spotify, a browser or a media player shows
   instead of "Nothing playing".
 
+</details>
+
 ## 0.7.4 — 2026-10-28
 
 What Claude Code and Codex do comes up on Lumen by itself: while one works or waits for you,
@@ -1812,6 +1922,9 @@ the AI activity card rolls into the card slot, and which cards the slot shows is
 Start. Claude Code's sessions in the cloud reach the panel too; the AI card and the Agents
 screens give the one that runs the whole card, on the 8.8", 9.2" and 12.3" alike, and say what
 its session is called, contributed by @srenner06.
+
+<details>
+<summary>In full</summary>
 
 ![Lumen on a 1920x480 bar with nothing playing: the weather card, until Claude Code sets to work; then the AI activity card rolls down out of a line of light, with the session, the tool at work and the plan's limits, until Claude Code waits for you](https://raw.githubusercontent.com/syntensa/libre-panel/a193f5742eebd5f6be928ff13b07462e4a6be9ef/docs/media/ai-card.gif)
 
@@ -1848,12 +1961,17 @@ its session is called, contributed by @srenner06.
   context is, instead of the other one not running beside it; on Lumen and the Agents screens
   of the 8.8" and 9.2" (1920x480, also on end) and of the 12.3" (1920x720) alike.
 
+</details>
+
 ## 0.7.3 — 2026-10-28
 
 Waveshare's 2.8" as a USB display shows what it is sent (0.7.2 left it black), up to 60
 pictures a second; elements of a theme turn, by any angle; game mode knows the games of the
 other launchers and of folders you name; the panels restart without quitting Libre Panel; and
 on Windows no more hang at the start over its private folder.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - **Elements turn, by any angle** (discussion #23). *Design → Position and size* turns the
@@ -1893,12 +2011,17 @@ on Windows no more hang at the start over its private folder.
   to its owner alone (discussion #22). Such a Libre Panel came from the setup: started from its
   last page, it ran with the setup's administrator rights. The setup now starts it as you.
 
+</details>
+
 ## 0.7.2 — 2026-10-27
 
 Round screens for the round panels; Waveshare's USB monitor as a panel of its own, a video
 stream of raw pictures at 30 a second, and the themes on its card in turn; the ZC-360's screens
 supported; Start asking how black looks on a panel nobody has compared yet; and the app opening
 from the Linux AppImage on newer systems again.
+
+<details>
+<summary>In full</summary>
 
 ![Libre Panel's screens for the round panels of 480x480: Lumen, Encore, Nimbus, Almanac, Arena and the round report](https://raw.githubusercontent.com/syntensa/libre-panel/3963216248678e240ae6da4f0bf1522a585cc2db/docs/images/round-screens.png)
 
@@ -1959,6 +2082,8 @@ from the Linux AppImage on newer systems again.
   stood, and that timer now and then crashed the app on Windows. A thread of the app's own
   writes the note now; the timer stays only for a hang that holds every thread, much later.
 
+</details>
+
 ## 0.7.1 — 2026-10-26
 
 A transition for every occasion and twelve new ones; community themes shared in two clicks and
@@ -1967,6 +2092,9 @@ Thermaltake and Waveshare's own kind of display; a third less memory; sharper vi
 the processor less, with black as black on the 12.3"; the round report with its lows and
 temperatures; Japanese, Russian and Italian; and nothing loaded with administrator rights that
 others can change.
+
+<details>
+<summary>In full</summary>
 
 ![The screens in turn, one after another, along the new line of light](https://raw.githubusercontent.com/syntensa/libre-panel/v0.7.1/docs/media/screens-in-turn.gif)
 
@@ -2128,6 +2256,8 @@ others can change.
 - **The app's server reads every request to the end before it answers**: on Windows an
   answer could be thrown away (the renewal of the notify key).
 
+</details>
+
 ## 0.7.0 — 2026-10-22
 
 Up to four panels at once, placed where they stand: a companion screen beside the first that
@@ -2137,6 +2267,9 @@ new modules for the ping, a timer, the power the PC draws, the microphone and a 
 Contrast, in very large digits; drivers for panels of JONSBO, Lian Li, Hongtai and VMAX; one
 look for every card on every screen; a portable zip that is portable; and much more since
 0.6.9.
+
+<details>
+<summary>In full</summary>
 
 ![Two bars at once: Lumen, and Lumen Companion below it with every core, the temperatures, the drives and the processes, in the same beat](https://raw.githubusercontent.com/syntensa/libre-panel/v0.7.0/docs/media/more-panels.gif)
 
@@ -2386,9 +2519,14 @@ look for every card on every screen; a portable zip that is portable; and much m
 - Nothing new starts while Windows ends the session: no ffmpeg, and no new connection to
   the panel
 
+</details>
+
 ## 0.6.9 — 2026-10-19
 
 No PresentMon error when Windows shuts down.
+
+<details>
+<summary>In full</summary>
 
 **Fixes**
 - **"PresentMon.exe – Application Error" when Windows shuts down, restarts or signs
@@ -2396,9 +2534,14 @@ No PresentMon error when Windows shuts down.
   PresentMon on the way out (again after Windows had ended it, and once more to stop its
   recording session). It starts none from the moment Windows asks to end the session
 
+</details>
+
 ## 0.6.8 — 2026-10-19
 
 Arena's cores keep up with the processor, and its fans turn.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - **Fans that turn in the temperature module** (Arena): each one with its speed beside its
@@ -2416,9 +2559,14 @@ Arena's cores keep up with the processor, and its fans turn.
   with its size); the cards of a screen are framed alike now. Lumen's and Studio's lit cards
   stay as they were
 
+</details>
+
 ## 0.6.7 — 2026-10-19
 
 The Turing 3.5" and the UsbPCMonitor panels turn their screen off when Libre Panel quits.
+
+<details>
+<summary>In full</summary>
 
 **Fixes**
 - **Dark when Libre Panel quits** on the Turing 3.5" and the UsbPCMonitor panels: they only
@@ -2427,10 +2575,15 @@ The Turing 3.5" and the UsbPCMonitor panels turn their screen off when Libre Pan
   their screen off as well now, as turing-smart-screen-python does, and on again when Libre
   Panel starts
 
+</details>
+
 ## 0.6.6 — 2026-10-17
 
 Frames around the parts of every screen, a light mode, and the portable download that works
 on Windows as it is unpacked.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - **Frames around every part** of Libre Panel's own screens (Lumen, Encore, Almanac, Almanac
@@ -2456,10 +2609,15 @@ on Windows as it is unpacked.
 - A browser tab left open from an earlier start showed an error for every request; it says
   once, in the bar on top, that it belongs to an earlier start
 
+</details>
+
 ## 0.6.5 — 2026-10-17
 
 Screens for the 12.3" and the 5.2" panels, switches a theme offers, and a panel that goes
 dark when Libre Panel quits.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - **The 12.3" (1920×720) and the 5.2" (1280×720)**: Lumen, Arena, Encore, Almanac and the
@@ -2481,10 +2639,15 @@ dark when Libre Panel quits.
   module with room to spare; it is the card, nearly at its own size, with the next days
   under the hours
 
+</details>
+
 ## 0.6.4 — 2026-10-16
 
 A panel test in the app, calm motion for the older serial panels, and Lumen centred on the
 bar.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - **Live → Diagnose**: the panel test of `libre-panel doctor` in the app, answered with
@@ -2514,10 +2677,15 @@ bar.
 - A window left open from a run of Libre Panel that hung stayed black when it was started
   again; it loads the app anew
 
+</details>
+
 ## 0.6.3 — 2026-10-14
 
 Weather symbols and a moon with much more to them; and the Linux download starts on older
 distributions again.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - **Vivid weather symbols and moon**, the new look: the sun glows in a corona that breathes, a
@@ -2541,10 +2709,15 @@ distributions again.
 - A config.toml fixed right after the panel said it does not load was taken only half a minute
   later
 
+</details>
+
 ## 0.6.2 — 2026-10-13
 
 Libre Panel in six languages; keyboard shortcuts for the whole PC; the history of your PC under
 *Live*; notices from your own scripts and a Stream Deck; and the time on the game screen.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - The app, the tray menu and the panel speak French, Spanish, Polish and Portuguese (Brazil)
@@ -2567,10 +2740,15 @@ Libre Panel in six languages; keyboard shortcuts for the whole PC; the history o
   day to GitHub, carrying the version you have and nothing else (`check_updates`)
 - The game screen tells the time, small and dim in the corner of the game's card
 
+</details>
+
 ## 0.6.1 — 2026-10-13
 
 The volume over every screen, switched on from Start and in one of four new looks; and game
 mode shows the frame rate of games that start through a launcher.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - *Show the volume*: turning the volume shows on every screen, switched on with one click on
@@ -2594,6 +2772,8 @@ mode shows the frame rate of games that start through a launcher.
   jump back to the old one on a busy PC, and a click on it then did nothing. The section's
   reading of the settings no longer undoes a change made meanwhile
 
+</details>
+
 ## 0.6.0 — 2026-10-13
 
 Bars on end: say once how the panel is mounted, and every screen shows in its version for a bar
@@ -2602,6 +2782,9 @@ screen for game mode. And an app that is much easier to find your way in: Start 
 panel and says what needs attention, with the click that mends it; a first start goes step by
 step; Design shows its first steps and Look tries a choice on before you keep it; Settings open
 on an overview and speak plainly; and Ctrl+K finds everything by the words you would use.
+
+<details>
+<summary>In full</summary>
 
 ![Libre Panel's screens for a bar on end: Lumen, Studio, Encore, Nimbus, Almanac, Almanac Analog, Arena and the round report](https://raw.githubusercontent.com/syntensa/libre-panel/v0.6.0/docs/images/vertical.png)
 
@@ -2708,12 +2891,17 @@ on an overview and speak plainly; and Ctrl+K finds everything by the words you w
   same. The screens made for the page come first, then Libre Panel's, yours, each collection,
   a plugin's and those for other panels, each in its group; two of one name show their ids
 
+</details>
+
 ## 0.5.6 — 2026-10-12
 
 Three new screens for the bars: one for music, one for the weather and one clock with the
 month, in digits or on a face; screens in turn; pages the panel switches to by itself, for
 music and when the PC is idle; the panel's own boot logo and standby clip, the round report
 and a redrawn logo in Libre Panel's look; and what plays and the volume without delay.
+
+<details>
+<summary>In full</summary>
 
 <p>
   <img src="https://raw.githubusercontent.com/syntensa/libre-panel/v0.5.6/docs/media/encore.gif" width="49%" alt="Encore: the cover large with its colours behind the screen, the time with rolling digits and the volume as levels that rise">
@@ -2795,10 +2983,15 @@ and a redrawn logo in Libre Panel's look; and what plays and the volume without 
   wide as the line under it, so the frame and its grid looked out of place. The frame now holds
   the panel in the middle, as it does on its side
 
+</details>
+
 ## 0.5.5 — 2026-10-12
 
 Fans in the look of your own fans, graphs as fluid as SPUR II's everywhere, and modules that
 are easier to place.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - Fans: the rotor a fan widget turns may now look like Noctua's first NF-A12x25 (nine broad
@@ -2827,10 +3020,15 @@ are easier to place.
   right after another change) could be refused with "access denied": Windows cannot replace a
   file another reader holds open. The write now tries again a moment later
 
+</details>
+
 ## 0.5.4 — 2026-10-12
 
 The motion of the SPUR II mod: numbers that count, values in the next frame, graphs without
 steps, and a clock whose digits roll.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - Clocks: a clock's `digits` may `roll` on the second (the old digit moves up and out, the new
@@ -2856,9 +3054,14 @@ steps, and a clock whose digits roll.
   then stepped half a pixel. Its steps are now cut into parts, drawn ahead in the helper thread,
   so it moves on in every frame. Graphs that move a step a frame (SPUR II's) stay as they were
 
+</details>
+
 ## 0.5.3 — 2026-10-12
 
 Fans by their own names.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - Fan names: a mainboard wires its fan headers its own way, so a theme cannot know which fan is
@@ -2869,9 +3072,14 @@ Fans by their own names.
   beside the first four headers of every board. `GET /api/hardware` lists the fans,
   `POST /api/hardware` takes `{"fans": {"fan.lpc.fan_1": "Intake"}}`
 
+</details>
+
 ## 0.5.2 — 2026-10-12
 
 The mainboard's fans on Windows, and values that follow as fast as in the SPUR II mod.
+
+<details>
+<summary>In full</summary>
 
 **Fixes**
 - Windows: the mainboard's fans, and the temperatures and voltages of its Super I/O chip, did not
@@ -2889,9 +3097,14 @@ The mainboard's fans on Windows, and values that follow as fast as in the SPUR I
   a preview later, so a quick second drag could start at the old edge), and keys typed right after
   Ctrl+K go into the palette, which gives the focus back where it was
 
+</details>
+
 ## 0.5.1 — 2026-10-12
 
 Fixes from the first installs of 0.5.0 on Windows, above all the app's window.
+
+<details>
+<summary>In full</summary>
 
 **Fixes**
 - Windows: the app's window did not open. It died at once, before it showed, on every PC: it was
@@ -2909,9 +3122,14 @@ Fixes from the first installs of 0.5.0 on Windows, above all the app's window.
   counts now; another one is left alone, and *Settings → System* and `libre-panel autostart
   status` say how to remove it
 
+</details>
+
 ## 0.5.0 — 2026-10-12
 
 Libre Panel's biggest release: the panel moves, and an app of its own designs it.
+
+<details>
+<summary>In full</summary>
 
 ![Lumen, Libre Panel's own theme, in video mode on a 9.2" panel](https://raw.githubusercontent.com/syntensa/libre-panel/v0.5.0/docs/media/video-mode.gif)
 
@@ -3715,16 +3933,23 @@ Libre Panel grew out of, for the 1920 × 480 bars, rebuilt as plain themes)
 - The 9.2" (`turing-9.2-usb`) is listed as supported: stills and the video
   mode at 50 fps have run on it for hours on end
 
+</details>
+
 ## 0.4.2 — 2026-10-10
 
 A fix for video mode (the 9.2" panel with `[video] mode = "on"`): graphs no
 longer stop moving a few seconds after the start.
+
+<details>
+<summary>In full</summary>
 
 **Fixes**
 - Video mode: graphs that move a pixel per frame (`per_frame`) stood still
   about three seconds after the start and after every theme switch, while
   numbers and bars went on; scrolling graphs were drawn again on every frame
   instead of once per reading, which kept the helper thread busy
+
+</details>
 
 ## 0.4.1 — 2026-10-10
 
@@ -3734,6 +3959,9 @@ are no longer taken for another size and no longer freeze after a while; a
 panel whose size is not the theme's no longer crashes Libre Panel; Bazzite
 shows the real disk; and the fixes of a review of the whole code. The rev. C
 fixes follow one user's logs: reports from more rev. C owners are welcome.
+
+<details>
+<summary>In full</summary>
 
 **New**
 - Upside down, for a panel mounted the other way round: `rotate = 180` under
@@ -3781,6 +4009,8 @@ fixes follow one user's logs: reports from more rev. C owners are welcome.
   docs, `libre-panel models` and `doctor`: they plug in with USB(-C) like the
   others and only show up as a COM port
 
+</details>
+
 ## 0.4.0 — 2026-10-08
 
 Fifteen new modules, 25 in all: every temperature, core, drive and the
@@ -3788,6 +4018,9 @@ busiest programs; clocks for any time zone, the sun and the moon,
 countdowns; what is playing, your calendar, Home Assistant and MQTT values,
 slideshows and the frame rate of your game. Music on Windows and the game
 frame rate (PresentMon) have not yet run on a real machine: reports welcome.
+
+<details>
+<summary>In full</summary>
 
 **More modules**
 - Temperatures and fans: every sensor as a bar, CPU and GPU first, warm and
@@ -3829,11 +4062,16 @@ frame rate (PresentMon) have not yet run on a real machine: reports welcome.
 - Sensor sources can have pictures (`@media.cover` in an image widget)
 - `{value:clock}` shows a length as 3:07
 
+</details>
+
 ## 0.3.0 — 2026-10-08
 
 Modules: building blocks that snap onto a grid and show more the larger they
 are (a big weather module shows the days and hours ahead), six looks, and an
 editor where a theme takes two minutes.
+
+<details>
+<summary>In full</summary>
 
 **Modules**
 - Building blocks that fill cells of a grid and lay themselves out for their
@@ -3877,10 +4115,15 @@ editor where a theme takes two minutes.
   calm) in a chosen look, or from an empty grid or a free layout
 - Switching the panel moves modules onto the new grid without overlaps
 
+</details>
+
 ## 0.2.0 — 2026-10-07
 
 Studio, a second theme after SPUR II; themes that fit each PC by themselves;
 and drivers for the serial panels.
+
+<details>
+<summary>In full</summary>
 
 **Panels**
 - Drivers for serial panels: Turing Smart Screen 3.5" and UsbPCMonitor 3.5",
@@ -3912,9 +4155,14 @@ and drivers for the serial panels.
 - Frames where one widget changes every frame cost less: what lies under it
   is kept per region instead of being laid again
 
+</details>
+
 ## 0.1.0 — 2026-10-01
 
 The first release of Libre Panel.
+
+<details>
+<summary>In full</summary>
 
 **Panels**
 - Panel catalog: all Turing/TURZX sizes from 2.1" to 12.3" plus compatible
@@ -4020,3 +4268,5 @@ The first release of Libre Panel.
 **Sensors**
 - psutil, LibreHardwareMonitor (checked against real output), demo;
   Open-Meteo weather (off by default)
+
+</details>

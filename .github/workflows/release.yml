@@ -139,11 +139,11 @@ jobs:
           ls artifacts/libre_panel-"$version"-py3-none-manylinux_*_x86_64.whl
           ls -l artifacts
       - name: Release notes from CHANGELOG.md
-        # the version's section; a hotfix's (0.9.1) goes on with the sections of the releases
-        # it follows down to the one it fixes (0.9.0), and a candidate's (0.9.5rc3) with those of
-        # the candidates before it (0.9.5rc2, 0.9.5rc1: drafts no one else saw), each under its
-        # heading, so that who comes from an older version reads all that is new (the app shows
-        # the first paragraph)
+        # the version's section (the app shows its first paragraph). Under one of 0.9.1 and on
+        # the releases before it are folded away, down to 0.9.0: of each what stands before its
+        # own fold, for who comes from an older version. A candidate's (0.9.5rc3) goes on with
+        # the sections of the candidates before it (0.9.5rc2, 0.9.5rc1: drafts no one else saw),
+        # each whole, under its heading
         run: |
           version="${TAG#v}"
           base="https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA"
@@ -162,19 +162,29 @@ jobs:
               sub(/ .*/, "", rest)
               return rest ~ /^(a|b|rc|\.?dev)[0-9]+$/
             }
-            function of_minor(line, rest) {
+            function of_minor(line, form, rest) {
               if (m == "" || index(line, "## " m ".") != 1) return 0
               rest = substr(line, length("## " m ".") + 1)
               sub(/ .*/, "", rest)
-              return rest ~ /^[0-9]+$/
+              return rest ~ form
             }
             /^## / {
-              if (found && !last && of_minor($0)) { last = heading($0, m ".0"); print; next }
+              if (found && !last && of_minor($0, "^[0-9]+$")) {
+                if (!before) {
+                  print "<details>"
+                  print "<summary>Coming from an older version? What came before, down to " m ".0</summary>\n"
+                }
+                before = 1; folded = 0; last = heading($0, m ".0"); print "#" $0; next
+              }
+              # (the candidates among them: the release after them says it all)
+              if (found && !last && of_minor($0, "^[0-9]+.*[0-9]$")) { folded = 1; next }
               if (found && candidate($0)) { print; next }
               if (found) exit
               if (heading($0, v)) { found = 1; next }
             }
-            found { print }
+            before && /^<details>/ { folded = 1 }
+            found && !folded { print }
+            END { if (before) print "\n[All of it, in full](CHANGELOG.md)\n\n</details>" }
           ' CHANGELOG.md | sed -E "s#\]\((docs/|[A-Z]+\.md)#](${base}/\1#g" > notes.md
           test -s notes.md
           printf '\n**Which file?** Windows: `…-setup.exe`, Linux: `….AppImage`; see [Install](https://github.com/%s#install-and-first-start).\n' "$GITHUB_REPOSITORY" >> notes.md

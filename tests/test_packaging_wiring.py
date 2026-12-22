@@ -371,13 +371,35 @@ The first candidate.
 
 The second fix.
 
+- One thing.
+
+<details>
+<summary>In full</summary>
+
+All of the second fix.
+
+</details>
+
 ## 1.1.1 — 2025-12-31
 
-The first fix.
+The first fix, see [the guide](docs/GUIDE.md).
+
+<details>
+<summary>In full</summary>
+
+All of the first fix.
+
+</details>
+
+## 1.1.1rc1 — 2025-12-31
+
+The first fix as it was tried.
 
 ## 1.1.0 — 2025-12-30
 
 What it fixes.
+
+- Another thing.
 
 ## 1.0.0 — 2025-12-01
 
@@ -404,10 +426,12 @@ def notes_of(version, folder):
     reason="the step is the release workflow's, which runs on Linux",
 )
 def test_the_notes_of_a_candidate_go_on_with_the_candidates_before_it(tmp_path):
-    """A release's notes are its section of CHANGELOG. A hotfix's go on with the sections down
-    to the release it fixes; a candidate's with those of the candidates before it, which were
-    drafts no one else saw (0.9.5rc3 was the first of its three to be public, and its notes
-    said nothing of what rc1 and rc2 brought); each under its heading, and never further."""
+    """A release's notes are its section of CHANGELOG. Under a hotfix's (1.1.2) the releases down
+    to the one it fixes are folded away, of each what stands before its own fold (0.9.11's
+    notes were 737 lines long with all of them in full); a candidate's go on with those of the
+    candidates before it, which were drafts no one else saw (0.9.5rc3 was the first of its three
+    to be public, and its notes said nothing of what rc1 and rc2 brought), each under its
+    heading; and never further."""
     third = notes_of("1.2.0rc3", tmp_path)
     assert "## 1.2.0rc3" not in third and third.lstrip().startswith("The third candidate")
     assert "(https://github.com/own/app/blob/abc/docs/GUIDE.md)" in third  # (links of the tag)
@@ -422,13 +446,58 @@ def test_the_notes_of_a_candidate_go_on_with_the_candidates_before_it(tmp_path):
     assert release.strip() == (
         "The release, see [the guide](https://github.com/own/app/blob/abc/docs/GUIDE.md)."
     )
-    fix = notes_of("1.1.2", tmp_path)
-    assert [line for line in fix.splitlines() if line.startswith("## ")] == [
-        "## 1.1.1 — 2025-12-31",
-        "## 1.1.0 — 2025-12-30",
-    ]
-    assert fix.rstrip().endswith("What it fixes.") and "candidate" not in fix
-    assert notes_of("1.1.0", tmp_path).strip() == "What it fixes."
+    assert (
+        notes_of("1.1.2", tmp_path)
+        == """
+The second fix.
+
+- One thing.
+
+<details>
+<summary>In full</summary>
+
+All of the second fix.
+
+</details>
+
+<details>
+<summary>Coming from an older version? What came before, down to 1.1.0</summary>
+
+### 1.1.1 — 2025-12-31
+
+The first fix, see [the guide](https://github.com/own/app/blob/abc/docs/GUIDE.md).
+
+### 1.1.0 — 2025-12-30
+
+What it fixes.
+
+- Another thing.
+
+
+[All of it, in full](https://github.com/own/app/blob/abc/CHANGELOG.md)
+
+</details>
+"""
+    )
+    assert notes_of("1.1.0", tmp_path).strip() == "What it fixes.\n\n- Another thing."
+
+
+def test_the_changelog_is_short_where_nothing_is_unfolded():
+    """What a version brought is a paragraph, which the app's update card shows, and a line or
+    two for each change; the rest is folded away. 0.9.11's section was 148 lines, the file 4022."""
+    text = read("CHANGELOG.md")
+    assert text.count("<details>") == text.count("</details>") == text.count("<summary>")
+    # (an empty line on both sides: what is inside is Markdown)
+    assert text.count("\n\n<details>\n<summary>In full</summary>\n\n") == text.count("<details>")
+    assert text.count("\n\n</details>\n") == text.count("</details>")
+    sections = re.split(r"(?m)^(?=## )", re.sub(r"(?s)<details>.*?</details>", "", text))[1:]
+    assert len(sections) > 50
+    for section in sections:
+        head, body = section.split("\n", 1)
+        lines = [line for line in body.splitlines() if line.strip()]
+        assert 0 < len(lines) <= 40, (head, len(lines))
+    newest = sections[0].split("\n", 1)[1].strip().split("\n\n")[0]
+    assert not newest.startswith(("-", "*", "#")) and len(newest) <= 600, newest
 
 
 def test_presentmon_is_a_box_of_the_setup_that_says_first_what_will_not_work_without_it():
