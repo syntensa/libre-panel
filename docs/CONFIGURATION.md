@@ -546,6 +546,12 @@ device's camera at the QR code, open the address and tap *Start now*. Without a 
 address and the code. A code is good once and for ten minutes, and gone after five wrong tries.
 The device keeps what it needs to come back: open the page again and tap *Start now*.
 
+**On Android there is an app, too** ([guide](ANDROID.md)). It shows the same page, and does what a
+browser cannot: it keeps the screen on by itself and whole, sets the screen's own light, is the
+screensaver while the device charges or an old phone's home screen, and finds the PC again when
+its address has changed. With it installed, the QR code leads there as well: tap *Open in the app*
+on the page.
+
 ```toml
 [phones]
 on = true                      # off by default; the click on "Show the code" switches it on

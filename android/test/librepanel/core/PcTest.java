@@ -11,6 +11,7 @@ import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.Test;
 
 public class PcTest {
@@ -42,6 +43,26 @@ public class PcTest {
             assertEquals(
                     "{\"code\": \"ABCD-EFGH\", \"name\": \"Tablet \\\"old\\\" \\u00fc\"}",
                     asked.body);
+        }
+    }
+
+    /** A wireless network that wakes up loses the first question: the person hears nothing of it. */
+    @Test
+    public void aQuestionThatGotLostIsAskedOnceMore() throws Exception {
+        String told = "{\"id\": \"a1\", \"token\": \"abcdefghij_-0123456789\", \"name\": \"SM\"}";
+        AtomicInteger lost = new AtomicInteger(1);
+        FakePc.Answers answers =
+                (asked, out) -> {
+                    if (lost.getAndDecrement() > 0) throw new IOException("lost");
+                    FakePc.json(out, 200, told);
+                };
+        try (FakePc pc = new FakePc(answers)) {
+            assertEquals("a1", Pc.pair(pc.address(), "ABCD-EFGH", "Y").id);
+            assertEquals(2, pc.asked.size());
+            assertEquals(pc.asked.get(0).body, pc.asked.get(1).body);
+            lost.set(9); // (and no more often than that)
+            assertThrows(IOException.class, () -> Pc.pair(pc.address(), "ABCD-EFGH", "Y"));
+            assertEquals(4, pc.asked.size());
         }
     }
 

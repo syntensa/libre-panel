@@ -2,20 +2,30 @@
 
 What each version brought, in short. Everything in detail unfolds under *In full*.
 
-## 0.10.0 — 2026-12-24
+## 1.0.0 — 2026-12-24
 
-An old phone or a tablet becomes a panel, or a wireless monitor of your PC. Your AI assistant
-makes themes of what you tell it. And a USB capture says which protocol a panel speaks.
+Libre Panel is 1.0, and the phone in your drawer is a panel now. Scan one code, and an old phone
+or a tablet shows how your PC is doing, or becomes a wireless monitor of it, with nothing to
+install on it. Your AI assistant makes themes of what you tell it, and a USB capture says which
+protocol a panel speaks. Coming from 0.9, your settings and themes carry over as they are.
 
-**New**
+<p align="center"><img src="docs/images/one.png" width="100%" alt="Libre Panel 1.0, December 24, 2026"></p>
+
+**New: your phone is a panel**
 - **A phone or tablet as a panel**: *Settings → Panel → Phone or tablet as a panel* shows a code
   to scan, and the device shows Libre Panel's screens in its browser, full screen, lying or
-  upright. Nothing is installed on it. It draws the screens itself; the PC sends the readings.
+  upright. It draws them itself, so they glide as in video mode; the PC only sends the readings.
   Off until you pair one, and only in your home network
   ([guide](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel)).
+- **An app for Android**, for what a browser cannot do: the panel as the screensaver while the
+  device charges, or as an old phone's home screen. The screen's own light follows the panel's,
+  and it finds the PC again under a new address. It is the release's `.apk`, for Android 6 and
+  newer, and speaks to your PC and to nobody else ([guide](docs/ANDROID.md#installing-it)).
 - **A tablet as a wireless monitor**: *Screen* puts a monitor, a window or a second desktop on it,
   and the *Player* its videos, as a stream made for a short delay. It goes unencrypted through
   your network ([guide](docs/CONFIGURATION.md#the-phone-or-tablet-as-a-monitor)).
+
+**New besides**
 - **Design with your AI assistant**: tell Claude Code, Codex or Claude Desktop what your panel
   should look like; it makes the theme, looks at the picture, corrects it and shows it on the
   panel. One click in *Start → Themes* sets it up. Libre Panel contains no AI and sends nothing
@@ -28,9 +38,28 @@ makes themes of what you tell it. And a USB capture says which protocol a panel 
 - In Design, readings that come only after the app was opened are found by the search (#95).
 - A graph has no hole any more after the *Player* or a monitor was on the panel.
 
-Not tried yet: real phones and tablets, a real Wi-Fi, and all of it on Windows. It was tried with
-browsers on Linux. How it goes for you is welcome in
-[an issue](https://github.com/syntensa/libre-panel/issues).
+**Not tried yet:** real phones and tablets, a real Wi-Fi, and the phone's part on Windows. It was
+tried with browsers on Linux, and it and the app in emulators of Android 13, 16 and 17. How it
+goes for you is welcome in [an issue](https://github.com/syntensa/libre-panel/issues).
+
+**The way to 1.0**
+
+Twelve weeks from the first release to 61 panel models of 17 makers, and to the phone in the
+drawer:
+
+| | |
+|---|---|
+| **October 1** | **0.1**: the first release |
+| **October 12** | **0.5**: the panel moves, up to 50 frames a second, and an app of its own designs it |
+| **October 22** | **0.7**: up to four panels at once, in one beat |
+| **November 5** | **0.8**: lighter on the PC, and made for every panel size |
+| **November 14** | **0.9**: rewritten in Rust, with a third less memory and up to 38 % less processor |
+| **November 24** | **0.9.5**: a light that flows over all your panels, and screens that fly into each other |
+| **December 22** | **0.9.12**: a theme for every game, and your readings in Home Assistant |
+| **December 24** | **1.0**: your phone is a panel |
+
+**Thank you** to everyone who plugged in a panel, looked closely and wrote down what they saw. A
+model that says *verified* says so because someone had it on their desk.
 
 ## 0.9.12 — 2026-12-22
 

@@ -35,13 +35,16 @@ def recipes(pages):
 def test_every_picture_and_clip_the_pages_show_is_made_by_a_recipe(pages, recipes):
     shown = pages.shown()
     assert set(shown) == {*pages.READMES, *pages.SITE, pages.NOTES}  # all of them, read
-    assert ("media", "hero.gif") in shown["README.md"]  # the headline over Lumen in video mode
+    assert ("media", "hero.gif") in shown["README.md"]  # three devices under one light
     assert ("media", "hero-de.gif") in shown["README.de.md"]  # (the headline in German)
     assert ("media", "light.webm") in shown["site/index.html"]  # Lumen v2 in video mode on top
     # the German page shows the same, its own where a picture has words (the top, the buttons)
-    german = {(folder, name.replace("-de.", ".")) for folder, name in shown["README.de.md"]}
-    assert german == shown["README.md"]
-    assert shown["site/index.html"] == shown["site/de/index.html"]
+    for english, german in (
+        ("README.md", "README.de.md"),
+        ("site/index.html", "site/de/index.html"),
+    ):
+        same = {(folder, name.replace("-de.", ".")) for folder, name in shown[german]}
+        assert same == shown[english], german
     assert pages.check_recipes(recipes=recipes) == []
 
 

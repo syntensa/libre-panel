@@ -531,14 +531,17 @@ def test_the_computers_own_pictures(fresh, way):
               f"the first picture: {(pc.seen[1] - pc.sent[1]) * 1000:.0f} ms; "
               f"colours off by {lies(last)[0]} at most"
               f"{', taken for BT.601' if lies(last)[1] else ''}")  # fmt: skip
-        # one request, so no player failed; and by which way
-        assert [each.get("way", "codecs") for each in pc.wishes] == [
-            "codecs" if way == "codecs" else "file"
-        ]
+        # one request, so no player failed; and by which way (where the emulator keeps its decoder
+        # from the one, the other took over, and showed them all)
+        ways = [each.get("way", "codecs") for each in pc.wishes]
+        if way == "codecs" and "file" in ways:
+            assert decoder_kept_out(), ways
+        else:
+            assert ways == ["codecs" if way == "codecs" else "file"]
         # the panel's own theme again
         pc.tell("video", on=False)
         shows((20, 60, 120))
-        until(lambda: pc.videos_over == 1, "the stream goes on")
+        until(lambda: pc.videos_over == len(pc.wishes), "the stream goes on")
 
 
 def test_the_screen_stays_on_and_only_with_the_panel(fresh):

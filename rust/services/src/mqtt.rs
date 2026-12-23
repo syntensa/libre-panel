@@ -1673,17 +1673,19 @@ mod tests {
         };
         let node = |key: &str| format!("libre-panel-Desk-PC/{key}/config");
         let wanted = ["cpu-core-1-load", "cpu-load", "cpu-temp", "game-fps"].map(node);
-        assert_eq!(sensors(&broker.held()), wanted);
-        assert_eq!(
-            json(&broker.held()[STATE])["game.fps"],
-            Value::None,
-            "{}",
-            broker.held()[STATE]
-        );
+        // (the others are emptied after the word that it is online, and its readings follow)
+        broker.wait("the others gone", |b| sensors(&b.held()) == wanted);
+        broker.wait("no frame rate", |b| {
+            json(&b.held()[STATE]).get("game.fps") == Some(&Value::None)
+        });
         let file = bench.folder.join("mqtt").join(FILE);
         let kept = || std::fs::read_to_string(&file).unwrap();
-        broker.wait("the file", |_| !kept().contains("gpu-temp"));
-        assert!(kept().contains("game-fps") && !kept().contains("s3cret"));
+        // (one that is just being written is not whole yet)
+        broker.wait("the file", |_| {
+            let kept = kept();
+            kept.contains("game-fps") && !kept.contains("gpu-temp")
+        });
+        assert!(!kept().contains("s3cret"));
         bench.service.stop();
         broker.wait("a goodbye", |b| b.messages(STATUS).len() == 4);
 
@@ -1695,10 +1697,10 @@ mod tests {
         bench.again(broker.port, &away);
         bench.read(readings());
         bench.service.start().unwrap();
-        broker.wait("online there", |b| !b.messages("pcs/ada/status").is_empty());
-        let held = broker.held();
-        let topics: Vec<&String> = held.keys().collect();
-        assert_eq!(topics, ["pcs/ada/state", "pcs/ada/status"]);
+        broker.wait("online there", |b| {
+            let held = b.held();
+            held.keys().eq(["pcs/ada/state", "pcs/ada/status"])
+        });
         // (another broker's topics are none of this one's)
         broker.wait("the file", |_| kept().contains("pcs/ada/state"));
         let core = Core::new(

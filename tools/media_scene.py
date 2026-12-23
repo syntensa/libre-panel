@@ -18,12 +18,12 @@ import json
 import shutil
 import tempfile
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import media_app
-import media_panel
+import media_light
 import readme_images as images
 from media_encode import FrameSink, Recorded, Settings
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
@@ -41,6 +41,7 @@ class SceneClip:
     # (its settings, where its frames go, the themes it shows) -> the number of the poster's frame
     draw: Callable[[Settings, FrameSink, tuple[str, ...]], int]
     themes: tuple[str, ...] = ("lumen",)  # (the app's scenes open it with one and show none)
+    poster_wide: int | None = None  # its poster no wider than this
 
     @property
     def kind(self) -> str:
@@ -57,7 +58,7 @@ def record(
     """Draw ``clip`` into ``folder`` (with ``themes`` instead of its own)."""
     sink = FrameSink(folder, FPS)
     poster = clip.draw(settings, sink, themes or clip.themes)
-    return Recorded(sink.frames(), poster)
+    return Recorded(sink.frames(), poster, clip.poster_wide)
 
 
 # -- pictures for the windows ------------------------------------------------------------------
@@ -98,7 +99,10 @@ def website(chromium: Any, width: int, height: int, scale: float) -> tuple[Image
             viewport={"width": width, "height": height}, device_scale_factor=scale, bypass_csp=True
         )
         page.goto((site / "index.html").as_uri())
-        page.add_style_tag(content="*{transition:none!important;animation:none!important}")
+        # (and what rises into place as it comes into view is there)
+        still = "{transition:none!important;animation:none!important}"
+        there = "{opacity:1!important;transform:none!important}"
+        page.add_style_tag(content=f"*{still}.reveal{there}")
         page.wait_for_timeout(600)
         features = page.evaluate(
             "document.querySelector('#features .head').getBoundingClientRect().top + scrollY"
@@ -130,8 +134,11 @@ SCREEN_STATE = {
 }  # fmt: skip
 
 
-def screen_page(chromium: Any, size: tuple[int, int], scale: float) -> Image.Image:
-    """The app's Screen page as it is on Windows with the panel's own monitor on show."""
+def screen_page(
+    chromium: Any, size: tuple[int, int], scale: float, state: dict[str, Any] = SCREEN_STATE
+) -> Image.Image:
+    """The app's Screen page as it is on Windows with the panel's own monitor on show (or with
+    another ``state``)."""
     theme, folder = media_app.theme_data("lumen")
     with media_app.running(theme, folder) as url:
         page = chromium.new_page(
@@ -142,7 +149,7 @@ def screen_page(chromium: Any, size: tuple[int, int], scale: float) -> Image.Ima
         page.route(
             "**/api/mirror**",
             lambda route, request: route.fulfill(
-                status=200, content_type="application/json", body=json.dumps(SCREEN_STATE)
+                status=200, content_type="application/json", body=json.dumps(state)
             ),
         )
         page.goto(url)  # (the app takes its token from the address, then goes to the page)
@@ -254,36 +261,39 @@ def wallpaper(size: tuple[int, int], hue: tuple[int, int, int]) -> Image.Image:
 
 
 def window(
-    content: Image.Image, size: tuple[float, float], title: str, address: str = ""
-) -> Image.Image:
-    """A window of the desktop ``size`` pixels large (the title bar in them) with ``content``
-    filling the rest: a neutral title bar with its name, an address where it is a browser, and
-    the three buttons on the right."""
+    content: Image.Image, size: tuple[float, float], title: str, address: str = "",
+    high: int = TITLE,
+) -> Image.Image:  # fmt: skip
+    """A window of the desktop ``size`` pixels large (the title bar, ``high``, in them) with
+    ``content`` filling the rest: a neutral title bar with its name, an address where it is a
+    browser, and the three buttons on the right."""
     w, h = (round(v) for v in size)
+    u = high / TITLE
     img = Image.new("RGB", (w, h), (16, 21, 28))
     d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, w, TITLE], fill=(24, 30, 39))
-    font = images.font("Barlow-Medium", 19)
-    d.text((22, TITLE / 2), title, font=font, fill=(214, 224, 236), anchor="lm")
+    d.rectangle([0, 0, w, high], fill=(24, 30, 39))
+    font = images.font("Barlow-Medium", round(19 * u))
+    d.text((22 * u, high / 2), title, font=font, fill=(214, 224, 236), anchor="lm")
     if address:
-        left = 22 + d.textlength(title, font=font) + 36
-        pill = [left, 8, min(left + 560, w - 200), TITLE - 8]
-        if pill[2] > pill[0] + 80:
-            d.rounded_rectangle(pill, 14, fill=(13, 17, 23), outline=(44, 54, 68))
-            d.text((pill[0] + 16, TITLE / 2), address, font=images.font("Barlow-Regular", 17),
-                   fill=(150, 166, 186), anchor="lm")  # fmt: skip
-    for n, mark in enumerate(("min", "max", "close")):
-        cx, cy = w - 30 - n * 46, TITLE / 2
+        left = 22 * u + d.textlength(title, font=font) + 36 * u
+        pill = [left, 8 * u, min(left + 560 * u, w - 200 * u), high - 8 * u]
+        if pill[2] > pill[0] + 80 * u:
+            d.rounded_rectangle(pill, 14 * u, fill=(13, 17, 23), outline=(44, 54, 68))
+            small = images.font("Barlow-Regular", round(17 * u))
+            d.text((pill[0] + 16 * u, high / 2), address, font=small, fill=(150, 166, 186),
+                   anchor="lm")  # fmt: skip
+    for n, mark in enumerate(("close", "max", "min")):
+        cx, cy = w - 30 * u - n * 46 * u, high / 2
         colour = (170, 182, 198)
         if mark == "close":
-            d.line([(cx - 7, cy - 7), (cx + 7, cy + 7)], fill=colour, width=2)
-            d.line([(cx - 7, cy + 7), (cx + 7, cy - 7)], fill=colour, width=2)
+            d.line([(cx - 7 * u, cy - 7 * u), (cx + 7 * u, cy + 7 * u)], fill=colour, width=2)
+            d.line([(cx - 7 * u, cy + 7 * u), (cx + 7 * u, cy - 7 * u)], fill=colour, width=2)
         elif mark == "max":
-            d.rectangle([cx - 7, cy - 7, cx + 7, cy + 7], outline=colour, width=2)
+            d.rectangle([cx - 7 * u, cy - 7 * u, cx + 7 * u, cy + 7 * u], outline=colour, width=2)
         else:
-            d.line([(cx - 7, cy), (cx + 7, cy)], fill=colour, width=2)
-    body = content.resize((w, max(1, h - TITLE)), Image.LANCZOS)
-    img.paste(body, (0, TITLE))
+            d.line([(cx - 7 * u, cy), (cx + 7 * u, cy)], fill=colour, width=2)
+    body = content.resize((w, max(1, h - high)), Image.LANCZOS)
+    img.paste(body, (0, high))
     d.rectangle([0, 0, w - 1, h - 1], outline=(52, 64, 80))
     return img
 
@@ -424,116 +434,287 @@ def screen_monitor(settings: Settings, sink: FrameSink, themes: tuple[str, ...])
     return poster
 
 
-# -- the top of the README: the headline over Lumen in video mode --------------------------------
+# -- the top of the README: the panel, a tablet and a phone under one light ----------------------
 
-# The headline of the website (site/index.html), in each language of the README: the words
-# before the lit ones, the lit ones, the end; the line under it.
-HEADLINES = {
-    "en": ("Your PC's vitals as ", "moving light", ".",
-           "Free and open source, for the small USB screens in your PC's case."),
-    "de": ("Die Werte deines PCs als ", "bewegtes Licht", ".",
-           "Frei und quelloffen, für die kleinen USB-Displays im Gehäuse deines PCs."),
-}  # fmt: skip
-TEXT, MUTED, LIT = images.TX_1, (150, 168, 192), images.ACCENT
-
-
-def _bare_panel(settings: Settings, theme: str) -> tuple[Any, int]:
-    """``theme`` in video mode (the README's video-mode clip, without its frame): its frames,
-    and the poster's number."""
-    folder = Path(tempfile.mkdtemp(prefix="readme-scene-panel-"))
-    clip = media_panel.CLIPS["video-mode"]
-    recorded = media_panel.record("video-mode", clip, replace(settings, bare=True), folder,
-                                  (theme,))  # fmt: skip
-    return recorded.frames, recorded.poster
-
-
-def _headline(width: int, language: str, scale: float) -> Image.Image:
-    """The mark and name, the headline with its lit words, and the line under it, centred on a
-    transparent picture ``width`` wide."""
-    before, lit, after, line = HEADLINES[language]
-    u = scale
-    height = round(400 * u)
-    img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    mark = Image.open(ROOT / "data/assets/libre-panel.png").convert("RGBA")
-    mark = mark.resize((round(64 * u), round(64 * u)), Image.LANCZOS)
-    name_font = images.font("Barlow-SemiBold", round(44 * u))
-    name_w = d.textlength("Libre Panel", font=name_font)
-    left = (width - mark.width - 18 * u - name_w) / 2
-    img.alpha_composite(mark, (round(left), round(40 * u)))
-    d.text((left + mark.width + 18 * u, 40 * u + mark.height / 2), "Libre Panel", font=name_font,
-           fill=(*TEXT, 255), anchor="lm")  # fmt: skip
-    size = 104 * u
-    while True:
-        big = images.font("Barlow-Bold", round(size))
-        widths = [d.textlength(part, font=big) for part in (before, lit, after)]
-        if sum(widths) <= width * 0.92 or size < 40 * u:
-            break
-        size *= 0.95
-    x = (width - sum(widths)) / 2
-    y = 150 * u
-    glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    ImageDraw.Draw(glow).text((x + widths[0], y), lit, font=big, fill=(*LIT, 200))
-    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(18 * u)))
-    for part, colour, dx in ((before, TEXT, 0.0), (lit, LIT, widths[0]),
-                             (after, TEXT, widths[0] + widths[1])):  # fmt: skip
-        d.text((x + dx, y), part, font=big, fill=(*colour, 255))
-    small = images.font("Barlow-Regular", round(36 * u))
-    d.text((width / 2, y + size * 1.32), line, font=small, fill=(*MUTED, 255), anchor="ma")
-    return img
+HERO_POSTER = 1440  # its still's width: more than a page shows of it, and half the bytes
+HERO_S = 6.0  # (long enough for a burst of work to come and go; what the GIF weighs)
 
 
 def hero(language: str) -> Callable[[Settings, FrameSink, tuple[str, ...]], int]:
-    """The headline in ``language`` over the theme (Lumen v2, its light flowing) on its 9.2"
-    bar in video mode: one picture, so that the top of the README is one thing, as the
-    website's is."""
+    """The name, the headline in ``language`` and the three devices, each in video mode on the
+    same readings, one light across them (tools/media_light.py): what moves is on their screens."""
 
     def draw(settings: Settings, sink: FrameSink, themes: tuple[str, ...]) -> int:
-        frames, poster = _bare_panel(settings, themes[0])
+        devices = media_light.hero_devices(themes)
+        folder = Path(tempfile.mkdtemp(prefix="readme-scene-devices-"))
         try:
-            screen = frames.size
-            border = max(4, round(0.0375 * screen[1]))
-            u = screen[1] / 480
-            margin = images.shadow_margin(border)
-            dark = images.device(Image.new("RGB", screen, (0, 0, 0)), border)
-            white = images.device(Image.new("RGB", screen, (255, 255, 255)), border)
-            glass = (margin + border, margin + border, margin + border + screen[0],
-                     margin + border + screen[1])  # fmt: skip
-            black_glass, white_glass = (d.crop(glass).getchannel("R") for d in (dark, white))
-            mask = ImageChops.subtract(white_glass, black_glass).point(lambda v: 255 if v else 0)
-            sheen = Image.composite(black_glass, Image.new("L", screen, 0), mask)
-            lit_white = Image.new("RGB", screen, (255, 255, 255))
-            width = screen[0] + 2 * border + round(2 * 3.2 * border)
-            head = _headline(width, language, u)
-            top = head.height
-            height = top + screen[1] + 2 * border + round(2.4 * border)
-            canvas = images.background(width, height, glow=(0.5, 1.0)).convert("RGBA")
-            canvas.alpha_composite(head)
-            at = ((width - screen[0]) // 2 - border - margin, top + round(0.6 * border) - margin)
-            canvas.alpha_composite(dark, at)
-            base = canvas.convert("RGB")
-            origin = (at[0] + margin + border, at[1] + margin + border)
-            step = max(1, round(frames.fps / FPS))
-            for number in range(0, frames.count, step):
-                picture = frames.image(number).convert("RGB")
-                out = base.copy()
-                out.paste(Image.composite(lit_white, picture, sheen), origin, mask)
-                sink.add(out)
-            return min(sink.count - 1, poster // step)
+            shown = media_light.screens(devices, HERO_S, folder, language)
+            base = media_light.wall(media_light.WIDE, devices)
+            bezels = [media_light.Frame(device) for device in devices]
+            for bezel in bezels:
+                bezel.onto(base)
+            media_light.hero_words(language)(base)
+            size = tuple(round(side * settings.scale) for side in base.size)
+            for number in range(min(each.count for each in shown)):
+                picture = base.copy()
+                for bezel, frames in zip(bezels, shown, strict=True):
+                    bezel.show(picture, frames.image(number))
+                if size != picture.size:
+                    picture = picture.resize(size, Image.Resampling.LANCZOS)
+                sink.add(picture)
+            return min(sink.count - 1, round(media_light.AT_ITS_HEIGHT * FPS))
         finally:
-            shutil.rmtree(frames.folder, ignore_errors=True)
+            shutil.rmtree(folder, ignore_errors=True)
 
     return draw
 
 
+# -- a phone as a panel, step by step ------------------------------------------------------------
+
+STEPS = (2000, 1000)
+# What the app's server says of a code that is open (GET /api/phones), as it said it once on a
+# computer it was told is 192.168.0.10 (LP_TEST_ADAPTERS): its QR code, its address, its letters.
+# The code was good for ten minutes, on that computer alone.
+PAIRING = Path(__file__).resolve().parent / "readme_pairing.json"
+CARD_WIDE = 484  # the card in Settings, in pixels of the page: as in a narrow window
+
+
+def pairing_card(chromium: Any, language: str) -> Image.Image:
+    """Settings → Panel → Phone or tablet as a panel with its code open, down to the code's last
+    line."""
+    theme, folder = media_app.theme_data("lumen")
+    said = PAIRING.read_text(encoding="utf-8")
+    with media_app.running(theme, folder, language) as url:
+        page = chromium.new_page(
+            viewport={"width": 800, "height": 1400}, device_scale_factor=3, bypass_csp=True
+        )
+        page.route("**/api/phones", lambda route: route.fulfill(
+            status=200, content_type="application/json", body=said))  # fmt: skip
+        page.goto(images.with_token(url, "#/settings/panel"))
+        page.wait_for_selector("[data-pairing]")
+        page.add_style_tag(content="*{transition:none!important;animation:none!important}"
+                                   f"#phones{{width:{CARD_WIDE}px;border-radius:0}}")  # fmt: skip
+        page.wait_for_timeout(500)
+        card = page.locator("#phones").bounding_box()
+        code = page.locator("[data-pairing]").bounding_box()
+        assert card and code
+        png = page.screenshot(clip={
+            "x": card["x"] + 1, "y": card["y"] + 1, "width": card["width"] - 2,
+            "height": code["y"] + code["height"] - card["y"] - 2,
+        })  # fmt: skip
+        page.close()
+    return Image.open(io.BytesIO(png)).convert("RGB")
+
+
+def phone_page(chromium: Any, language: str, size: tuple[int, int]) -> Image.Image:
+    """The page a phone opens with the code (data/phone), before its *Start now* is tapped:
+    ``size`` pixels of the page, each drawn as three."""
+    kinds = {".html": "text/html", ".js": "text/javascript", ".css": "text/css",
+             ".json": "application/json", ".png": "image/png", ".ttf": "font/ttf",
+             ".mp4": "video/mp4", ".webm": "video/webm"}  # fmt: skip
+    pairing = json.loads(PAIRING.read_text(encoding="utf-8"))["pairing"]
+    address = pairing["ways"][0]["url"]
+    words = images.words(language)
+
+    def answer(route: Any) -> None:
+        name = route.request.url.split("#")[0].removeprefix(address).removeprefix("phone/")
+        if name == "words.json":
+            route.fulfill(status=200, content_type="application/json",
+                          body=json.dumps({"language": language, "words": words}))  # fmt: skip
+            return
+        path = ROOT / "data" / "phone" / (name or "index.html")
+        if name == "icon.png":
+            path = ROOT / "data" / "assets" / "libre-panel.png"
+        elif name.endswith(".ttf"):
+            path = ROOT / "data" / "fonts" / name
+        if path.is_file():
+            route.fulfill(status=200, content_type=kinds[path.suffix], body=path.read_bytes())
+        else:
+            route.fulfill(status=404, body="")
+
+    context = chromium.new_context(
+        viewport={"width": size[0], "height": size[1]}, device_scale_factor=3, is_mobile=True,
+        has_touch=True,
+    )  # fmt: skip
+    page = context.new_page()
+    page.route("**/*", answer)
+    page.goto(f"{address}#{pairing['code'].replace('-', '')}")
+    page.wait_for_selector("#start:visible")
+    page.add_style_tag(content="*{transition:none!important;animation:none!important}")
+    page.evaluate("document.fonts.ready")
+    page.wait_for_timeout(400)
+    png = page.screenshot()
+    context.close()
+    return Image.open(io.BytesIO(png)).convert("RGB")
+
+
+def phone_steps(language: str) -> Image.Image:
+    """A phone becomes a panel, in three steps: the code in the app's settings, the page it opens
+    on the phone, and the phone as a panel. Over them a line of light with a point for each."""
+    high = 800
+    phone = (680, 1508)
+    wide = round(high * phone[0] / phone[1])
+    border, top = 14, 140
+    with browser() as chromium:
+        card = pairing_card(chromium, language)
+        opened = phone_page(chromium, language, (390, round(390 * phone[1] / phone[0])))
+    title = 46
+    card_w = round((high + 2 * border - title) * card.width / card.height)
+    outer = wide + 2 * border
+    gap = (STEPS[0] - 2 * 96 - card_w - 2 * outer) // 2
+    second = 96 + card_w + gap + border
+    places = (second, second + outer + gap)
+    devices = tuple(
+        media_light.Device("terra", "phone", phone, (x, top + border, wide, high), border, 48)
+        for x in places
+    )
+    lit = media_light.light(STEPS, (0.0, 0.0, 300.0, 150.0), (20.0, 15.0, 260.0, 120.0),
+                            media_light.LIT_AT)  # fmt: skip
+    picture = images.background(*STEPS, glow=None)
+    picture = ImageChops.add(picture, media_light.dimmed(lit, 0.75))
+
+    # the steps on their line
+    middles = [96 + card_w / 2, *(x + wide / 2 for x in places)]
+    picture = media_light.stepped(picture, middles, 72.0)
+    # the app's window on the PC
+    size = (card_w, high + 2 * border)
+    shadow = Image.new("L", STEPS, 0)
+    ImageDraw.Draw(shadow).rounded_rectangle(
+        [96, top + 14, 96 + size[0], top + 14 + size[1]], 18, fill=200)  # fmt: skip
+    picture.paste((0, 0, 0), (0, 0), shadow.filter(ImageFilter.GaussianBlur(22)))
+    picture.paste(window(card, size, "Libre Panel", high=title), (96, top),
+                  media_light.rounded(size, (0, 0, *size), 16))  # fmt: skip
+    # the phone, twice
+    mm = media_light.millimetres(devices)
+    shown = images.on_panel("terra", devices[0].named(mm), phone, False, language)
+    for device, screen in zip(devices, (opened, shown), strict=True):
+        frame = media_light.Frame(device)
+        frame.onto(picture)
+        frame.show(picture, screen)
+    return picture
+
+
+# -- the app for Android --------------------------------------------------------------------------
+
+# How it starts, on a phone of 1080 x 2400 (tests/test_android_device.py's pictures `start-...`,
+# without Android's own bars, at half the size).
+ANDROID_START = {
+    language: Path(__file__).resolve().parent / f"readme_android_{language}.png"
+    for language in ("en", "de")
+}
+
+
+def android_app(language: str) -> Image.Image:
+    """The app for Android: how it starts on a phone, and a tablet it has made a panel."""
+    w, h = 2000, 900
+    start = Image.open(ANDROID_START[language]).convert("RGB")
+    high, border = 740, 14
+    wide = round(high * start.width / start.height)
+    tablet, across = (1280, 800), 1184
+    gap = 96
+    left = (w - wide - gap - across - 4 * border) // 2 + border
+    phone_box = (left, (h - high) // 2, wide, high)
+    panel_box = (left + wide + 2 * border + gap, (h - high) // 2, across, high)
+    devices = (
+        media_light.Device("terra", "phone", start.size, phone_box, border, 48),
+        media_light.Device("lumen-v2", "phone", tablet, panel_box, border, 34),
+    )
+    lit = media_light.light((w, h), (0.0, 0.0, 300.0, 135.0), (20.0, 15.0, 260.0, 105.0),
+                            media_light.LIT_AT)  # fmt: skip
+    picture = images.background(w, h, glow=None)
+    picture = ImageChops.add(picture, media_light.dimmed(lit, 0.75))
+    mm = media_light.millimetres(devices)
+    shown = images.on_panel("lumen-v2", devices[1].named(mm), tablet, False, language)
+    for device, screen in zip(devices, (start, shown), strict=True):
+        frame = media_light.Frame(device)
+        frame.onto(picture)
+        frame.show(picture, screen)
+    return picture
+
+
+# -- a tablet as a wireless monitor --------------------------------------------------------------
+
+# The Screen page on Linux while a tablet is a monitor of its own, right of the main one.
+TABLET_STATE = {
+    "available": True, "platform": "x11",
+    "monitors": [
+        {"id": "DP-1", "name": "DP-1", "x": 0, "y": 0, "width": 2560, "height": 1440,
+         "primary": True, "virtual": False},
+        {"id": "LIBRE-1", "name": "Libre Panel", "x": 2560, "y": 640, "width": 1280,
+         "height": 800, "primary": False, "virtual": True},
+    ],
+    "windows": None,
+    "showing": {"source": {"kind": "virtual", "id": "", "name": "", "region": None,
+                           "fit": "contain", "cursor": True}, "panels": [1], "since": 0.0},
+    "panels": [{"number": 1, "name": "Tablet", "phone": True}],
+    "fits": ["contain", "cover", "stretch"], "size": [1280, 800],
+    "extend": {"how": "xrandr", "ready": True, "missing": ""},
+}  # fmt: skip
+
+
+def wireless_monitor() -> Image.Image:
+    """The desktop on a monitor and on a tablet right of it: the app's Screen page, and a window
+    half on the one and half on the other."""
+    w, h, k = 2000, 900, 0.46
+    main, side = (2560, 1440), (1280, 800)
+    side_at = (main[0], 600)
+    on_main = (round(main[0] * k), round(main[1] * k))
+    on_side = (round(side[0] * k), round(side[1] * k))
+    bezel, border = 14, 16
+    left, top = 62 + bezel, 60 + bezel
+    beside = left + on_main[0] + bezel + 56 + border
+    with browser() as chromium:
+        site, _ = website(chromium, 1000, 700, 1.5)
+        app = screen_page(chromium, (1000, 711), 1.5, TABLET_STATE)
+    screen = (beside, top + round(side_at[1] * k), *on_side)
+    tablet = media_light.Device("", "phone", side, screen, border, 34)
+    own = (0.0, 0.0, w * 0.15, h * 0.15)
+    lit = media_light.light((w, h), own, (20.0, 10.0, 260.0, 110.0), media_light.LIT_AT)
+    picture = ImageChops.add(images.background(w, h, glow=None), media_light.dimmed(lit, 0.75))
+    d = ImageDraw.Draw(picture)
+    # the monitor on its stand
+    middle, foot = left + on_main[0] / 2, top + on_main[1] + bezel
+    d.rounded_rectangle([middle - 44, foot - 4, middle + 44, h - 62], 8, fill=(22, 28, 36))
+    d.rounded_rectangle([middle - 210, h - 72, middle + 210, h - 52], 10, fill=(28, 36, 46))
+    box = [left - bezel, top - bezel, left + on_main[0] + bezel, foot]
+    shadow = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(shadow).rounded_rectangle([box[0], box[1] + 14, box[2], box[3] + 14], 20,
+                                             fill=190)  # fmt: skip
+    picture.paste((0, 0, 0), (0, 0), shadow.filter(ImageFilter.GaussianBlur(24)))
+    picture.paste((62, 76, 94), (0, 0), media_light.rounded((w, h), tuple(box), 18))
+    inner = (box[0] + 2, box[1] + 2, box[2] - 2, box[3] - 2)
+    picture.paste((10, 13, 18), (0, 0), media_light.rounded((w, h), inner, 16))
+    # the desktop, one light over both of its monitors, and its windows
+    desktop = wallpaper((round((main[0] + side[0]) * k) + 2, on_main[1]), (64, 108, 190))
+    bar = 28
+    page = site.crop((0, 0, site.width, round(site.width * (660 * k - bar) / (1480 * k))))
+    windows = [
+        (window(app, (1330 * k, 946 * k + bar), "Libre Panel", high=bar), (150 * k, 190 * k)),
+        (window(page, (1480 * k, 660 * k), "Libre Panel", "syntensa.github.io/libre-panel",
+                bar), ((side_at[0] - 560) * k, (side_at[1] + 70) * k)),
+    ]  # fmt: skip
+    for drawn, (x, y) in windows:
+        shadow = Image.new("L", desktop.size, 0)
+        ImageDraw.Draw(shadow).rectangle([x + 3, y + 9, x + drawn.width + 3, y + drawn.height + 9],
+                                         fill=150)  # fmt: skip
+        desktop.paste((0, 0, 0), (0, 0), shadow.filter(ImageFilter.GaussianBlur(14)))
+        desktop.paste(drawn, (round(x), round(y)))
+    picture.paste(desktop.crop((0, 0, *on_main)), (left, top))
+    frame = media_light.Frame(tablet)
+    frame.onto(picture)
+    at = (on_main[0], round(side_at[1] * k))
+    frame.show(picture, desktop.crop((*at, at[0] + on_side[0], at[1] + on_side[1])))
+    return picture
+
+
 CLIPS: dict[str, SceneClip] = {
     "hero": SceneClip(
-        "the top of the README: the headline over Lumen v2 in video mode on its 9.2\" bar",
-        media_panel.CLIPS["video-mode"].seconds, hero("en"), ("lumen-v2",),
+        "the top of the README: the panel, a tablet and a phone under one light",
+        HERO_S, hero("en"), media_light.THEMES, HERO_POSTER,
     ),
     "hero-de": SceneClip(
-        "the top of the German README: the headline in German over Lumen v2 in video mode",
-        media_panel.CLIPS["video-mode"].seconds, hero("de"), ("lumen-v2",),
+        "the top of the German README: the same with its words in German",
+        HERO_S, hero("de"), media_light.THEMES, HERO_POSTER,
     ),
     "screen-monitor": SceneClip(
         "the panel as a monitor of its own: a window dragged onto it, made as large, and back",

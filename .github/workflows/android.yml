@@ -159,7 +159,7 @@ jobs:
         run: |
           LIBRE_PANEL_ANDROID_APK=$(ls apk/${TARGET:+$TARGET/}*.apk)
           export LIBRE_PANEL_ANDROID_APK
-          python -m pytest -v -s -rs tests/test_film.py
+          python -m pytest -v -s -rs tests/test_chrome.py
       - name: What the device said
         if: ${{ !cancelled() }}
         run: |

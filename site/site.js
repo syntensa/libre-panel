@@ -761,6 +761,7 @@
     zip: /-windows-x64-portable\.zip$/,
     appimage: /-x86_64\.AppImage$/,
     tarball: /-linux-x64\.tar\.gz$/,
+    apk: /^libre-panel-[\d.]+\.apk$/,
   };
   const links = all("[data-asset]");
   if (!links.length || !window.fetch) return;

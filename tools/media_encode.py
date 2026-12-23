@@ -86,10 +86,12 @@ class Frames:
 
 @dataclass(frozen=True)
 class Recorded:
-    """What a recipe gives: the frames of a clip, and the number of the one that is its poster."""
+    """What a recipe gives: the frames of a clip, and the number of the one that is its poster
+    (made ``poster_wide`` pixels wide, where that is less)."""
 
     frames: Frames
     poster: int
+    poster_wide: int | None = None
 
 
 class FrameSink:
@@ -317,10 +319,15 @@ def write_webm(frames: Frames, out: Path, settings: Settings = DEFAULT) -> Path:
     return out
 
 
-def write_poster(frames: Frames, number: int, out: Path) -> Path:
-    """One frame as a PNG, the picture a ``<video poster>`` shows before it plays."""
+def write_poster(frames: Frames, number: int, out: Path, wide: int | None = None) -> Path:
+    """One frame as a PNG, the picture a ``<video poster>`` shows before it plays; at most
+    ``wide`` pixels across."""
     out.parent.mkdir(parents=True, exist_ok=True)
-    frames.image(max(0, min(number, frames.count - 1))).save(out, optimize=True)
+    picture = frames.image(max(0, min(number, frames.count - 1)))
+    if wide and picture.width > wide:
+        size = (wide, round(picture.height * wide / picture.width))
+        picture = picture.resize(size, Image.Resampling.LANCZOS)
+    picture.save(out, optimize=True)
     return out
 
 

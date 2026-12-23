@@ -14,6 +14,7 @@ an address in a home network:
 
 What it keeps and sends is on the [privacy page](https://syntensa.github.io/libre-panel/android-privacy.html).
 
+- [Installing it](#installing-it)
 - [Using it](#using-it)
 - [How it is made](#how-it-is-made)
 - [Building and trying it](#building-and-trying-it)
@@ -21,12 +22,27 @@ What it keeps and sends is on the [privacy page](https://syntensa.github.io/libr
 - [For the maintainer: Google Play](#for-the-maintainer-google-play)
 - [Each year](#each-year)
 
+## Installing it
+
+It runs on Android 6 and newer. Open the
+[latest release](https://github.com/syntensa/libre-panel/releases/latest) on the device and tap
+`libre-panel-<version>.apk`. Android asks once whether your browser may install apps, and Google's
+Play Protect may want to look at an app it does not know yet. It is not in Google Play.
+
+A newer version goes over the old one the same way, and the device stays connected. It is seldom
+needed: the panel itself comes from the PC and is always as new as Libre Panel there.
+
+In some countries Android has asked since September 2026 that Google knows who made an app
+([where](https://developer.android.com/developer-verification)). Where it does not let this one in
+for that, use the device's browser: that needs no app at all.
+
 ## Using it
 
-It runs on Android 6 and newer. On the PC open *Settings → Panel → Phone or tablet as a panel → Show
+On the PC open *Settings → Panel → Phone or tablet as a panel → Show
 the code*. In the app type the address and the code and tap *Connect*; or scan the QR code with the
 camera and tap *Open in the app* on the page that opens. *Demonstration without a PC* shows a panel
-with made-up readings.
+with made-up readings. A question that got lost, as a wireless network that wakes up does with the
+first one, is asked once more by itself.
 
 *Back* on the panel opens the menu: another PC, the screensaver, the home screen, about the app.
 
@@ -200,9 +216,10 @@ a phone (Android asks once whether your browser may install apps) and connect it
 From then on each release has the APK among its files. Without the secrets, or where a try in an
 emulator failed, a release has none, and the log of its job *android* says why.
 
-**7. The link in the page.** Phones are offered *Open in the app* once `APP_ID` in
-`data/phone/phone.js` is the app's name from the manifest instead of `""`. Do that when the app can be
-installed from Google Play: whoever has no app is led there.
+**7. The link in the page.** Phones with Android are offered *Open in the app*: `APP_ID` in
+`data/phone/phone.js` is the app's name from the manifest. Whoever has no app is led to the website's
+part about it (`APP_PAGE`), where it is downloaded. When the app is in Google Play, take
+`S.browser_fallback_url` out of that link: then the browser leads to the store by itself.
 
 If the key is lost or in wrong hands, see *Upgrade your app signing key* under
 [Use Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756).

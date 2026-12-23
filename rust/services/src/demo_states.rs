@@ -273,8 +273,10 @@ mod tests {
         // (a copy under another name goes with it)
         let hot = at("hot");
         assert_eq!(number(&hot, "temp.cpu.package"), number(&hot, "cpu.temp"));
-        assert!(snapshot_in("asleep", 0.0, &Zone::utc(), Default::default())
-            .expect("the demo's readings")
-            .is_none());
+        assert!(
+            snapshot_in("asleep", 1_700_000_000.0, &Zone::utc(), Default::default())
+                .expect("the demo's readings")
+                .is_none()
+        );
     }
 }

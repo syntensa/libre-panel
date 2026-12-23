@@ -4,15 +4,15 @@
   <picture>
     <source media="(max-width: 600px)" srcset="docs/images/hero-phone.png">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/hero.png">
-    <img src="docs/media/hero.gif" width="100%" alt="Libre Panel. Your PC's vitals as moving light. Free and open source, for the small USB screens in your PC's case. Below it Lumen v2, Libre Panel's own theme, in video mode on a 9.2-inch panel, with soft light drifting behind its cards: what is playing with its cover, the time with the load scrolling past as light, four fans turning, and lit rings for CPU, GPU and RAM">
+    <img src="docs/media/hero.gif" width="100%" alt="Libre Panel 1.0. Your PC's vitals as moving light. On the small screen in your PC's case. And now on your phone. Three devices under one soft light: the 9.2-inch panel with what is playing, the time, four fans and lit rings for CPU, GPU and RAM; over it a tablet with every core, the temperatures, the drives and the processes; and beside them a phone upright with the frame rate of a game">
   </picture>
 </p>
 
 <p align="center">
   Libre Panel drives the small USB system-monitor panels sold as TURZX, Turing Smart Screen,
-  WeAct, Kipye and more, up to four at once: your processor, graphics card, fans, network, what
-  is playing and the weather, at up to 50 frames a second. It works out of the box, on Windows
-  and Linux, without an account or a cloud.
+  WeAct, Kipye and more, and now an old phone or a tablet too, up to four at once: your processor,
+  graphics card, fans, network, what is playing and the weather. It works out of the box, on
+  Windows and Linux, without an account or a cloud.
 </p>
 
 <p align="center">
@@ -38,6 +38,7 @@
 
 <p align="center">
   <b>
+    <a href="#new-in-10-your-phone-is-a-panel">New in 1.0</a> ·
     <a href="#try-it-live">Try it live</a> ·
     <a href="#features">Features</a> ·
     <a href="#the-app">The app</a> ·
@@ -50,298 +51,235 @@
   </b>
 </p>
 
-<table align="center">
-<tr>
-<td width="33%" align="center" valign="top">
-<a href="#everything-comes-with-it"><img src="docs/images/icon-check.svg" width="56" height="56" alt=""></a><br>
-<b>Works out of the box</b><br>
-<sub>No other program needed.</sub>
-</td>
-<td width="33%" align="center" valign="top">
-<a href="#the-app"><img src="docs/images/icon-blocks.svg" width="56" height="56" alt=""></a><br>
-<b>Build your own</b><br>
-<sub>35 modules, a look, your theme.</sub>
-</td>
-<td width="33%" align="center" valign="top">
-<a href="#privacy"><img src="docs/images/icon-lock.svg" width="56" height="56" alt=""></a><br>
-<b>Private by design</b><br>
-<sub>No account, no telemetry.</sub>
-</td>
-</tr>
-</table>
-
 <p align="center">
   <sub><b>Works with</b> Turing / TURZX · Turing Smart Screen · JONSBO · Waveshare · WeAct ·
   Kipye · UsbPCMonitor · XuanFang · Lian Li · Thermalright · BeadaPanel · NZXT Kraken ·
   Thermaltake · AIGO · Valkyrie · <a href="#supported-panels">every panel</a></sub>
 </p>
 
+## New in 1.0: your phone is a panel
+
+<p><img src="docs/images/phone-steps.png" width="100%" alt="Three steps on a line of light. 1: the app's settings with a QR code, the address http://192.168.0.10:8766/ and a code to type. 2: a phone that has opened it, with the button Start now. 3: the phone as a panel, with the turning earth, four clocks and the moon"></p>
+
+An old phone or a tablet shows Libre Panel's screens in its browser, full screen, lying or
+upright. There is nothing to install on it.
+
+1. **Show the code**: *Settings → Panel → Phone or tablet as a panel → Show the code*.
+2. **Scan it** with the phone's camera, open the address and tap *Start now*.
+3. **Done.** The phone draws the screens itself, so they glide as on a panel in video mode, while
+   the PC only sends the readings.
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/#phones"><img src="docs/images/tile-phones.png" width="100%" alt="A tablet with Lumen v2 and a phone with Terra, the turning earth, each a panel of the PC"></a><br>
+<b>A panel like any other</b><br>
+<sub>With its own theme, the messages and the light, alone or beside your other panels.</sub></td>
+<td width="50%" valign="top"><a href="docs/CONFIGURATION.md#the-phone-or-tablet-as-a-monitor"><img src="docs/images/tile-monitor.png" width="100%" alt="A window of the desktop, half on the PC's monitor and half on a tablet beside it"></a><br>
+<b>Or a wireless monitor</b><br>
+<sub>A second desktop, a monitor, a window or a video, as a stream made for a short delay.</sub></td>
+</tr>
+</table>
+
+**There is an app for Android, too**, for what a browser cannot do: the panel as the screensaver
+while the device charges, or as an old phone's home screen; the screen's own light follows the
+panel's; and it finds the PC again under a new address. It is the `.apk` of the
+[release](https://github.com/syntensa/libre-panel/releases/latest), for Android 6 and newer, and
+speaks to your PC and to nobody else ([guide](docs/ANDROID.md#installing-it)).
+
+It is off until you pair the first one, and only in your home network, through which it goes
+unencrypted ([what exactly](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel)). So far it was
+tried with browsers on Linux and in Android's emulator, not yet with real phones and tablets, over
+a real Wi-Fi or on Windows: [how it goes for you](https://github.com/syntensa/libre-panel/issues) is welcome.
+
+**Also new:** your AI assistant [designs themes](#make-it-yours) of what you tell it, and a USB
+capture, [read in your browser](https://syntensa.github.io/libre-panel/capture/), says which
+protocol an unknown panel speaks. [All of 1.0](CHANGELOG.md).
+
 ## Try it live
 
 <p><a href="https://syntensa.github.io/libre-panel/"><img src="docs/images/live-panels.png" width="100%" alt="Lumen v2, Libre Panel's own theme, on every panel the live panel offers, each in its bezel: a 9.2-inch bar with what is playing, the time over the load of the last minute, the fans and lit rings for CPU, GPU and RAM; under it the 12.3-inch and the 5-inch; beside them the round 2.1-inch with its rings around the time, the 3.5-inch, the 0.96-inch stick with the time and one ring, and a bar on end"></a></p>
 
-**The panel on the [website](https://syntensa.github.io/libre-panel/) is no video.** It is Libre Panel's own renderer, built as
-WebAssembly, drawing in your browser. Pick a theme and a panel, from the 0.96" stick to the
-12.3", round or on end; choose how one screen gives way to the next; and push the load until
-the processor gets too hot and the panel's edge pulses red, as on the real one. Nothing to
-install.
+**The panel on the [website](https://syntensa.github.io/libre-panel/) is no video.** It is Libre
+Panel's own renderer, built as WebAssembly, drawing in your browser. Pick a theme and a panel, from
+the 0.96" stick to the 12.3", round or on end, and push the load until the processor gets too hot
+and the panel's edge pulses red, as on the real one.
 
 ## Features
 
-<table>
+<table align="center">
 <tr>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/#video-mode"><img src="docs/images/tile-video-mode.png" width="100%" alt="Lumen's lit rings for CPU, GPU and RAM, close up"></a><br>
-<b>Video mode</b><br>
-<sub>Up to 50 frames a second: numbers count, rings glide and fans turn.</sub>
-</td>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/#light"><img src="docs/images/tile-light.png" width="100%" alt="Lumen v2 with its light behind the cards, the rings driven up by a burst of work"></a><br>
-<b>Moving light</b><br>
-<sub>One soft light drifts behind the cards, across all your panels, and warms with the load.</sub>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/#transitions"><img src="docs/images/tile-transitions.png" width="100%" alt="Morph, halfway: the time and the rings of Lumen v2 on their way to their places in Arena v2"></a><br>
-<b>Transitions</b><br>
-<sub>With Morph, what both screens show flies to its new place and size.</sub>
-</td>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/#cards"><img src="docs/images/tile-cards.png" width="100%" alt="Lumen's card slot with the weather: now, and the next hours"></a><br>
-<b>Cards</b><br>
-<sub>One slot, several cards: what plays, the weather, the day, a clock, the moon, your agenda.</sub>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/#notices"><img src="docs/images/tile-notices.png" width="100%" alt="The volume over Lumen as a ring that fills, the number in it"></a><br>
-<b>Notices</b><br>
-<sub>The volume in the look you pick; a new track, a limit reached, your own scripts.</sub>
-</td>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/#game"><img src="docs/images/tile-game.png" width="100%" alt="Arena in game mode: the frame rate large, its 1% low and the frame time"></a><br>
-<b>Game mode</b><br>
-<sub>An entrance for every game, the frame rate with its lows, and a round report.</sub>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/#screens"><img src="docs/images/tile-screens.png" width="100%" alt="Encore, the screen for music: the cover large, its colours behind the track"></a><br>
-<b>Screens</b><br>
-<sub>For music, the weather and the time: Encore, Nimbus and Almanac.</sub>
-</td>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/#screens-in-turn"><img src="docs/images/tile-screens-in-turn.png" width="100%" alt="Nimbus, the screen for the weather: now, the next hours and the next days"></a><br>
-<b>Screens in turn</b><br>
-<sub>Five minutes this, ten minutes that, and round again.</sub>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/#ai"><img src="docs/images/tile-agents.png" width="100%" alt="Agents: Claude Code at work, with what today cost and how much of five hours and seven days is used"></a><br>
-<b>AI activity</b><br>
-<sub>What Claude Code and Codex are doing, what today cost, how much of the limits is used.</sub>
-</td>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/#several"><img src="docs/images/tile-panels.png" width="100%" alt="Three panels at once: a 9.2-inch bar with Lumen, its companion and a 3.5-inch panel"></a><br>
-<b>Several panels at once</b><br>
-<sub>Up to four, each with its own theme, in one beat; companions show what the first leaves out.</sub>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/#sizes"><img src="docs/images/tile-vertical.png" width="100%" alt="Libre Panel's screens for a bar that stands on end, side by side"></a><br>
-<b>Every panel</b><br>
-<sub>From 0.96 to 12.3 inches, round and on end: every theme lays itself out anew.</sub>
-</td>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/#start-screen"><img src="docs/images/tile-start-screen.png" width="100%" alt="The panel's boot logo: the Libre Panel mark and name"></a><br>
-<b>Start screen</b><br>
-<sub>The panel's own boot logo and standby clip, in Libre Panel's look.</sub>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/#phones"><img src="docs/images/tile-phones.png" width="100%" alt="A tablet with Lumen v2 and a phone with Terra, the turning earth, each a panel of the PC"></a><br>
-<b>Phone or tablet</b><br>
-<sub>An old one becomes a panel or a wireless monitor, in its browser: nothing to install.</sub>
-</td>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/#conversation"><img src="docs/images/tile-in-conversation.png" width="100%" alt="Tube Radio, a theme an AI assistant made of a sentence: an amber dial for the processor and a lit scale with needles"></a><br>
-<b>Design in conversation</b><br>
-<sub>Tell your AI assistant what the panel should look like; it makes the theme.</sub>
-</td>
+<td width="33%" align="center" valign="top"><a href="#everything-comes-with-it"><img src="docs/images/icon-check.svg" width="56" height="56" alt=""></a><br>
+<b>Works out of the box</b><br>
+<sub>No other program needed.</sub></td>
+<td width="33%" align="center" valign="top"><a href="#the-app"><img src="docs/images/icon-blocks.svg" width="56" height="56" alt=""></a><br>
+<b>Build your own</b><br>
+<sub>35 modules, a look, your theme.</sub></td>
+<td width="33%" align="center" valign="top"><a href="#privacy"><img src="docs/images/icon-lock.svg" width="56" height="56" alt=""></a><br>
+<b>Private by design</b><br>
+<sub>No account, no telemetry.</sub></td>
 </tr>
 </table>
 
-<p align="center"><sub>Every picture is Libre Panel itself, with demo values. A tile opens its clip on the website.</sub></p>
+Every picture is Libre Panel itself, with demo values. A tile opens its clip on the website.
+
+### On the panel
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/#video-mode"><img src="docs/images/tile-video-mode.png" width="100%" alt="Lumen's lit rings for CPU, GPU and RAM, close up"></a><br>
+<b>Video mode</b><br>
+<sub>Up to 50 frames a second: numbers count, rings glide and fans turn.</sub></td>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/#light"><img src="docs/images/tile-light.png" width="100%" alt="Lumen v2 with its light behind the cards, the rings driven up by a burst of work"></a><br>
+<b>Moving light</b><br>
+<sub>One soft light drifts behind the cards, across all your panels, and warms with the load.</sub></td>
+</tr><tr>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/#transitions"><img src="docs/images/tile-transitions.png" width="100%" alt="Morph, halfway: the time and the rings of Lumen v2 on their way to their places in Arena v2"></a><br>
+<b>Transitions</b><br>
+<sub>With Morph, what both screens show flies to its new place and size.</sub></td>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/#screens"><img src="docs/images/tile-screens.png" width="100%" alt="Encore, the screen for music: the cover large, its colours behind the track"></a><br>
+<b>Screens</b><br>
+<sub>For music, the weather and the time: Encore, Nimbus and Almanac.</sub></td>
+</tr>
+</table>
 
 <details>
-<summary><b>Each of them in a few sentences</b>, and the panel as a monitor, the Player and the start screen</summary>
+<summary><b>More on the panel</b>: cards, notices, screens in turn, and each in a few sentences</summary>
+<br>
 
-### Up to 50 frames a second
+<table>
+<tr>
+<td width="33%" valign="top"><a href="https://syntensa.github.io/libre-panel/#cards"><img src="docs/images/tile-cards.png" width="100%" alt="Lumen's card slot with the weather: now, and the next hours"></a><br>
+<b>Cards</b></td>
+<td width="33%" valign="top"><a href="https://syntensa.github.io/libre-panel/#notices"><img src="docs/images/tile-notices.png" width="100%" alt="The volume over Lumen as a ring that fills, the number in it"></a><br>
+<b>Notices</b></td>
+<td width="33%" valign="top"><a href="https://syntensa.github.io/libre-panel/#screens-in-turn"><img src="docs/images/tile-screens-in-turn.png" width="100%" alt="Nimbus, the screen for the weather: now, the next hours and the next days"></a><br>
+<b>Screens in turn</b></td>
+</tr>
+</table>
 
-TURZX USB panels have a video decoder, and Libre Panel feeds it up to 50 frames a second:
-numbers count to each new reading, rings and bars glide, graphs scroll a little on every frame
-and fans turn at their own speed. Values sit as light in milled grooves. 25 frames a second is
-the default, smooth and far lighter on the PC; every other panel gets still frames, sent where
-something changed.
+- **Video mode.** TURZX USB panels have a video decoder, and Libre Panel feeds it up to 50 frames
+  a second: numbers count to each new reading, graphs scroll a little on every frame and fans turn
+  at their own speed. 25 a second is the default, smooth and far lighter on the PC; the other USB and
+  COM port panels get still frames, sent where something changed.
+- **Moving light.** Lumen, Arena and Encore come in a second version with soft pools of light that
+  drift behind the cards, across all your panels as one, and warm while the PC works; Encore's take
+  the colours of the cover that plays. On every theme the end of a ring breathes, the newest point
+  of a curve beats with each reading, and the cover glows. Each kind can be turned off in
+  *Settings → Panel → Moving light*.
+- **Transitions.** *Morph* takes what both screens show (the time, a ring, the cover, a game's
+  logo) to its new place, even from one panel to the other. *Cascade* lets the new cards rise in one
+  after another, a *Comet* flies across, a *Portal* opens. With more than one panel, slides, wipes
+  and the line of light run across all of them.
+- **Screens.** **Encore** has the cover large and its colours behind the whole screen; **Nimbus**
+  the next days and the moon; **Almanac** the month, and **Almanac Analog** a second hand that
+  glides. Encore takes over while a track plays and Almanac when you step away, or they take turns:
+  five minutes this, ten minutes that, and round again.
+- **Cards.** One slot on Lumen, several cards: what plays, the weather with the next hours, the day,
+  a clock face, the moon or your agenda. The first with something to show is on show, or they take
+  turns, each for its minutes.
+- **Notices.** Turn the volume and it shows over every screen, as a *Bar*, *Levels*, a *Ring* or a
+  *Large* number. A new track, a sensor past a limit you set, a controller plugged in (Windows) and
+  your own scripts (`libre-panel notify "Render done"`) get short notices in the theme's colours.
+</details>
 
-[The clip, on the website](https://syntensa.github.io/libre-panel/#video-mode)
+### While you play and work
 
-### Light that moves
+<table>
+<tr>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/#game"><img src="docs/images/tile-game.png" width="100%" alt="Arena in game mode: the frame rate large, its 1% low and the frame time"></a><br>
+<b>Game mode</b><br>
+<sub>An entrance for every game, the frame rate with its lows, and a round report.</sub></td>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/#ai"><img src="docs/images/tile-agents.png" width="100%" alt="Agents: Claude Code at work, with what today cost and how much of five hours and seven days is used"></a><br>
+<b>AI activity</b><br>
+<sub>What Claude Code and Codex are doing, what today cost, how much of the limits is used.</sub></td>
+</tr>
+</table>
 
-Lumen, Arena and Encore come in a second version with a light of their own: soft pools that
-drift behind the cards, across all your panels as one, and warm while the PC works; Encore's
-take the colours of the cover that plays. And on every theme the light moves a little: the end
-of a ring breathes, the newest point of a curve beats with each reading, and the cover glows in
-its own colours. Each kind can be turned off in *Settings → Panel → Moving light*.
+<details>
+<summary><b>More on both</b>: which launchers, where the frames come from, the round report</summary>
+<br>
 
-[The clip, on the website](https://syntensa.github.io/libre-panel/#light)
+- **Game mode.** Start a game and the screen closes to a line, its name lights up and **Arena**
+  opens: the frame rate with every frame as measured, its 1% low, the frame time and who holds it
+  back. The game comes from your launcher (Steam, Epic, GOG, Ubisoft Connect, the EA app,
+  Battle.net, the Xbox app, Heroic, Lutris and more), its frame rate from PresentMon, RTSS or
+  MangoHud. Any game can have [a theme of its own](docs/CONFIGURATION.md#a-theme-for-a-game).
+- **The round report**, if you switch it on, compares a round with your last ten: the lows, the
+  longest frame, what held it back and how warm it got.
+- **AI activity.** Working, waiting for you or idle, with the tool at work, what today cost and how
+  much of the plan's limits is used. On Lumen the AI card comes up by itself while one of them
+  works; **Agents** gives them a screen of their own. Nothing leaves this PC
+  ([AI activity](docs/CONFIGURATION.md#ai-activity)).
+</details>
 
-### Cards that take turns
+### Everywhere
 
-One slot on Lumen, several cards: what is playing with its cover, the weather with moving
-symbols and the next hours, the day, a clock face, the moon or your agenda. The first with
-something to show is on show, or they take turns, each for its minutes. From one to the next
-the slot goes as you choose: a line of light, a fade, a push to the side or upwards, or a beam
-of light that wipes across.
+<table>
+<tr>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/#several"><img src="docs/images/tile-panels.png" width="100%" alt="Three panels at once: a 9.2-inch bar with Lumen, its companion and a 3.5-inch panel"></a><br>
+<b>Several panels at once</b><br>
+<sub>Up to four, each with its own theme, in one beat; companions show what the first leaves out.</sub></td>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/#sizes"><img src="docs/images/tile-vertical.png" width="100%" alt="Libre Panel's screens for a bar that stands on end, side by side"></a><br>
+<b>Every panel</b><br>
+<sub>From 0.96 to 12.3 inches, round and on end: every theme lays itself out anew.</sub></td>
+</tr>
+</table>
 
-[The clip, on the website](https://syntensa.github.io/libre-panel/#cards)
+<details>
+<summary><b>More on your panels</b>: companions, scenes, the panel as a monitor, the Player</summary>
+<br>
 
-### From one screen to the next
+- **Several panels.** The same readings in the same beat; the light and the transitions run across
+  them as over one screen. A panel beside Lumen gets **Lumen Companion**: every core, the
+  temperatures with the fans turning, the drives and the processes, while Lumen leaves out what its
+  companion shows. One picture can span all panels, **scenes** put a theme on every panel with one
+  click, and when a sensor reaches its critical limit every panel's edge pulses red. A JONSBO
+  ZC-360's three fan screens are three panels of their own
+  ([more panels at once](docs/CONFIGURATION.md#more-panels-at-once)).
+- **Every size.** The round panels get screens laid out for the circle, and a bar mounted upright
+  gets every screen laid out anew, not turned on its side.
+- **The panel as a monitor.** *Screen* puts one of your monitors, a part of one, a window, or a
+  monitor of its own that the desktop extends to on a panel. On Windows (with the open-source
+  Virtual Display Driver, set up from the app) and on Linux with X11 and Wayland. A TURZX panel in
+  video mode gets it straight as its video stream.
+- **The Player** shows your videos, GIFs and pictures on a panel instead of its theme: drop them in,
+  click one, and the library plays from there, round and round or shuffled, with pause, skip and
+  seek. The theme comes back when you stop.
+</details>
 
-A new screen comes in the way you pick. With *Morph*, what both screens show (the time, a ring,
-the cover, a game's logo) flies to its new place and size, even from one panel to the other.
-*Cascade* lets the new screen's cards rise in one after another, a *Comet* flies across with a
-glowing tail, and a *Portal* opens onto the new screen. With more than one panel, slides, wipes
-and the line of light run across all of them as over one screen.
+### Make it yours
 
-[The clip, on the website](https://syntensa.github.io/libre-panel/#transitions)
+<table>
+<tr>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/#conversation"><img src="docs/images/tile-in-conversation.png" width="100%" alt="Tube Radio, a theme an AI assistant made of a sentence: an amber dial for the processor and a lit scale with needles"></a><br>
+<b>Design in conversation</b><br>
+<sub>Tell your AI assistant what the panel should look like; it makes the theme.</sub></td>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/#start-screen"><img src="docs/images/tile-start-screen.png" width="100%" alt="The panel's boot logo: the Libre Panel mark and name"></a><br>
+<b>Start screen</b><br>
+<sub>The panel's own boot logo and standby clip, in Libre Panel's look.</sub></td>
+</tr>
+</table>
 
-### Notices
+<details>
+<summary><b>More on both</b>: which assistants, and which panels take a start screen</summary>
+<br>
 
-Turn the volume and it shows over every screen, in the look you pick: a *Bar* along the edge,
-*Levels* that rise, a *Ring* that fills or a *Large* number. A new track with its cover, a
-sensor past a limit you set, a controller plugged in (Windows) and your own scripts
-(`libre-panel notify "Render done"`) get short notices in the theme's colours.
-
-[The clip, on the website](https://syntensa.github.io/libre-panel/#notices)
-
-### Game mode
-
-Start a game and the screen closes to a line, the game's name lights up and **Arena** opens:
-the frame rate with every frame as measured, its 1% low, the frame time and who holds it back.
-The game comes from your launcher (Steam, Epic, GOG, Ubisoft Connect, the EA app, Battle.net,
-the Xbox app, Heroic, Lutris and more), its frame rate from PresentMon, RTSS or MangoHud. Any
-game can have [a theme of its own](docs/CONFIGURATION.md#a-theme-for-a-game).
-
-After a round, an optional **round report** compares it with your last ten: the lows, the
-longest frame, what held it back and how warm it got.
-
-[The clip, on the website](https://syntensa.github.io/libre-panel/#game)
-
-### Screens for music, weather and time
-
-**Encore** is for music, with the cover large and its colours behind the whole screen;
-**Nimbus** for the weather, with the next days and the moon; **Almanac** is a clock with the
-month, and **Almanac Analog** a face whose second hand glides. Encore takes over while a track
-plays and Almanac when you step away, or the screens take turns: five minutes this, ten minutes
-that, and round again.
-
-[The clip, on the website](https://syntensa.github.io/libre-panel/#screens)
-
-### What your AI tools are doing
-
-Claude Code and Codex on this PC: working, waiting for you or idle, with the tool at work, what
-today cost and how much of the plan's limits is used. On Lumen the AI card comes up by itself
-while one of them works; **Agents** gives them a screen of their own. Nothing leaves this PC
-([AI activity](docs/CONFIGURATION.md#ai-activity)).
-
-[The clip, on the website](https://syntensa.github.io/libre-panel/#ai)
-
-### Several panels at once
-
-Up to four panels, each with its own theme, on the same readings and in the same beat; the light
-of the v2 themes and the transitions run across them as over one screen. A panel beside Lumen
-gets **Lumen Companion**: every core, the temperatures with the fans turning, the drives and the
-processes, while Lumen leaves out what its companion shows. One picture can span all panels,
-**scenes** put a theme on every panel with one click, and when a sensor reaches its critical
-limit every panel's edge pulses red. A JONSBO ZC-360's three fan screens are three panels of
-their own ([more panels at once](docs/CONFIGURATION.md#more-panels-at-once)).
-
-[The clip, on the website](https://syntensa.github.io/libre-panel/#several)
-
-### The panel as a monitor
-
-The app's **Screen** puts a screen of the computer on a panel: one of your monitors, a part of
-one, a window, or a monitor of its own that the desktop extends to, where windows go as to any
-other. On Windows (with the open-source Virtual Display Driver, set up from the app) and on
-Linux with X11 and Wayland. A TURZX panel in video mode gets it straight as its video stream.
-
-[The clip, on the website](https://syntensa.github.io/libre-panel/#app)
-
-### A phone or tablet as a panel
-
-An old phone or a tablet shows Libre Panel's screens in its browser, full screen, lying or
-upright. *Settings → Panel → Phone or tablet as a panel* shows a code to scan; nothing is
-installed on it. The device draws the screens itself, so they glide there as on a panel in video
-mode while the PC only sends the readings. It is a panel like any other, with its own theme, the
-light and the messages. Off until you pair the first one
-([how](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel)).
-
-It is a **wireless monitor** too: *Screen* puts a monitor, a window or a second desktop on it and the
-*Player* a video, as a stream made for a short delay
-([how](docs/CONFIGURATION.md#the-phone-or-tablet-as-a-monitor)).
-
-[On the website](https://syntensa.github.io/libre-panel/#phones)
-
-### Design in conversation
-
-Tell the AI assistant you already use (Claude Code, Codex, Claude Desktop) what your panel should
-look like. It makes the theme, looks at the picture, corrects it and shows it on the panel; one
-click in *Start → Themes* sets it up. Libre Panel contains no AI and sends nothing itself
-([how](docs/THEMES.md#design-with-your-ai-assistant)).
-
-[On the website](https://syntensa.github.io/libre-panel/#conversation)
-
-### The Player
-
-Your videos, GIFs and pictures on a panel instead of its theme: drop them into the **Player**,
-click one, and the library plays from there, each frame at its moment. Pause, skip and seek
-while the app shows the panel's own picture, round and round or shuffled; the theme comes back
-when you stop.
-
-[The clip, on the website](https://syntensa.github.io/libre-panel/#app)
-
-### The panel's own start screen
-
-TURZX USB panels show a logo of their own when they are switched on and play a clip when the PC
-starts. Libre Panel draws both in the look you choose (its own, Aurora, Pulse, Circuit, Night,
-Levels or Dark) for your panel's size and gives you their files.
-
-**On the 9.2" and the 12.3" it puts them on the panel**, on a click in *Settings → Panel →
-Start screen*. The files are made for a room that is known to be there (at most 480,000 bytes
-on the 9.2", 650,000 on the 12.3"), the panel is asked what it holds before a file goes and
-again after, and nothing on it is deleted to make room. That is what 0.9.1 lacked: one 9.2"
-ran out of room for its start screen and has kept restarting since. Levels has more detail
-than fits that room finely and is not written. **The 8.8"** gets the 9.2"'s room; on **the
-family's other panels**, whose room is not known, it writes only where you agree to try it at
-your own risk, after a plain warning, and asks you to share how it went, so that the model can
-be written to for everyone. What is on a panel can always be asked, and a boot logo taken off
-again: the panel then shows its factory logo.
-
-[The clip, on the website](https://syntensa.github.io/libre-panel/#start-screen)
-
-### Every size, round and upright
-
-From the 0.96" stick to the 12.3" screen, every theme moves to every panel and lays itself out
-for it. The round panels get screens of their own, laid out for the circle, and a bar mounted
-upright gets every screen laid out anew, not turned on its side.
-
-[The clip, on the website](https://syntensa.github.io/libre-panel/#sizes)
-
+- **Design in conversation.** Tell the AI assistant you already use (Claude Code, Codex, Claude
+  Desktop) what your panel should look like. It makes the theme, looks at the picture, corrects it
+  and shows it on the panel; one click in *Start → Themes* sets it up. Libre Panel contains no AI
+  and sends nothing itself ([how](docs/THEMES.md#design-with-your-ai-assistant)).
+- **Start screen.** TURZX USB panels show a logo of their own when they are switched on and play a
+  clip when the PC starts. Libre Panel draws both in the look you choose (its own, Aurora, Pulse,
+  Circuit, Night, Levels or Dark) for your panel's size and gives you their files.
+- **On the 9.2" and the 12.3" it puts them on the panel**, on a click in *Settings → Panel → Start
+  screen*: made for a room that is known to be there (at most 480,000 bytes on the 9.2", 650,000 on
+  the 12.3"), the panel asked what it holds before and after, and nothing on it deleted to make
+  room. That is what 0.9.1 lacked: one 9.2" ran out of room and has kept restarting since. Levels
+  has more detail than fits that room finely and is not written.
+- **The 8.8"** gets the 9.2"'s room; on **the family's other panels**, whose room is not known, it
+  writes only where you agree to try it at your own risk, after a plain warning, and asks you to
+  share how it went. What is on a panel can always be asked, and a boot logo taken off again: the
+  panel then shows its factory logo.
 </details>
 
 ## The app
@@ -358,22 +296,25 @@ facets, acrylic or flat.</td>
 </tr>
 </table>
 
-- **Design**: drag building blocks onto the panel. A module fits itself to the room you give
-  it and shows more the larger it is; 35 of them, from every core to the ping, a timer, the
-  power the PC draws and your next appointment.
-- **Start** shows the panel at a glance (a click shows its picture large), the themes made for
-  it and the community's, the cards and the screens in turn; **Status** shows how it runs, and
-  with the memory on, the **history**:
+- **Design**: drag building blocks onto the panel. A module fits itself to the room you give it and
+  shows more the larger it is; 35 of them, from every core to the ping, a timer and your next
+  appointment.
+- **Start** shows the panel at a glance, the themes made for it and the community's, the cards and
+  the screens in turn; **Status** how it runs, and with the memory on, the **history**:
   temperatures, load and power over a day, a week or a month, and the games you played.
-- **Settings** writes `config.toml` for you, comments kept, and finds the names of your
-  processor, graphics card and memory by itself. **Keyboard shortcuts** pause the panel, turn
-  its brightness or open the app from any window.
+- **Settings** writes `config.toml` for you, comments kept, and finds the names of your processor,
+  graphics card and memory by itself. **Keyboard shortcuts** pause the panel, turn its brightness or
+  open the app from any window.
 - In a window of its own, in ten languages: English, German, French, Spanish, Italian, Polish,
   Portuguese (Brazil), Russian, Japanese and Simplified Chinese.
 
 ## Themes
 
 <p align="center"><img src="docs/images/gallery.png" width="100%" alt="Libre Panel's own themes on their panels: Lumen and Studio on 9.2-inch bars, then Slate (5 inch), Libre Default (3.5 inch), Orbit (round), Column (3.5 inch portrait) and Pico (0.96 inch)"></p>
+
+Every theme moves to any other panel and lays itself out for it. Themes are plain JSON with
+their pictures and fonts and cannot run code ([every built-in theme](docs/THEMES.md#every-built-in-theme),
+[the theme format](docs/THEMES.md)).
 
 <details>
 <summary><b>Every theme</b>, and what it is made for</summary>
@@ -399,32 +340,25 @@ facets, acrylic or flat.</td>
 
 </details>
 
-Every theme moves to any other panel and lays itself out for it. Themes are plain JSON with
-their pictures and fonts and cannot run code ([every built-in theme](docs/THEMES.md#every-built-in-theme),
-[the theme format](docs/THEMES.md)).
-
-### Community themes
-
-Themes other Libre Panel users made, one click away: *Start → Themes → Community themes* shows
-first the ones made for your panel, and **Install** puts one among yours; where a newer version
-is listed, **Update…** puts it in place of yours. *Share with everyone…* on your own theme's
-card saves it as one `.zip` and opens GitHub's form, filled in: a check draws its picture, and
-after a look it is in everyone's app. The app takes the list and the zips from this repository
-only, checks each against its SHA-256 before anything is unpacked, and tells GitHub nothing of
-you or your panel ([sharing, step by step](community/themes/README.md)).
-
 <details>
 <summary><b>All 35 modules</b>: the building blocks of your own themes</summary>
 <br>
 <p align="center"><img src="docs/images/module-catalog.png" width="100%" alt="Every module at two cells: ring, big number, history, bars, temperatures, CPU cores, drives, processes, network, network details, ping, battery, power use, UPS, game FPS, very large number; time, calendar, analog clock, world clock, countdown, timer, sun and moon, moon, weather, next days; music, volume, microphone, agenda, dashboard, AI activity, picture, system and title"></p>
 
-Hardware down to every core, drive and fan, the ping, the power the PC draws and what it
-costs, a UPS; clocks for any time zone, a countdown, a timer, sunrise, sunset and the moon
-(computed, no internet); what is playing, whether the microphone is muted, your calendars (any
-`.ics`), Home Assistant, MQTT and JSON values, what Claude Code and Codex do, a slideshow.
-Each module shows more the larger it is, steps aside when its readings are missing, and costs
-nothing while no theme shows it.
+Hardware down to every core, drive and fan, the power the PC draws and what it costs, a UPS;
+clocks for any time zone, sunrise, sunset and the moon (computed, no internet); what is playing,
+your calendars (any `.ics`), Home Assistant, MQTT and JSON values, a slideshow. A module steps aside
+when its readings are missing, and costs nothing while no theme shows it.
 </details>
+
+### Community themes
+
+*Start → Themes → Community themes* shows what other users made, first the ones for your panel;
+**Install** puts one among yours, and **Update…** a newer version in its place. *Share with
+everyone…* on your own theme's card opens GitHub's form, filled in: a check draws its picture, and
+after a look it is in everyone's app. The app takes the themes from this repository only, checks
+each against its SHA-256 before anything is unpacked, and tells GitHub nothing of you or your
+panel ([sharing, step by step](community/themes/README.md)).
 
 ## Supported panels
 
@@ -512,13 +446,18 @@ Linux.
 </tr>
 </table>
 
+**For an Android phone or tablet** as the panel, the app is the `.apk` among the same
+[files](https://github.com/syntensa/libre-panel/releases/latest) ([how](docs/ANDROID.md#installing-it)).
+It works without one, too: [in the device's browser](#new-in-10-your-phone-is-a-panel).
+
 ### First start
 
 1. **Close the vendor app.** It keeps the panel to itself.
-2. **Start Libre Panel** with the panel plugged in. The Windows downloads are not code-signed
-   yet: SmartScreen asks once (*More info → Run anyway*), and Microsoft Defender has taken one
-   for a trojan ([a false alarm, and how to be sure](#faq)). On Linux, *Start* offers to give your
-   user access to the panel ([what it does](docs/CONFIGURATION.md#linux-sensors-and-panel-access)).
+2. **Start Libre Panel** with the panel plugged in, or [with a phone](#new-in-10-your-phone-is-a-panel).
+   The Windows downloads are not code-signed yet: SmartScreen asks once (*More info → Run
+   anyway*), and Microsoft Defender has taken one for a trojan ([a false alarm, and how to be
+   sure](#faq)). On Linux, *Start* offers to give your user access to the panel
+   ([what it does](docs/CONFIGURATION.md#linux-sensors-and-panel-access)).
 3. **Pick a look.** *Start* asks "How should it look?" with the themes made for the panel it
    found: Lumen on the bars (such as the 8.8" and 9.2") and the round 480×480 panels, Libre
    Default on the others.
@@ -532,11 +471,10 @@ The app opens in a window of its own (WebView2 on Windows, WebKitGTK on Linux, e
 ### Everything comes with it
 
 Sensors, fans, graphics card, game frame rates (Windows) and the video mode need no other
-program, and nothing else is to be downloaded. The downloads carry what the features run, in a
-`tools` folder next to the program: ffmpeg for videos, the Player, the screen on the panel and
-the standby clip, and on Windows PresentMon for game frame rates and the installer of the PawnIO
-driver. One setup step does the rest and asks once: for administrator rights on Windows, for
-your password on Linux. Libre Panel itself runs without administrator rights.
+program: the downloads carry what the features run, ffmpeg, and on Windows PresentMon and the
+installer of the PawnIO driver. One setup step does the rest and asks once, for administrator
+rights on Windows, for your password on Linux. Libre Panel itself runs without administrator
+rights.
 
 <details>
 <summary><b>What each download sets up, and why</b></summary>
@@ -552,26 +490,24 @@ your password on Linux. Libre Panel itself runs without administrator rights.
 | **The panel's USB access** | nothing to do | nothing to do | the same card writes the udev rule |
 | **Settings** | in your own folder | in the folder `data` beside the program: it moves with it | in your own folder |
 
-- **One question.** Windows asks for administrator rights once, for the setup or for *Unlock
-  all sensors*; on Linux your system asks for your password once. *Install for me only* is
-  still possible: the setup then installs without those rights and leaves the system parts to
-  *Unlock all sensors*. The readings arrive within a few seconds; game frame rates count from
-  your next sign-in, when Windows applies the group.
-- **Read only.** The sensor service only reads: it sets no fan and changes no setting of the
-  hardware. People signed in at the PC can read its values; network logons and other computers
-  are refused ([how it is built](docs/BACKGROUND.md#the-sensor-service)). *Remove* in
-  *Settings → Sensors*, the uninstaller and, on Linux, *Remove again* take it all out. Every
-  release build installs the Windows setup on a Windows test machine, checks that the service
-  runs and that Libre Panel reads through it, and uninstalls it again; the AppImage's setup is
-  run as a dry run in the bare environment `pkexec` makes.
+- **One question.** *Install for me only* is still possible: the setup then installs without
+  administrator rights and leaves the system parts to *Unlock all sensors*. The readings arrive
+  within a few seconds; game frame rates count from your next sign-in, when Windows applies the
+  group.
+- **Read only.** The sensor service sets no fan and changes no setting of the hardware. People
+  signed in at the PC can read its values; network logons and other computers are refused
+  ([how it is built](docs/BACKGROUND.md#the-sensor-service)). *Remove* in *Settings → Sensors*, the
+  uninstaller and, on Linux, *Remove again* take it all out. Every release build installs the
+  Windows setup on a test machine, checks that Libre Panel reads through the service, and
+  uninstalls it again; the AppImage's setup is run as a dry run in the bare environment `pkexec`
+  makes.
 - **Video mode** needs no ffmpeg: Libre Panel's engine encodes it. It turns itself on on the
   9.2" and the 12.3" once the panel's standby clip is named; *Start* asks for the name once
   ([what it needs](#faq)).
 - **The programs** are the files their projects publish, unchanged, each checked against a
-  SHA-256 when the download is built. ffmpeg is GPL-3.0, PresentMon MIT, PawnIO's driver
-  GPL-2.0-or-later with an exception
-  ([which programs](docs/CONFIGURATION.md#programs-that-come-with-the-downloads); their
-  licences and sources are in [NOTICE.md](NOTICE.md)).
+  SHA-256 when the download is built
+  ([which programs](docs/CONFIGURATION.md#programs-that-come-with-the-downloads); their licences and
+  sources are in [NOTICE.md](NOTICE.md)).
 </details>
 
 ### With Python
@@ -650,14 +586,48 @@ every start.
   numbers or personal paths into its report.
 </details>
 
-## Rewritten in Rust
+## The way to 1.0
+
+<p><img src="docs/images/one.png" width="100%" alt="1.0, drawn as light in milled grooves, the nought a ring that has just come round. Under it a line with a point of light for every day that brought a new version, from 0.1.0 on 2026-10-01 to 1.0 on 2026-12-24"></p>
+
+It took twelve weeks and 48 versions; each day that brought one is a point on the line. Before all of
+them there was SPUR II, a private dashboard for one 9.2" panel on one PC, which proved the panel's
+USB protocol and its video mode on real hardware. Its ideas (light in milled grooves, the cards, the
+band, the tube) are now Libre Panel's own, for every panel and every PC
+([what came from it](docs/SPUR2_MIGRATION.md)).
+
+**Thank you** to everyone who tried it on a panel of their own and wrote how it went. That a model is
+*verified* in the table of panels is mostly the work of its owner, who ran the panel test, recorded
+how the maker's program talks to the panel, or tried a fix and said that it was not one yet.
+
+<details>
+<summary><b>Step by step</b>, from 0.1.0 on</summary>
+<br>
+
+| Version | Day in 2026 | What it brought |
+|---|---|---|
+| **0.1.0** | 1 October | the first: the TURZX USB panels, an editor and five themes |
+| **0.2 to 0.4** | 7 and 8 October | the serial panels, and modules that snap onto a grid |
+| **0.5** | 12 October | Lumen, values as light in milled grooves, and an app of its own |
+| **0.7** | 22 October | up to four panels at once |
+| **0.9** | 14 November | [written anew in Rust](#rewritten-in-rust) |
+| **0.9.5** | 24 November | one light, and transitions, across all panels |
+| **1.0** | 24 December | [your phone is a panel](#new-in-10-your-phone-is-a-panel) |
+
+</details>
+
+### Rewritten in Rust
 
 > *"Just rewrite it in Rust!"* — the internet's oldest joke. Well, we're not joking: since 0.9,
 > **Libre Panel is written in Rust**.
 
-The drawing, the drivers of all 61 panel models, the sensors, the services, the app's server,
-its window and tray: some 200,000 lines of Rust. Your panel shows the same pictures, pixel for
-pixel; your PC does a lot less for them. Settings and themes carry over as they are.
+The drawing, the drivers of all 61 panel models, the sensors, the services, the app's server, its
+window and tray: some 200,000 lines of Rust. The panel shows the same pictures, pixel for pixel; the
+PC needs up to 38&nbsp;% less processor for them, and about a third less memory.
+
+<details>
+<summary><b>Measured</b>, on the 12.3" at 25 frames a second</summary>
+<br>
 
 | 12.3", 25 fps | 0.8.0 | 0.9.0 | Saved |
 |---|---|---|---|
@@ -665,14 +635,14 @@ pixel; your PC does a lot less for them. Settings and themes carry over as they 
 | Arena | 37–38 % CPU, 147–150 MB | **30–33 % CPU, 99 MB** | 17 % CPU, 34 % RAM |
 | Encore | 12 % CPU, 134 MB | **7 % CPU, 92–94 MB** | 38 % CPU, 31 % RAM |
 
-<sub>Libre Panel's app and engine together, through the engine to the panel: processor in % of
-one core, private memory; the demo's readings, a minute each, in turn on the same Linux machine.
-The first picture is on the panel 0.4 to 1.0 s after the start, instead of 0.7 to 2.0 s.</sub>
+Libre Panel's app and engine together, through the engine to the panel: processor in % of one core,
+private memory; the demo's readings, a minute each, in turn on the same Linux machine. The first
+picture is on the panel 0.4 to 1.0 s after the start, instead of 0.7 to 2.0 s.
 
-**Proven, not promised.** Up to 0.9.4 the Python app was the reference, and each built-in
-theme, still and moving, matched it pixel for pixel ([all of 0.9.0](CHANGELOG.md)). Since then
-the comparison tests hold every change to the recorded answers, which change only where a
-change is meant to be seen.
+Up to 0.9.4 the Python app was the reference, and each built-in theme, still and moving, matched it
+pixel for pixel. Since then the comparison tests hold every change to the recorded answers, which
+change only where a change is meant to be seen.
+</details>
 
 ## FAQ
 
@@ -680,84 +650,85 @@ change is meant to be seen.
 <summary><b>Which panel do I have?</b></summary>
 <br>
 
-The product name and the back label usually say it. Plugged in, `libre-panel devices` lists
-what it sees: a TURZX USB panel shows up with the USB id `1cbe:…` and its size, the others
-as a virtual COM port (`COM3`, `/dev/ttyACM0`). *Start* in the app names the panel it found;
-*Another panel* lets you choose. When in doubt, `libre-panel doctor` asks and checks. The
-[hardware list](docs/HARDWARE.md) has every model. Yours is not found? *Status → Diagnose → My
-panel is not found* (or `libre-panel devices --report`) says what the project needs to know
-[to add it](docs/HARDWARE.md#my-panel-is-not-in-the-list). Even better:
-[a USB capture of its maker's program](https://syntensa.github.io/libre-panel/capture/), read in
-your browser.
+The product name and the back label usually say it. Plugged in, `libre-panel devices` lists what it
+sees: a TURZX USB panel by the USB id `1cbe:…` and its size, the others as a virtual COM port
+(`COM3`, `/dev/ttyACM0`). *Start* names the panel it found, and *Another panel* lets you choose; when
+in doubt, `libre-panel doctor` asks and checks. The [hardware list](docs/HARDWARE.md) has every
+model.
+
+Yours is not found? *Status → Diagnose → My panel is not found* (or `libre-panel devices --report`)
+says what the project needs to know [to add it](docs/HARDWARE.md#my-panel-is-not-in-the-list). Even
+better: [a USB capture of its maker's program](https://syntensa.github.io/libre-panel/capture/), read
+in your browser.
+</details>
+
+<details>
+<summary><b>My phone does not reach the PC. What now?</b></summary>
+<br>
+
+Both must be in the same network: a guest Wi-Fi often keeps devices from one another, and a phone
+with mobile data on may look for the PC out there. A firewall must let the port in; Windows asks
+for it the first time. When the PC's address has changed, *Connect again* beside the device gives
+it a new code, and its theme and settings stay. The guide has every case, and how the screen stays
+on ([guide](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel)). The device only shows: it takes no
+touch and has no sound.
 </details>
 
 <details>
 <summary><b>Why do the CPU temperature and power show "--" on Windows?</b></summary>
 <br>
 
-The Windows downloads carry LibreHardwareMonitor's library, and Libre Panel's **sensor
-service** reads the hardware with it, with no other program: the graphics card and its
-fans, and what needs **administrator rights** and the **PawnIO** driver, the processor's
-temperature, power and clock, the RAM's and the drives' temperatures and the mainboard's
-fans. The service has the rights, the downloads carry the driver's installer, and the setup
-installs the two (the checked boxes *Sensor service* and *PawnIO driver*), so after the
-setup nothing is left to do. You see "--" there only where that part was not set up: after
-*Install for me only*, or with the portable zip. *Unlock all sensors* on
-Start, or in *Settings → Sensors*, sets it up with one question of Windows, and Libre Panel
-itself goes on without administrator rights
-([how it is kept safe](docs/BACKGROUND.md#the-sensor-service)). *Settings → Sensors* says
-whether the service runs. A pip install carries the service and PawnIO's installer too: set both
-up once with `libre-panel system-setup --service --pawnio` in a terminal opened as
-administrator, or use a LibreHardwareMonitor that you run yourself with its web server
-([details](docs/CONFIGURATION.md#windows-sensors-gpu-power-fans)).
+The processor's temperature, power and clock, the temperatures of the RAM and the drives and the
+mainboard's fans need administrator rights and the **PawnIO** driver. Libre Panel's **sensor
+service** has them, so that Libre Panel itself does not need them
+([how it is kept safe](docs/BACKGROUND.md#the-sensor-service)); it reads with LibreHardwareMonitor's
+library, which the downloads carry. "--" is there only where that part was not set up: after
+*Install for me only*, or with the portable zip. *Unlock all sensors* on Start, or in *Settings →
+Sensors*, sets it up with one question of Windows. With pip: `libre-panel system-setup --service
+--pawnio` in a terminal opened as administrator, or a LibreHardwareMonitor that you run yourself with
+its web server ([details](docs/CONFIGURATION.md#windows-sensors-gpu-power-fans)).
 </details>
 
 <details>
 <summary><b>Why are the fans or the CPU power missing on Linux?</b></summary>
 <br>
 
-Most sensors need no rights on Linux (processor, graphics card, NVMe drives, memory). Three
-things do: the **panel's USB permission**, the **driver for the chip that reads the mainboard's
-fans** (the kernel has it, but nobody loads it), and, only if you want it, the **processor's
-power** (the kernel has kept those counters from everyone but root since 2020). *Start* shows a
-card when one of them is missing, *Settings → Sensors* always has it: one click, your system
-asks for the password once, and the card says exactly what is changed. In a terminal:
-`libre-panel system-setup --linux` (add `--rapl` for the power, `--remove` to undo it all).
-A board whose fan chip the kernel has no driver for (some MSI and Gigabyte boards) needs one
-from outside the kernel, which Libre Panel does not install. More:
-[Linux sensors and panel access](docs/CONFIGURATION.md#linux-sensors-and-panel-access).
+Three things need rights: the **panel's USB permission**, the **driver for the chip that reads the
+mainboard's fans** (the kernel has it, but nobody loads it), and, only if you want it, the
+**processor's power** (the kernel has kept those counters from everyone but root since 2020).
+*Start* shows a card when one of them is missing, *Settings → Sensors* always has it: one click, your
+system asks for the password once, and the card says exactly what is changed. In a terminal:
+`libre-panel system-setup --linux` (add `--rapl` for the power, `--remove` to undo it all). A board
+whose fan chip the kernel has no driver for (some MSI and Gigabyte boards) needs one from outside
+the kernel, which Libre Panel does not install
+([more](docs/CONFIGURATION.md#linux-sensors-and-panel-access)).
 </details>
 
 <details>
 <summary><b>How do I get the smooth video mode? Do I need ffmpeg?</b></summary>
 <br>
 
-Video mode is for the TURZX USB panels, which have a video decoder. It needs no
-[ffmpeg](https://ffmpeg.org): Libre Panel's engine encodes it, so you only name the panel's
-standby clip, as the vendor app shows it, in *Settings → Panel*. On the 9.2" and the 12.3" it
-then turns itself on; on the other TURZX USB panels set it to *on* to try it. ffmpeg is for
-videos in themes, the Player, the screen on the panel and the standby clip; the downloads carry
-it, and with a pip install you install it yourself (Windows: `winget install ffmpeg`; Linux:
-your distribution's package) or name it in the same place. Video mode saves nothing on the
-panel: the one thing Libre Panel ever stores there is a start screen, on your click
-([more](docs/CONFIGURATION.md#the-panels-start-screen)). The
-serial panels get still frames, with only the changed parts sent
-([details](docs/CONFIGURATION.md#video)).
+Video mode is for the TURZX USB panels, which have a video decoder. Name the panel's standby clip, as
+the vendor app shows it, in *Settings → Panel*: on the 9.2" and the 12.3" it then turns itself on; on
+the other TURZX USB panels set it to *on* to try it. It saves nothing on the panel. The serial panels
+get still frames, with only the changed parts sent ([details](docs/CONFIGURATION.md#video)).
+
+It needs no [ffmpeg](https://ffmpeg.org): that is for videos in themes, the Player, the screen on the
+panel and the standby clip. The downloads carry it; with a pip install you install it yourself
+(Windows: `winget install ffmpeg`; Linux: your distribution's package) or name it in the same place.
 </details>
 
 <details>
 <summary><b>Do I need LibreHardwareMonitor, FanControl or PresentMon?</b></summary>
 <br>
 
-No other program is needed: LibreHardwareMonitor and Intel's
-[PresentMon](https://github.com/GameTechDev/PresentMon) (Windows, MIT licence) are in the
-Windows downloads. The *Game frame rate* source is on by default on Windows and counts a
-game's frames while a theme shows them. PresentMon needs administrator rights or your
-account in the Windows group "Performance Log Users", which the setup's third box (or
-*Unlock all sensors*) arranges; it applies from your next sign-in
-([how](docs/CONFIGURATION.md#more-sensor-sources)). Where RivaTuner Statistics Server runs
-anyway, Libre Panel can take the frame rates from it instead. The cooling analysis reads
-FanControl's fan curves, if you use FanControl.
+No: LibreHardwareMonitor's library and Intel's
+[PresentMon](https://github.com/GameTechDev/PresentMon) are in the Windows downloads. PresentMon counts
+a game's frames while a theme shows them; it needs your account in the Windows group "Performance Log
+Users", which the setup's third box (or *Unlock all sensors*) arranges, from your next sign-in on
+([how](docs/CONFIGURATION.md#more-sensor-sources)). Where RivaTuner Statistics Server runs anyway, the
+frame rates can come from it instead. The cooling analysis reads FanControl's fan curves, if you use
+FanControl.
 </details>
 
 <details>
@@ -789,14 +760,13 @@ downloads is planned.
 <summary><b>Can it harm my panel?</b></summary>
 <br>
 
-Showing themes uses display commands only: pictures, brightness, video. Libre Panel never
-touches the firmware. The one thing it ever stores on a panel is a start screen, on a click,
-and that did harm once: a 9.2" has kept restarting since its start screen was written with
-0.9.1, which forced a file onto a panel that had no room left. Since 0.9.4 Libre Panel writes
-only files made for a room that is known to be there (on the 9.2" and the 12.3" their own,
-on the 8.8" the 9.2"'s; on other models only where you agree to try it), and checks every
-write before and after ([more](docs/CONFIGURATION.md#the-panels-start-screen)). Firmware updates stay the
-vendor app's job.
+Showing themes uses display commands only: pictures, brightness, video. Libre Panel never touches the
+firmware; updates of it stay the vendor app's job. The one thing it ever stores on a panel is a start
+screen, on a click, and that did harm once: a 9.2" has kept restarting since its start screen was
+written with 0.9.1, which forced a file onto a panel that had no room left. Since 0.9.4 Libre Panel
+writes only files made for a room that is known to be there, on other models only where you agree to
+try it, and checks every write before and after
+([more](docs/CONFIGURATION.md#the-panels-start-screen)).
 </details>
 
 <details>
@@ -829,13 +799,6 @@ The most valuable help right now is a **panel report**: `libre-panel doctor` on 
 file ([how](docs/CONFIGURATION.md#language)); code, drivers and plugins start at
 [CONTRIBUTING.md](CONTRIBUTING.md). Security issues go through a
 [private advisory](SECURITY.md).
-
-## Where it started
-
-Libre Panel grew out of SPUR II, a private dashboard for one 9.2" panel on one PC, which proved
-the panel's USB protocol and its video mode on real hardware. Its ideas (light in milled
-grooves, the cards, the band, the tube) are now Libre Panel's own, for every panel and every
-PC ([what came from it](docs/SPUR2_MIGRATION.md)).
 
 ## License and notices
 

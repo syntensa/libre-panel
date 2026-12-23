@@ -515,9 +515,9 @@ def test_an_app_that_offers_nothing_is_a_page_as_ever():
         assert "light 35" in heard(page, pc)[0]
 
 
-def test_the_way_into_the_app_is_offered_on_android_once_there_is_one():
+def test_the_way_into_the_app_is_offered_on_android():
     link = "#in-app"
-    with Pc() as pc, a_phone() as page:  # (there is none yet)
+    with Pc(constants={"APP_ID": ""}) as pc, a_phone() as page:  # (there is none)
         page.goto(f"{pc.url}#{pc.code}")
         page.wait_for_selector("#go:visible")
         expect(page.locator(link)).to_be_hidden()
@@ -525,9 +525,11 @@ def test_the_way_into_the_app_is_offered_on_android_once_there_is_one():
         with a_phone() as page:
             page.goto(f"{pc.url}#{pc.code}")
             expect(page.locator(link)).to_have_text("Open in the app")
+            about = "https%3A%2F%2Fsyntensa.github.io%2Flibre-panel%2F%23android-app"
             assert page.locator(link).get_attribute("href") == (
                 f"intent://pair?address=127.0.0.1%3A{pc.port}&code=ABCDEFGH"
-                "#Intent;scheme=librepanel;package=org.example.panel;end"
+                "#Intent;scheme=librepanel;package=org.example.panel;"
+                f"S.browser_fallback_url={about};end"  # (where there is no app)
             )
             page.locator("#go").tap()  # (paired in the browser: no longer)
             until(page, lambda: pc.visits)

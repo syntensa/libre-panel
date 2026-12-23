@@ -152,9 +152,6 @@ class Pc:
             return self.answer(handler, 404, b"{}")
         more = {"Content_Encoding": "gzip"} if path.suffix == ".gz" else {}
         data, status = path.read_bytes(), 200
-        for old, new in getattr(self, "changes", ()) if name == "video.js" else ():
-            assert data.count(old.encode()) == 1, old
-            data = data.replace(old.encode(), new.encode())
         for constant, value in self.constants.items() if name == "phone.js" else ():
             data, found = re.subn(
                 rf"^const {constant} = .*;$".encode(),
