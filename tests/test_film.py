@@ -17,32 +17,14 @@ from test_android_device import (  # noqa: F401
     shows,
 )  # fmt: skip
 
-HELD = ("const HELD_BACK = 700;", "const HELD_BACK = 60000;")
-FED = "    if (video.paused) video.play().catch(() => {});\n"
-APPENDED = "      this.buffer.appendBuffer(joined(parts));\n"
+MISSED = "const MISSED = 100;"
 VARIANTS = {
-    "as it is": [],
-    "a picture lasts 1/30": [("const LASTS = TICKS / 60;", "const LASTS = TICKS / 30;")],
-    "a picture lasts 1/10": [("const LASTS = TICKS / 60;", "const LASTS = TICKS / 10;")],
-    "to the end at once": [(FED, FED + """
-    { const end = video.buffered.length ? video.buffered.end(video.buffered.length - 1) : 0;
-      if (end - video.currentTime > 0.001) video.currentTime = end - 0.008; }
-""")],
-    "to the end after a while": [(FED, FED + """
-    clearTimeout(this.push);
-    this.push = setTimeout(() => {
-      const end = video.buffered.length ? video.buffered.end(video.buffered.length - 1) : 0;
-      if (!this.over && this.under.length) video.currentTime = end - 0.008; }, 80);
-""")],
-    "stopped and started": [(FED, FED + """
-    clearTimeout(this.push);
-    this.push = setTimeout(() => {
-      if (!this.over && this.under.length) { video.pause(); video.play().catch(() => {}); } }, 80);
-""")],
-    "not an overlay": [('    video.style.objectFit = "fill";\n',
-                        '    video.style.objectFit = "fill"; video.style.opacity = "0.999";\n')],
-    "faster": [(FED, FED + "    video.playbackRate = 4;\n")],
-}  # fmt: skip
+    "as it is now": [],
+    "looks after 60": [(MISSED, "const MISSED = 60;")],
+    "looks after 160": [(MISSED, "const MISSED = 160;")],
+    "begins with 1-30": [("const LASTS = TICKS / 60;", "const LASTS = TICKS / 30;")],
+    "as it is now, again": [],
+}
 
 SAMPLER = """(() => {
   globalThis.FILM = []; let before = "";
@@ -65,7 +47,7 @@ def test_film(fresh, name):  # noqa: F811
     recorded = phone_stream.pictures()
     last = len(recorded)
     with connected(stream=recorded) as pc:
-        pc.changes = [HELD, *VARIANTS[name]]
+        pc.changes = VARIANTS[name]
         pc.look(colour=(20, 60, 120))
         shows((20, 60, 120))
         with Inside() as page:
@@ -78,6 +60,10 @@ def test_film(fresh, name):  # noqa: F811
             time.sleep(0.05)
         began = pc.sent.get(1, 0)
         delays = {n: round((pc.seen[n] - pc.sent[n]) * 1000) for n in pc.seen}
+        some = sorted(delays[n] for n in delays if n > 1)
+        print("in the middle", some[len(some) // 2], "at most", some[-1], "over 200:",
+              sum(each > 200 for each in some), "whole", round((time.perf_counter() - began) * 1000))  # fmt: skip
+        print("asked for", pc.wishes)
         print("seen", len(pc.seen), "sent", len(pc.sent), "delays", delays)
         print("sent at", {n: round((t - began) * 1000) for n, t in pc.sent.items()})
         image = screen()
@@ -85,7 +71,7 @@ def test_film(fresh, name):  # noqa: F811
         print("on the screen", image.getpixel((w // 2, int(h * 0.8))),
               "colours by number % 3:", phone_stream.COLOURS)  # fmt: skip
         with Inside() as page:
-            for line in page("FILM.slice(0, 90)"):
+            for line in page("FILM.slice(0, 60)"):
                 print("  ", json.dumps(line))
         picture("film-" + name.replace(" ", "-").replace("/", "-"))
         pc.tell("video", on=False)

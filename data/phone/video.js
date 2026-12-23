@@ -443,6 +443,10 @@ const TICKS = 90000;
 /** How long a picture lasts in the film, in ticks: as long as a screen shows one. Shorter ones
  * are passed over where several come close together, and that way the last of them too. */
 const LASTS = TICKS / 60;
+/** The longest it gets where that is too short for the device (Pieces.missed), in ticks. */
+const LASTS_LONG = TICKS / 10;
+/** So long after it was given a picture the player has to show it, in milliseconds. */
+const MISSED = 100;
 
 /** Each picture as a piece of an MP4 file into a <video>.
  *
@@ -453,6 +457,11 @@ const LASTS = TICKS / 60;
  * It falls behind by a few pictures at most: the PC waits until they were seen. (Playing faster
  * to catch up made it hold back the last picture of all now and then; going to the end at once
  * would have it decode everything since the last keyframe.)
+ *
+ * On a slower device a picture's moment can be over before it is decoded: the player's clock goes
+ * on as soon as it has it, stops at the film's end, and the picture is passed over without having
+ * been shown (Android's emulators do so with every fourth). Then the player goes to that picture,
+ * and those after it last longer, so that it does not happen again: `missed`.
  *
  * A player lets go of what it has shown only as far as the last keyframe: asked for more, it
  * throws away all of the film, and what comes after it too. So the PC, told that this is a film
@@ -467,6 +476,7 @@ class Pieces extends Shows {
     this.waiting = [];
     this.under = [];
     this.time = 0;
+    this.lasts = LASTS;
     this.pieces = 0;
     this.old = 0; // (what is before this time of the film is not needed any more)
     const Source = globalThis.ManagedMediaSource || globalThis.MediaSource;
@@ -506,9 +516,9 @@ class Pieces extends Shows {
           parts.push(beginning(picture.size, sps, pps));
         }
         const nals = found.filter((unit) => kind(unit) !== SPS && kind(unit) !== PPS);
-        parts.push(piece(++this.pieces, this.time, LASTS, picture.key, nals));
+        parts.push(piece(++this.pieces, this.time, this.lasts, picture.key, nals));
         this.under.push({ picture, time: this.time / TICKS });
-        this.time += LASTS;
+        this.time += this.lasts;
       }
       this.waiting.length = 0;
       this.buffer.appendBuffer(joined(parts));
@@ -520,11 +530,27 @@ class Pieces extends Shows {
   fed() {
     if (this.over) return;
     const { element: video, buffer, old } = this;
+    clearTimeout(this.waits);
+    this.waits = setTimeout(() => this.missed(), MISSED);
     if (this.waiting.length) return this.feed();
     if (video.paused) video.play().catch(() => {});
     if (!old || video.currentTime <= old) return;
     this.old = 0;
     buffer.remove(0, old);
+  }
+
+  /** The newest picture is not on the screen, though the player had it for a while. */
+  missed() {
+    const { element: video, under } = this;
+    if (this.over || !under.length || document.hidden) return;
+    const { time } = under[under.length - 1];
+    // (its first picture is on its way, or it is going to one already; or it is still playing)
+    if (!this.last || video.seeking || video.currentTime < time) {
+      this.waits = setTimeout(() => this.missed(), MISSED);
+      return;
+    }
+    this.lasts = Math.min(this.lasts * 2, LASTS_LONG);
+    video.currentTime = time + 0.001;
   }
 
   /** Hears of the pictures the player has shown. (It does not say it of every one, but always
@@ -540,7 +566,7 @@ class Pieces extends Shows {
     } else {
       // (a film that waits at its end shows its last picture, and says a time before it)
       const each = () => {
-        if (video.readyState >= 2) this.at(video.currentTime + (1.5 * LASTS) / TICKS);
+        if (video.readyState >= 2) this.at(video.currentTime + (1.5 * this.lasts) / TICKS);
         if (!this.over) requestAnimationFrame(each);
       };
       requestAnimationFrame(each);
@@ -562,6 +588,7 @@ class Pieces extends Shows {
   close() {
     if (this.over) return;
     super.close();
+    clearTimeout(this.waits);
     this.element.removeAttribute("src");
     this.element.load();
     URL.revokeObjectURL(this.address);
