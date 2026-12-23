@@ -128,6 +128,9 @@ fn a_look_shows_once_its_files_are_here_and_the_picture_before_it_until_then() {
 
 #[test]
 fn a_slideshow_s_next_picture_is_asked_for_when_its_turn_comes() {
+    if no_letters() {
+        return; // (the demo's pictures have some)
+    }
     let slides = Slides::new();
     let mut pair = told_of(slides.renderer(), (640, 480));
     let mut phone = Stage::new(false);

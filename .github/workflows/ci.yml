@@ -336,7 +336,7 @@ jobs:
         if: ${{ !cancelled() }}
         shell: bash
         working-directory: rust
-        run: cargo test --release
+        run: cargo test --release --no-fail-fast
       # the website's live panel (rust/web, docs/WEBSITE.md): the renderer as it is now still
       # compiles for the browser. Checked, not linked: the program itself, with its FreeType,
       # is built by tools/web_panel.py for a release.

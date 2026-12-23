@@ -9,6 +9,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import re
 import shutil
 import socket
@@ -215,8 +216,11 @@ def test_the_relay_holds_nothing_of_a_stream_back(app, own_files):
             middle[name] = sorted(pictures)[20], sorted(words)[20]
             print(f"\n{name}: a picture {middle[name][0]:.2f} ms in the middle, "
                   f"{max(pictures):.2f} at most; its word {middle[name][1]:.2f}")  # fmt: skip
-        for straight, relayed in zip(*middle.values(), strict=True):
-            assert relayed - straight < 5
+        # (its times hold for Linux, which Android is: on Windows, where the app never runs, one
+        # step of the two takes a tick of the system's clock, 16 ms)
+        if os.name != "nt":
+            for straight, relayed in zip(*middle.values(), strict=True):
+                assert relayed - straight < 5
 
 
 @pytest.mark.parametrize("way", ["codecs", "pieces"])

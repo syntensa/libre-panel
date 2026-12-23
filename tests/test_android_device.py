@@ -96,7 +96,8 @@ def shows(colour, timeout=30.0):
     def there():
         image = screen()
         width, height = image.size
-        at = [(0.5, 0.5), (0.2, 0.4), (0.8, 0.7), (0.98, 0.97)]
+        # (not where its bar goes, a quarter to half of the way down: phone_program.js)
+        at = [(0.02, 0.2), (0.5, 0.55), (0.8, 0.7), (0.98, 0.97)]
         seen[:] = [image.getpixel((int(width * x), int(height * y))) for x, y in at]
         return all(near(each, colour) for each in seen)
 
@@ -105,16 +106,31 @@ def shows(colour, timeout=30.0):
 
 def lies(number):
     """How far the screen's colours are from those of picture ``number`` of the recorded stream
-    where phone_stream.py says what is where: the most of any."""
+    where phone_stream.py says what is where: the most of any, and whether an emulator's decoder
+    took them for BT.601's (as Android 16's does; a device's has to do as the stream says)."""
     image = screen()
     (width, height), (wide, high) = image.size, phone_stream.SIZE
     scale = min(width / wide, height / high)
     left, top = (width - wide * scale) / 2, (height - high * scale) / 2
-    off = 0
-    for (x, y), colour in phone_stream.places(number).items():
-        seen = image.getpixel((int(left + wide * scale * x), int(top + high * scale * y)))
-        off = max(off, *(abs(a - b) for a, b in zip(seen, colour, strict=True)))
-    return off
+    found = []
+    for as_601 in (False, True) if "emulator" in adb("get-serialno") else (False,):
+        off = 0
+        for (x, y), colour in phone_stream.places(number, as_601).items():
+            seen = image.getpixel((int(left + wide * scale * x), int(top + high * scale * y)))
+            off = max(off, *(abs(a - b) for a, b in zip(seen, colour, strict=True)))
+        found.append((off, as_601))
+    return min(found)
+
+
+def decoder_kept_out():
+    """Whether Android itself kept its video decoder from what it was given, as the emulator of
+    Android 17 does (its SELinux rules leave that decoder's queue out): no app's pictures come
+    through there."""
+    log = adb("logcat", "-d")
+    return "emulator" in adb("get-serialno") and bool(
+        re.search(r"avc: +denied .*scontext=u:r:mediacodec", log)
+        and "Failed to send buffer with BufferPool" in log
+    )
 
 
 def light(window):
@@ -493,19 +509,27 @@ def test_the_computers_own_pictures(fresh, way):
         pc.upto = 1
         pc.tell("video", on=True)
         until(lambda: 1 in pc.seen, said, 60)
-        until(lambda: lies(1) <= 24, lambda: f"off by {lies(1)}; {said()}")
+        until(lambda: lies(1)[0] <= 12, lambda: f"off by {lies(1)}; {said()}")
         picture(f"stream-{way}")
         pc.upto = last
-        until(lambda: last in pc.seen, said, 60)
+        tried = lambda: last in pc.seen or (pc.told() or {}).get("video") is False  # noqa: E731
+        until(tried, said, 60)
+        if last not in pc.seen and decoder_kept_out():
+            # no way is left, and the page said so: the PC sends single pictures
+            pc.tell("video", on=False)
+            shows((20, 60, 120))
+            pytest.skip("this emulator's Android keeps its own decoder from the pictures")
+        until(lambda: last in pc.seen, said, 1)
         # (what the page calls shown is on the screen: the last one, though nothing follows it)
-        until(lambda: lies(last) <= 24, lambda: f"off by {lies(last)}; {said()}")
+        until(lambda: lies(last)[0] <= 12, lambda: f"off by {lies(last)}; {said()}")
         delays = sorted((pc.seen[each] - pc.sent[each]) * 1000 for each in range(2, last + 1))
         shown = sorted(pc.took[each] for each in range(2, last + 1))
         print(f"\n{pc.wishes}\nfrom sent to the word that it was seen: {delays[last // 2]:.0f} ms "
               f"in the middle, {delays[0]:.0f} to {delays[-1]:.0f}; of that in the page: "
               f"{shown[last // 2]} ms in the middle, {shown[0]} to {shown[-1]}; "
               f"the first picture: {(pc.seen[1] - pc.sent[1]) * 1000:.0f} ms; "
-              f"colours off by {lies(last)} at most")  # fmt: skip
+              f"colours off by {lies(last)[0]} at most"
+              f"{', taken for BT.601' if lies(last)[1] else ''}")  # fmt: skip
         # one request, so no player failed; and by which way
         assert [each.get("way", "codecs") for each in pc.wishes] == [
             "codecs" if way == "codecs" else "file"
@@ -634,6 +658,9 @@ def test_the_screensaver_is_the_panel(fresh):
         shell("settings put secure screensaver_enabled 1")
         shell("settings put secure screensaver_activate_on_sleep 1")
         shell("dumpsys battery set ac 1")
+        if "emulator" in adb("get-serialno"):
+            # (it is dark in an emulator, and in the dark Android 17 shows a clock of its own)
+            adb("emu", "sensor", "set", "light", "300")
         shell("input keyevent HOME")
         until(lambda: pc.visits_over == len(pc.visits), "the app still talks to the PC")
         before, words = len(pc.visits), len(pc.asked)
@@ -656,7 +683,7 @@ def test_the_screensaver_is_the_panel(fresh):
             assert abs(light(ours) - 200 / 255 / 2) < 0.01
             # a touch ends it, and the PC hears so
             shell("input tap 300 900")
-            until(lambda: not near(screen().getpixel((300, 900)), (20, 60, 120)), "it stays")
+            until(lambda: not near(screen().getpixel((300, 1500)), (20, 60, 120)), "it stays")
             until(lambda: pc.visits_over == len(pc.visits), "it still talks to the PC")
             until(lambda: "mWakefulness=Awake" in shell("dumpsys power"), "it went to sleep")
         finally:

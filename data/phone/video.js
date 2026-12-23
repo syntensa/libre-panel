@@ -78,6 +78,7 @@ export async function open({ place, url, headers, shown, failed, watch }) {
       const { way, wish } = tries[at];
       try {
         const next = new way(place, drew, (why) => {
+          if (broke) return;
           console.warn(`the stream's player: ${why}`);
           broke = true;
           mine.abort();

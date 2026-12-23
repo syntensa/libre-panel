@@ -245,6 +245,9 @@ mod tests {
 
     #[test]
     fn every_theme_that_comes_with_the_app_keeps_well_within_them() {
+        if lp_text::freetype_version().is_err() {
+            return; // (the tests of the crates have none on Windows, and some themes measure texts)
+        }
         let themes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/themes");
         let mut seen = 0;
         for folder in std::fs::read_dir(themes).expect("the themes").flatten() {

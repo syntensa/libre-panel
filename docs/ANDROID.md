@@ -31,7 +31,7 @@ with made-up readings.
 *Back* on the panel opens the menu: another PC, the screensaver, the home screen, about the app.
 
 - **Screensaver.** The menu leads to Android's page for it: choose *Libre Panel*, and *While
-  charging* for when. A touch ends it.
+  charging* for when. A touch ends it. In a dark room Android 17 may show a clock of its own instead.
 - **Home screen.** The menu leads to Android's page for it. From then on the device shows the panel
   as soon as it has started; take its screen lock off, or it waits there. *No longer the home screen*
   in the same menu takes it back, and *Settings of this device* is there meanwhile.

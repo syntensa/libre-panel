@@ -36,10 +36,21 @@ def screen(number: int) -> Image.Image:
     return image
 
 
-def places(number: int) -> dict[tuple[float, float], tuple[int, int, int]]:
-    """Where to look on picture ``number``, in parts of its width and height: which colour."""
+def places(number: int, as_601: bool = False) -> dict[tuple[float, float], tuple[int, int, int]]:
+    """Where to look on picture ``number``, in parts of its width and height: which colour. With
+    ``as_601``: as a decoder shows it that takes every video's colours for BT.601's, whatever the
+    stream says (BT.709, as videos of this size are)."""
     above = {((n + 0.5) / 3, 0.1): colour for n, colour in enumerate(COLOURS)}
-    return {**above, (0.5, 0.8): COLOURS[number % 3], (0.03, 0.97): (30, 34, 46)}
+    all_of_it = {**above, (0.5, 0.8): COLOURS[number % 3], (0.03, 0.97): (30, 34, 46)}
+    return {at: taken_for_601(colour) if as_601 else colour for at, colour in all_of_it.items()}
+
+
+def taken_for_601(colour: tuple[int, int, int]) -> tuple[int, int, int]:
+    r, g, b = colour
+    y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    blue, red = (b - y) / 1.8556, (r - y) / 1.5748
+    shown = y + 1.402 * red, y - 0.344136 * blue - 0.714136 * red, y + 1.772 * blue
+    return tuple(min(255, max(0, round(each))) for each in shown)
 
 
 def pictures() -> list[tuple[int, tuple[int, int] | None, bytes]]:
