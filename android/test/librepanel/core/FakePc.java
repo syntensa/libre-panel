@@ -40,6 +40,7 @@ final class FakePc implements Closeable {
     final List<Asked> asked = Collections.synchronizedList(new ArrayList<>());
     /** every connection there was */
     final List<Socket> came = Collections.synchronizedList(new ArrayList<>());
+    private final List<Thread> talks = Collections.synchronizedList(new ArrayList<>());
     /** whether a connection is good for more than one request, where the other side wants that */
     volatile boolean stays = false;
     private final ServerSocket door;
@@ -66,8 +67,15 @@ final class FakePc implements Closeable {
             came.add(come);
             Thread thread = new Thread(() -> talk(come, answers), "fake");
             thread.setDaemon(true);
+            talks.add(thread);
             thread.start();
         }
+    }
+
+    /** Closes a connection, and is done when nobody reads from it any more. */
+    void hangsUp(int number) throws Exception {
+        came.get(number).close();
+        talks.get(number).join(5000);
     }
 
     private void talk(Socket come, Answers answers) {

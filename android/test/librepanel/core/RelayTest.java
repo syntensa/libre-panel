@@ -194,7 +194,7 @@ public class RelayTest {
             // (everything else has its own: an answer may go on for long)
             assertTrue(ask(pc("/file/x")).endsWith("{}"));
             assertEquals(2, pc.came.size());
-            pc.came.get(0).close();
+            pc.hangsUp(0);
             assertTrue(word("a").endsWith("{a}"));
             assertEquals(3, pc.came.size());
             assertEquals(22, pc.asked.size()); // (and none is said twice)

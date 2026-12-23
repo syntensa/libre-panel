@@ -6,6 +6,8 @@ android/build.py test``. The app itself, in an emulator: test_android_device.py.
 from __future__ import annotations
 
 import contextlib
+import hashlib
+import http.server
 import importlib.util
 import io
 import json
@@ -15,6 +17,7 @@ import shutil
 import socket
 import struct
 import subprocess
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -38,6 +41,44 @@ def build():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def test_a_tool_is_taken_from_where_it_is_to_be_had(tmp_path, monkeypatch):
+    """One place turns away, one has another file, the last hangs up once: the file meant comes
+    all the same, and no other is ever kept."""
+    asked = []
+
+    class Shop(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            if self.path == "/slow" and asked.count("/slow") == 1:
+                return  # (no answer at all)
+            self.send_response(429 if self.path == "/full" else 200)
+            self.end_headers()
+            self.wfile.write(b"another" if self.path == "/other" else b"the file meant")
+
+        def log_message(self, *_):
+            pass
+
+    monkeypatch.delenv("LIBRE_PANEL_ANDROID_TOOLS", raising=False)
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Shop) as shop:
+        threading.Thread(target=shop.serve_forever, daemon=True).start()
+        at = f"http://127.0.0.1:{shop.server_port}"
+        tools = build()
+        tools.AGAIN = (0, 0)
+        meant = hashlib.sha256(b"the file meant").hexdigest()
+        tools.DOWNLOADS = {
+            "a.jar": ([f"{at}/full", f"{at}/other", f"{at}/slow"], meant),
+            "b.jar": ([f"{at}/full", f"{at}/other"], meant),
+        }
+        assert tools.fetched("a.jar", tmp_path).read_bytes() == b"the file meant"
+        assert asked == ["/full", "/other", "/slow"] * 2
+        tools.fetched("a.jar", tmp_path)  # (there it is)
+        assert len(asked) == 6
+        with pytest.raises(tools.Failed, match="b.jar is not the file meant"):
+            tools.fetched("b.jar", tmp_path)
+        shop.shutdown()
+    assert [each.name for each in (tmp_path / "tools").iterdir()] == ["a.jar"]
 
 
 def java_is_there():

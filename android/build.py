@@ -24,12 +24,14 @@ from __future__ import annotations
 import argparse
 import functools
 import hashlib
+import http.client
 import os
 import re
 import shutil
 import struct
 import subprocess
 import sys
+import time
 import tomllib
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -53,17 +55,24 @@ ANDROID = "{http://schemas.android.com/apk/res/android}"
 LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
 KEY = "libre-panel"  # the key's name in its file
 
+# Maven Central, and Google's copy of it: it turns a runner away now and then (429)
+MAVEN = (
+    "https://repo1.maven.org/maven2/",
+    "https://maven-central.storage-download.googleapis.com/maven2/",
+)
+AGAIN = (0, 5, 20, 60)  # seconds before each round of asking them
+# where each file is found, and its SHA-256
 DOWNLOADS = {
     "junit-4.13.2.jar": (
-        "https://repo1.maven.org/maven2/junit/junit/4.13.2/junit-4.13.2.jar",
+        [f"{maven}junit/junit/4.13.2/junit-4.13.2.jar" for maven in MAVEN],
         "8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3",
     ),
     "hamcrest-core-1.3.jar": (
-        "https://repo1.maven.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar",
+        [f"{maven}org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar" for maven in MAVEN],
         "66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9",
     ),
     "bundletool-all-1.18.3.jar": (
-        "https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar",
+        ["https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar"],
         "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29",
     ),
 }
@@ -103,22 +112,40 @@ def run(
 
 
 def fetched(name: str, out: Path) -> Path:
-    """A file of DOWNLOADS, downloaded once; an error where it is not the one meant."""
-    url, sha256 = DOWNLOADS[name]
+    """A file of DOWNLOADS, downloaded once, from wherever it is to be had (each place is asked
+    again after a while); an error where none has the one meant."""
+    urls, sha256 = DOWNLOADS[name]
     kept = Path(os.environ.get("LIBRE_PANEL_ANDROID_TOOLS") or out / "tools")
     path = kept / name
-    if not path.is_file():
-        print(f"downloading {url}")
-        kept.mkdir(parents=True, exist_ok=True)
-        coming = path.with_suffix(".part")
-        with urllib.request.urlopen(url, timeout=120) as answer, open(coming, "wb") as file:
-            shutil.copyfileobj(answer, file)
-        coming.replace(path)
-    found = hashlib.sha256(path.read_bytes()).hexdigest()
-    if found != sha256:
-        path.unlink()
-        raise Failed(f"{name} is not the file meant: its SHA-256 is {found}, not {sha256}")
-    return path
+
+    def wrong(file: Path) -> str:
+        found = hashlib.sha256(file.read_bytes()).hexdigest()
+        if found == sha256:
+            return ""
+        file.unlink()
+        return f"{name} is not the file meant: its SHA-256 is {found}, not {sha256}"
+
+    if path.is_file() and not wrong(path):
+        return path
+    kept.mkdir(parents=True, exist_ok=True)
+    coming = path.with_suffix(".part")
+    why = ""
+    for pause in AGAIN:
+        time.sleep(pause)
+        for url in urls:
+            print(f"downloading {url}")
+            try:
+                with urllib.request.urlopen(url, timeout=120) as answer:
+                    coming.write_bytes(answer.read())
+            except (OSError, http.client.HTTPException) as error:
+                why = f"{url}: {error}"
+            else:
+                why = wrong(coming)
+                if not why:
+                    coming.replace(path)
+                    return path
+            print(why)
+    raise Failed(why)
 
 
 class Sdk:
