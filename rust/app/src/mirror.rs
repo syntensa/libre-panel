@@ -163,7 +163,11 @@ fn wall() -> f64 {
 /// show: `source` on `panels` from now on, instead of their themes (and of the Player). The
 /// panel's own monitor (`virtual`) goes on the desktop first, `size` large, and off again
 /// with stop.
-pub fn show(source: Source, panels: &[i64], size: Option<(i64, i64)>) -> Result<(), MirrorError> {
+pub fn show(
+    source: Source,
+    panels: &[i64],
+    size: Result<(i64, i64), MirrorError>,
+) -> Result<(), MirrorError> {
     let mut chosen: Vec<i64> = panels.iter().copied().filter(|n| *n >= 1).collect();
     chosen.sort_unstable();
     chosen.dedup();
@@ -176,11 +180,7 @@ pub fn show(source: Source, panels: &[i64], size: Option<(i64, i64)>) -> Result<
         .is_some_and(|before| before.source.kind == "virtual");
     let own_monitor = source.kind == "virtual" && place != "wayland";
     if own_monitor {
-        let size = size.ok_or_else(|| {
-            let said = "the panel's size is not known: choose its model in Settings";
-            MirrorError(lp_i18n::t(said))
-        })?;
-        extend::attach(size, place).map_err(|extend::ExtendError(why)| MirrorError(why))?;
+        extend::attach(size?, place).map_err(|extend::ExtendError(why)| MirrorError(why))?;
     } else if before_virtual {
         extend::detach(place);
     }

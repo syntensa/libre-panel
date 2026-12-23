@@ -2573,19 +2573,39 @@ fn load_sampler(state: &State) -> Arc<crate::load::Sampler> {
     sampler
 }
 
+/// config.toml as panel `number` has it (1 the first, then `[[panels]]`); None for one that
+/// is not there or off.
+fn config_of(state: &State, number: i64) -> Option<lp_config::Config> {
+    let config = lp_config::load_config(&state.config_file, lp_config::platform()).ok()?;
+    if number <= 1 {
+        return Some(config);
+    }
+    let index = usize::try_from(number - 2).ok()?;
+    if !config.panels.get(index)?.on {
+        return None;
+    }
+    config.for_panel(index)
+}
+
+/// How large a monitor of the panel's own is on the desktop: the frame its themes are drawn
+/// in; a phone's or tablet's as many pixels as its screen has, as it is held now. Err: why
+/// that is not known.
+fn monitor_frame(state: &State, number: i64) -> Result<(i64, i64), String> {
+    let device = config_of(state, number).map(|config| config.device);
+    if let Some(device) = device.filter(lp_config::DeviceConfig::is_phone) {
+        let screen = crate::phone_line::line(&device.phone).here();
+        return screen
+            .and_then(crate::phone_panel::monitor_size)
+            .ok_or_else(|| crate::phone_panel::waits(&device.phone));
+    }
+    let said = "the panel's size is not known: choose its model in Settings";
+    panel_frame(state, number).ok_or_else(|| lp_i18n::t(said))
+}
+
 /// _panel_frame: the size of panel `number`'s frames (1 the first), as config.toml and the
 /// panel say; None where its model is not known.
 fn panel_frame(state: &State, number: i64) -> Option<(i64, i64)> {
-    let config = lp_config::load_config(&state.config_file, lp_config::platform()).ok()?;
-    let config = if number <= 1 {
-        config
-    } else {
-        let index = usize::try_from(number - 2).ok()?;
-        if index >= config.panels.len() || !config.panels[index].on {
-            return None;
-        }
-        config.for_panel(index)?
-    };
+    let config = config_of(state, number)?;
     let phone = config.device.is_phone();
     let told = if number <= 1 || phone {
         // (a phone says what it is whichever panel it is)
@@ -2608,16 +2628,14 @@ fn panel_frame(state: &State, number: i64) -> Option<(i64, i64)> {
 }
 
 /// `GET /api/mirror`: what a panel can show as a monitor here (the monitors; with
-/// `?windows=1` the windows too), what it shows now, the panels, and whether the running app
-/// is there to show it.
+/// `?windows=1` the windows too), what it shows now, the panels, whether the running app is
+/// there to show it, and what a monitor of a panel's own needs (panel 1's, or `&panel=2`).
 fn mirror_state(state: &State, exchange: &mut Exchange, query: &str) {
     let place = crate::capture::platform();
     let asked = crate::http::parse_qs(query);
-    let listed = asked
-        .get("windows")
-        .and_then(|values| values.first())
-        .is_some_and(|value| value == "1");
-    let size = panel_frame(state, 1);
+    let listed = crate::http::first(&asked, "windows") == "1";
+    let number = crate::http::first(&asked, "panel").parse().unwrap_or(1);
+    let size = monitor_frame(state, number).ok();
     let mut told = Dict::default();
     told.insert(
         "available".into(),
@@ -2660,13 +2678,18 @@ fn mirror_state(state: &State, exchange: &mut Exchange, query: &str) {
 
 /// `POST /api/mirror`: `{"action": "show", "source": {...}, "panels": [1]}` shows it on those
 /// panels as a monitor; `{"action": "stop"}` the themes again; `{"action": "setup"}` the
-/// panel's own monitor (Windows: the driver, its size). The answer is `GET /api/mirror`'s.
+/// panel's own monitor (Windows: the driver, its size), `"panel": 2` another's than the
+/// first's. The answer is `GET /api/mirror`'s for that panel.
 fn mirror_action(state: &State, exchange: &mut Exchange) {
     let Some(payload) = exchange.read_json(MAX_JSON) else {
         return;
     };
     let Value::Dict(payload) = payload else {
         return exchange.error("expected {\"action\": ...}", 400, "");
+    };
+    let mut number = match payload.get("panel") {
+        Some(Value::Int(n)) => i64::try_from(n).unwrap_or(1),
+        _ => 1,
     };
     match payload.get("action").and_then(Value::as_str) {
         Some("show") => {
@@ -2688,8 +2711,9 @@ fn mirror_action(state: &State, exchange: &mut Exchange) {
             let Some(panels) = panels else {
                 return exchange.error("panels: expected [1, ...]", 400, "");
             };
+            number = panels.iter().copied().min().unwrap_or(1);
             let shown = crate::mirror::source_of(payload.get("source")).and_then(|source| {
-                let size = panels.iter().min().and_then(|n| panel_frame(state, *n));
+                let size = monitor_frame(state, number).map_err(crate::mirror::MirrorError);
                 crate::mirror::show(source, &panels, size)
             });
             if let Err(crate::mirror::MirrorError(why)) = shown {
@@ -2697,17 +2721,13 @@ fn mirror_action(state: &State, exchange: &mut Exchange) {
             }
         }
         Some("stop") => crate::mirror::stop(),
-        Some("setup") => {
-            let Some(size) = panel_frame(state, 1) else {
-                let said =
-                    lp_i18n::t("the panel's size is not known: choose its model in Settings");
-                return exchange.error(&said, 400, "");
-            };
-            crate::extend::start_setup(size);
-        }
+        Some("setup") => match monitor_frame(state, number) {
+            Ok(size) => crate::extend::start_setup(size),
+            Err(why) => return exchange.error(&why, 400, ""),
+        },
         _ => return exchange.error("action: show, stop or setup", 400, ""),
     }
-    mirror_state(state, exchange, "");
+    mirror_state(state, exchange, &format!("panel={number}"));
 }
 
 /// a file for the Player, written as it comes

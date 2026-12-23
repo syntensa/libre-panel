@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import re
 import socket
 import time
@@ -30,6 +31,7 @@ from test_app_browser import (  # noqa: E402, F401
     settings_config,
     waits_for,
 )
+from test_rust_server import x11  # noqa: E402, F401
 
 UPRIGHT = {"width": 412, "height": 915}
 LYING = {"width": 915, "height": 412}
@@ -864,6 +866,39 @@ def test_the_phone_draws_the_panel_the_app_tells_it(isolated_home, adapters):
         until(phone, lambda: 40 < panel()[2] < 100, "not dimmed", 20)
         app._asked("api/settings", {"set": {"device.brightness": 0}})
         until(phone, lambda: panel()[1:] == (1, 0), "not dark", 20)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="an X11 desktop")
+def test_a_monitor_of_the_phones_own_has_as_many_pixels_as_its_screen(
+    isolated_home,
+    adapters,
+    x11,  # noqa: F811
+):
+    """The desktop extended to a phone: the monitor X11 gets is its screen's, not the smaller
+    frame its themes are drawn in; and without the phone there is none."""
+    with (
+        settings(isolated_home, allow=["/api/mirror"]) as (app, port, page),
+        a_phone(LYING, browser=page.context.browser) as phone,
+    ):
+        page.locator("#phones").get_by_role("button", name="Show the code").click()
+        phone.goto(f"http://127.0.0.1:{port}/#{code_of(page)}")
+        phone.locator("#go").tap()
+        until(phone, lambda: phone.locator("#panel").is_visible(), "no picture", 20)
+        assert app._asked("api/mirror")["size"] == [1830, 824]
+        assert app.state()["size"] == [1508, 680]
+        page.goto(re.sub(r"#.*", "#/screen", page.url))
+        page.locator("[data-mirror-source=virtual]").click()
+        x11.write_text("", encoding="utf-8")
+        page.locator("[data-mirror-start]").click()
+        expect(page.locator("[data-mirror-showing]")).to_be_visible()
+        calls = [line for line in x11.read_text("utf-8").splitlines() if "--setmonitor" in line]
+        assert len(calls) == 1 and re.search(r" 1830/\d+x824/\d+\+", calls[0]), calls
+        page.locator("[data-mirror]").get_by_role("button", name="The theme again").click()
+        expect(page.locator("[data-mirror-showing]")).to_have_count(0)
+        phone.goto("about:blank")
+        waits_for(page, lambda: not app._asked("api/phones")["phones"][0]["connected"], 20)
+        page.locator("[data-mirror-start]").click()
+        expect(page.locator(".toast.error")).to_contain_text("the phone is not connected")
 
 
 def test_what_may_keep_a_phone_away_is_said_when_none_comes(isolated_home, adapters):
