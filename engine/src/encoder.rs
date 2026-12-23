@@ -95,9 +95,11 @@ impl Encoder {
             height: s.height,
             fps: s.fps,
             kbit: s.kbit,
-            keyint: s.keyint,
+            // (x264's "infinite" of a stream watched from afar is no number for a card)
+            keyint: s.keyint.min(if s.live { 36_000 } else { u32::MAX }),
             profile: s.profile.clone(),
             full: s.full,
+            live: s.live,
             proven_only: self.proven_only,
         })
     }
@@ -169,6 +171,12 @@ impl Encoder {
         Ok(picture)
     }
 
+    /// x264 itself, where it encodes: for a stream that gives each picture its own quantizer
+    /// (live.rs). None: the card.
+    pub fn exact(&mut self) -> Option<&mut x264::Encoder> {
+        self.x264.as_mut()
+    }
+
     /// The bit rate's cap, changed in the running stream.
     pub fn rate(&mut self, kbit: u32) -> Result<(), String> {
         self.settings.kbit = kbit;
@@ -227,6 +235,7 @@ mod tests {
             profile: "high".into(),
             full: false,
             extra: String::new(),
+            live: false,
         };
         let mut plain = Encoder::open(&settings, Wanted::X264).unwrap();
         assert!(!plain.on_card());

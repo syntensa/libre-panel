@@ -120,6 +120,20 @@
 //!                     and its pixels, three bytes each, row by row; or 1, none: no frame of
 //!                     layers was composed, or one of Libre Panel's own frames, a picture made
 //!                     elsewhere or a new stream came since
+//! with a stream somebody watches (`encode --live`, live.rs), which takes kinds 1, 2 and 3 too:
+//! kind 29, programs:  a the frames the last of them gives, raw and of the stream's size, on
+//!                     its output: 0 I420 (BT.709 in limited range), + 1 a screen's pixels
+//!                     instead (blue, green, red, nothing: a byte each), + 2 a screen's, which
+//!                     is looked at less often while nothing changes on it; b the length of what follows: the
+//!                     programs whose pictures the stream shows from now on, each the input of
+//!                     the next (a screen's capture and what fits it), as arguments with a NUL
+//!                     after each and one more after each program; none (b 0): those there end
+//! kind 30, the next picture: a how many bytes it may have (it is made as finely as they
+//!                     allow), b 0: one picture is made for it, as soon as there is something
+//!                     to show: a frame that differs, blocks still coarser than they may be, or
+//!                     a keyframe asked for; b 1: at once, whether there is or not (a picture of
+//!                     what is there already brings out the one before it, where a player keeps
+//!                     the last back until the next)
 //! ```
 //!
 //! On its stdout, with a panel of its own (`panel`): the same head, then b bytes:
@@ -132,6 +146,12 @@
 //! kind 67, failed:    the video path stopped: a 1 the link or the panel's replies, 2 a hung
 //!                     decoder; why, as text
 //! kind 68, waiting:   a 1 while frames wait for the panel to take pictures, 0 when that ends
+//! with a stream somebody watches (`encode --live`): kind 67 with a 3 (the programs of the
+//! pictures ended, or did not start: why), and
+//! kind 69, a picture: a its number; when its frame came (u64, microseconds since 1970), how long
+//!                     it took from there (u32, microseconds), its quantizer (u8, 0: the card's),
+//!                     what it is (u8: 1 a keyframe, 2 nothing moved, finer than before), nothing
+//!                     (u16), then its H.264 (Annex B)
 //! ```
 
 use std::io::{self, Read, Write};
@@ -300,6 +320,20 @@ pub enum Record {
         y: i32,
         mark: Option<(Vec<u8>, usize, usize, i32, i32)>,
     },
+    /// The programs a watched stream's frames come from, each the input of the next.
+    Programs {
+        /// four bytes a pixel, not I420
+        whole: bool,
+        /// a screen, which may be looked at less often while nothing changes on it
+        screen: bool,
+        lines: Vec<Vec<String>>,
+    },
+    /// The next picture of a watched stream asked for, in at most so many bytes.
+    Next {
+        bytes: u32,
+        /// whether there is anything new or not
+        anyway: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -394,6 +428,8 @@ const MOST_LAYERS: usize = 1 << 16;
 const MOST_PARTS: usize = 64;
 /// The most pictures a layer laid from them keeps unused (a turning rotor's positions).
 const MOST_KEPT: usize = 1024;
+/// The longest command lines of a watched stream's programs (a path and a few filters each).
+const MOST_PROGRAMS: usize = 64 << 10;
 /// The head of a rotor (kind 23) and of its blades (kind 24), and a fan's ring (kind 25).
 const ROTOR_HEAD: usize = 32;
 const BLADES_HEAD: usize = 20;
@@ -1058,6 +1094,26 @@ pub fn read(input: &mut impl Read) -> io::Result<Option<Record>> {
             }
             Ok(Some(Record::Shown { id: a }))
         }
+        29 => {
+            if b as usize > MOST_PROGRAMS {
+                return Err(invalid("the pictures' programs too long"));
+            }
+            let text = bytes(input, b as usize, "the pictures' programs cut short")?;
+            let text = String::from_utf8(text).map_err(|_| invalid("the pictures' programs"))?;
+            let programs = text.split("\0\0").filter(|program| !program.is_empty());
+            Ok(Some(Record::Programs {
+                whole: a & 1 != 0,
+                screen: a & 2 != 0,
+                lines: programs
+                    .map(|program| program.trim_start_matches('\0').split('\0'))
+                    .map(|program| program.map(String::from).collect())
+                    .collect(),
+            }))
+        }
+        30 => Ok(Some(Record::Next {
+            bytes: a,
+            anyway: b == 1,
+        })),
         kind => Err(invalid(&format!("a record of kind {kind}"))),
     }
 }
@@ -1067,6 +1123,7 @@ pub const REPLY: u8 = 65;
 pub const COUNTS: u8 = 66;
 pub const FAILED: u8 = 67;
 pub const WAITING: u8 = 68;
+pub const MADE: u8 = 69;
 
 /// A record for Libre Panel: the head, then `data`.
 pub fn write(out: &mut impl Write, kind: u8, a: u32, data: &[&[u8]]) -> io::Result<()> {
@@ -1474,5 +1531,35 @@ mod tests {
             long.extend(n.to_le_bytes());
         }
         assert!(read(&mut long.as_slice()).is_err());
+    }
+
+    #[test]
+    fn a_watched_streams_programs_and_its_next_picture() {
+        let text = b"gst\0-q\0\0ffmpeg\0-i\0pipe:0\0\0";
+        let mut data = head(29, 3, text.len() as u32);
+        data.extend(text);
+        data.extend(head(29, 0, 0));
+        data.extend(head(30, 9000, 1));
+        data.extend(head(30, 7, 0));
+        let mut input = data.as_slice();
+        match read(&mut input).unwrap() {
+            Some(Record::Programs {
+                whole: true,
+                screen: true,
+                lines,
+            }) => assert_eq!(lines, [vec!["gst", "-q"], vec!["ffmpeg", "-i", "pipe:0"]]),
+            _ => panic!("not the programs"),
+        }
+        assert!(matches!(
+            read(&mut input).unwrap(),
+            Some(Record::Programs { whole: false, screen: false, lines }) if lines.is_empty()
+        ));
+        for wanted in [(9000, true), (7, false)] {
+            match read(&mut input).unwrap() {
+                Some(Record::Next { bytes, anyway }) => assert_eq!((bytes, anyway), wanted),
+                _ => panic!("not the next picture"),
+            }
+        }
+        assert!(read(&mut head(29, 0, 1 << 20).as_slice()).is_err());
     }
 }

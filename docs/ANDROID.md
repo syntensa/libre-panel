@@ -31,7 +31,7 @@ with made-up readings.
 *Back* on the panel opens the menu: another PC, the screensaver, the home screen, about the app.
 
 - **Screensaver.** The menu leads to Android's page for it: choose *Libre Panel*, and *While
-  charging* for when. A touch ends it.
+  charging* for when. A touch ends it. In a dark room Android 17 may show a clock of its own instead.
 - **Home screen.** The menu leads to Android's page for it. From then on the device shows the panel
   as soon as it has started; take its screen lock off, or it waits there. *No longer the home screen*
   in the same menu takes it back, and *Settings of this device* is there meanwhile.
@@ -66,6 +66,11 @@ WebView speaks to the app and to nobody else: its own network is 127.0.0.1 alone
 every other address is answered with 403 before it is asked, and each answer carries a policy that
 says so to the page as well.
 
+The computer's own pictures (`GET /video`) pass through it like everything else, each on its way as
+soon as it is there. The page says of nearly every one that it was shown (`POST /video`), and by that
+the PC knows when to send the next: these words go over one connection that stays, not each over a new
+one, which would take the way to the PC and back once more.
+
 Two other ways were weighed. The PC's address straight in the WebView gives no WebCodecs, needs
 unencrypted http allowed for every address, and loses the page's memory with each new address. An
 https origin of the app's own whose requests it answers itself (`shouldInterceptRequest`) gives
@@ -88,7 +93,7 @@ then after 2, 10 and every 30 minutes).
 |---|---|---|
 | the address typed | `POST /pair` with the code and the device's model | *Connect* |
 | the PC, and the neighbours when it is lost | `GET /here?phone=&ask=` | before the page opens; while the PC is lost |
-| the PC | what the page asks: `/`, `/phone/...`, `/live`, `/file/...`, `/video`, `POST /screen`, `POST /told` | while the panel is seen |
+| the PC | what the page asks: `/`, `/phone/...`, `/live`, `/file/...`, `/video`, `POST /video`, `POST /screen`, `POST /told` | while the panel is seen |
 | the network's name server | the PC's name, where one was typed instead of a number | *Connect*; while the PC is lost |
 
 *Website*, *Privacy* and *Update* open the browser or the store. All of this goes only to addresses
@@ -125,6 +130,11 @@ pytest tests/test_android_device.py   # on an emulator or a phone to try things 
 the store). Gradle's plugin would do the same, with some two hundred jars to check and a new version of
 it and of Gradle to follow each year. Two builds of one commit are the same, byte by byte, up to the
 signature.
+
+The computer's own pictures are tried with a recorded stream of the engine's
+(`tests/data/phone_stream.lpv`), so that an emulator needs no engine beside it. `python
+tests/phone_stream.py <libre-panel-engine>` records it anew, which it needs only where the stream's
+format changes (the head of `rust/app/src/phone_video.rs`).
 
 The workflow *Android* (`.github/workflows/android.yml`) does all this when the app, the page or the
 phones' server changed, and for a release: Android 9 (whose WebView is too old, which the app has to

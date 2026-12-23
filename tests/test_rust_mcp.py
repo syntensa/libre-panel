@@ -12,6 +12,7 @@ import io
 import json
 import os
 import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -745,7 +746,7 @@ def test_no_name_leads_out_of_the_themes_folder(client: Client, home: Path, tmp_
     for path in new:
         assert path.parts[:2] == ("home", "themes") and path.name == "theme.json"
         (folder,) = path.parts[2:-1]
-        assert folder.replace("-", "").isalnum() and folder not in ("con", "lumen", "own")
+        assert re.fullmatch(r"[a-z0-9_-]+", folder) and folder not in ("con", "lumen", "own")
 
 
 def png(width: int = 8, height: int = 8, colour: str = "red") -> bytes:
@@ -1254,7 +1255,9 @@ def test_with_the_highest_rights_nothing_of_the_person_s_is_run_or_followed(home
     file = folder / "claude_desktop_config.json"
     file.symlink_to(elsewhere)
     path = f"{programs}{os.pathsep}/usr/bin"
-    with editor(home, HOME=str(user), PATH=path, LP_TEST_RIGHTS="admin") as ask:
+    # (empty, as not set: GitHub's computers have one, which is not the test's to write in)
+    where = {"HOME": str(user), "XDG_CONFIG_HOME": ""}
+    with editor(home, **where, PATH=path, LP_TEST_RIGHTS="admin") as ask:
         told = json.loads(ask("GET", "/api/assistants")[1])
         assert told["claude"]["found"] is False and told["desktop"]["file"] == str(file)
         asked = {"program": "claude", "action": "add"}

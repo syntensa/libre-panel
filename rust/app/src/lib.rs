@@ -59,6 +59,7 @@ mod pages;
 mod panel_report;
 mod phone_line;
 mod phone_panel;
+mod phone_video;
 mod phones;
 mod photos;
 mod player;

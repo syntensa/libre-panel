@@ -425,6 +425,8 @@ pub struct Showing {
     pub kind: &'static str,
     pub fit: String,
     pub position: f64,
+    /// it stands still there
+    pub paused: bool,
     pub jump: u64,
     pub fps: Option<f64>,
 }
@@ -750,6 +752,7 @@ pub fn now(number: i64) -> Option<Showing> {
         kind: item.kind,
         fit: playback.fit.clone(),
         position: playback.position(at),
+        paused: playback.paused.is_some(),
         jump: playback.jump,
         fps: item.fps,
     })

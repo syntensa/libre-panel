@@ -18,7 +18,7 @@ const ASK = "ask"; // (wayland.py: the desktop's dialog asks which)
 
 async function load(windows = false) {
   try {
-    const data = await endpoints.mirror(windows);
+    const data = await endpoints.mirror(windows, firstOf(chosen(store.get().prefs)));
     const before = store.get().mirror;
     // the windows are listed when asked for; kept until asked again
     store.set({ mirror: { ...data, windows: data.windows ?? before?.windows ?? null } });
@@ -45,6 +45,9 @@ const chosen = (prefs) => ({
   cursor: prefs.mirrorCursor !== false,
   panels: Array.isArray(prefs.mirrorPanels) && prefs.mirrorPanels.length ? prefs.mirrorPanels : [1],
 });
+
+/** The panel whose size a monitor of its own has: the first of those it shows on. */
+const firstOf = (choice) => Math.min(...choice.panels);
 
 const sizeOf = (m) => `${m.width} × ${m.height}`;
 
@@ -108,7 +111,7 @@ export function MonitorSection() {
   };
   const setUp = async () => {
     setBusy(true);
-    await act({ action: "setup" });
+    await act({ action: "setup", panel: firstOf(choice) });
     setBusy(false);
   };
   const shownName = showing
@@ -180,10 +183,14 @@ export function MonitorSection() {
                 onClick=${() => {
                   const next = on ? choice.panels.filter((n) => n !== panel.number) : [...choice.panels, panel.number];
                   setPref("mirrorPanels", next.length ? next.sort((a, b) => a - b) : [panel.number]);
+                  load();
                 }}>${panel.number} · ${panel.name || t("Panel")}</button>`;
             })}
           </div>
         </div>`
+      : null}
+    ${panels.some((panel) => panel.phone && choice.panels.includes(panel.number))
+      ? html`<${Hint}>${t("The screen goes to the phone or tablet unencrypted: whoever can listen in on your network sees it. Use it in a network of your own only.")}<//>`
       : null}
     <div class="mirror-actions">
       ${showing

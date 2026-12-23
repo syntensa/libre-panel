@@ -35,11 +35,12 @@ use windows::Win32::Media::MediaFoundation::{
     IMFMediaBuffer, IMFMediaEventGenerator, IMFMediaType, IMFSample, IMFShutdown, IMFTransform,
     MEError, METransformHaveOutput, METransformNeedInput, MFMediaType_Video, MFNominalRange_0_255,
     MFNominalRange_16_235, MFT_FRIENDLY_NAME_Attribute, MFVideoFormat_H264, MFVideoFormat_NV12,
-    MFVideoInterlace_Progressive, MFVideoPrimaries_SMPTE170M, MFVideoTransFunc_709,
-    MFVideoTransferMatrix_BT601, MFSTARTUP_FULL, MFT_CATEGORY_VIDEO_ENCODER,
-    MFT_ENUM_FLAG_HARDWARE, MFT_ENUM_FLAG_SORTANDFILTER, MFT_MESSAGE_COMMAND_FLUSH,
-    MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, MFT_MESSAGE_NOTIFY_END_OF_STREAM,
-    MFT_MESSAGE_NOTIFY_END_STREAMING, MFT_MESSAGE_NOTIFY_START_OF_STREAM, MFT_OUTPUT_DATA_BUFFER,
+    MFVideoInterlace_Progressive, MFVideoPrimaries_BT709, MFVideoPrimaries_SMPTE170M,
+    MFVideoTransFunc_709, MFVideoTransferMatrix_BT601, MFVideoTransferMatrix_BT709, MFSTARTUP_FULL,
+    MFT_CATEGORY_VIDEO_ENCODER, MFT_ENUM_FLAG_HARDWARE, MFT_ENUM_FLAG_SORTANDFILTER,
+    MFT_MESSAGE_COMMAND_FLUSH, MFT_MESSAGE_NOTIFY_BEGIN_STREAMING,
+    MFT_MESSAGE_NOTIFY_END_OF_STREAM, MFT_MESSAGE_NOTIFY_END_STREAMING,
+    MFT_MESSAGE_NOTIFY_START_OF_STREAM, MFT_OUTPUT_DATA_BUFFER,
     MFT_OUTPUT_STREAM_CAN_PROVIDE_SAMPLES, MFT_OUTPUT_STREAM_PROVIDES_SAMPLES,
     MFT_REGISTER_TYPE_INFO, MF_EVENT_FLAG_NO_WAIT, MF_E_NO_EVENTS_AVAILABLE,
     MF_E_TRANSFORM_NEED_MORE_INPUT, MF_E_TRANSFORM_STREAM_CHANGE, MF_LOW_LATENCY,
@@ -54,7 +55,7 @@ use windows::Win32::System::LibraryLoader::{
 };
 use windows::Win32::System::Variant::{VARIANT, VT_BOOL, VT_UI4};
 
-use crate::h264::Headers;
+use crate::h264::{Headers, BT601, BT709};
 
 /// How long a frame's picture is waited for once it went in (a card takes a few milliseconds).
 const PICTURE_WAIT: Duration = Duration::from_millis(100);
@@ -72,6 +73,9 @@ pub struct Settings {
     /// "baseline", "main" or "high", as for x264
     pub profile: String,
     pub full: bool,
+    /// a stream somebody watches from afar (live.rs): BT.709, and its bits evened over a
+    /// fraction of a second, so that no picture is a second's worth on its way
+    pub live: bool,
     /// only an encoder that is proven with the panels (encoder.rs's `proven`): `--encoder auto`
     pub proven_only: bool,
 }
@@ -88,6 +92,7 @@ pub struct Encoder {
     width: usize,
     height: usize,
     fps: u32,
+    live: bool,
     /// frames it asked for that have not gone in yet
     wanted: u32,
     keyframe: bool,
@@ -284,11 +289,12 @@ impl Encoder {
                 width: s.width,
                 height: s.height,
                 fps: s.fps.max(1),
+                live: s.live,
                 wanted: 0,
                 keyframe: true,
                 provides: false,
                 pipelined: false,
-                headers: Headers::new(s.full),
+                headers: Headers::new(s.full, if s.live { BT709 } else { BT601 }),
                 pictures: VecDeque::new(),
                 started: false,
                 _platform: platform,
@@ -364,8 +370,12 @@ impl Encoder {
                 .map_err(failed("its profile"))?;
             // (said, for one that writes them; the SPS says them anyway: h264.rs)
             let _ = out.SetUINT32(&MF_MT_VIDEO_NOMINAL_RANGE, range.0 as u32);
-            let _ = out.SetUINT32(&MF_MT_YUV_MATRIX, MFVideoTransferMatrix_BT601.0 as u32);
-            let _ = out.SetUINT32(&MF_MT_VIDEO_PRIMARIES, MFVideoPrimaries_SMPTE170M.0 as u32);
+            let (matrix, primaries) = match s.live {
+                true => (MFVideoTransferMatrix_BT709, MFVideoPrimaries_BT709),
+                false => (MFVideoTransferMatrix_BT601, MFVideoPrimaries_SMPTE170M),
+            };
+            let _ = out.SetUINT32(&MF_MT_YUV_MATRIX, matrix.0 as u32);
+            let _ = out.SetUINT32(&MF_MT_VIDEO_PRIMARIES, primaries.0 as u32);
             let _ = out.SetUINT32(&MF_MT_TRANSFER_FUNCTION, MFVideoTransFunc_709.0 as u32);
             self.transform
                 .SetOutputType(0, &out, 0)
@@ -438,7 +448,9 @@ impl Encoder {
         );
         set(&CODECAPI_AVEncCommonMeanBitRate, variant_u32(bits));
         set(&CODECAPI_AVEncCommonMaxBitRate, variant_u32(bits));
-        set(&CODECAPI_AVEncCommonBufferSize, variant_u32(bits)); // (a second: x264's bufsize)
+        // (a second: x264's bufsize; a stream watched from afar: a sixth of one)
+        let bucket = if s.live { bits / 6 } else { bits };
+        set(&CODECAPI_AVEncCommonBufferSize, variant_u32(bucket));
         set(&CODECAPI_AVEncCommonQualityVsSpeed, variant_u32(0));
         if s.profile != "baseline" {
             set(&CODECAPI_AVEncH264CABACEnable, variant_true());
@@ -450,14 +462,16 @@ impl Encoder {
         let Some(codec) = &self.codec else {
             return Err("the card's encoder takes no bit rate in the running stream".into());
         };
-        let bits = variant_u32(kbit.saturating_mul(1000));
+        let bits = kbit.saturating_mul(1000);
+        let bucket = variant_u32(if self.live { bits / 6 } else { bits });
+        let bits = variant_u32(bits);
         // SAFETY: as in tune.
         unsafe {
             codec
                 .SetValue(&CODECAPI_AVEncCommonMeanBitRate, &bits)
                 .map_err(failed("its bit rate"))?;
             let _ = codec.SetValue(&CODECAPI_AVEncCommonMaxBitRate, &bits);
-            let _ = codec.SetValue(&CODECAPI_AVEncCommonBufferSize, &bits);
+            let _ = codec.SetValue(&CODECAPI_AVEncCommonBufferSize, &bucket);
         }
         Ok(())
     }

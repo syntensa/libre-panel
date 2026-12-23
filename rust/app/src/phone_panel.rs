@@ -263,6 +263,7 @@ pub enum Is {
 
 /// The display of a phone: its line, the frames its screen takes and the pictures sent to it.
 pub struct Phone {
+    id: String,
     pub line: Arc<Line>,
     screen: Screen,
     model: &'static PanelModel,
@@ -278,13 +279,14 @@ pub struct Phone {
 
 impl Phone {
     /// The phone at the end of `line`, where it is there.
-    pub fn open(line: Arc<Line>, quality: (i64, bool)) -> Option<Phone> {
+    pub fn open(id: &str, line: Arc<Line>, quality: (i64, bool)) -> Option<Phone> {
         let screen = line.here()?;
         let (model, size) = frames_of(screen)?;
         let monitor = monitor_size(screen)?;
         // (a loop's own: nothing of the one before it)
         line.tell(|state| state.clear());
         Some(Phone {
+            id: id.to_string(),
             line,
             screen,
             model,
@@ -294,6 +296,10 @@ impl Phone {
             sent: None,
             counters: Counters::default(),
         })
+    }
+
+    pub fn id(&self) -> &str {
+        &self.id
     }
 
     pub fn model(&self) -> &'static PanelModel {

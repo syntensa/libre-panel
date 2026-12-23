@@ -9,7 +9,11 @@
 //! `libre-panel-engine panel ...` does the same with a TURZX panel of its own (panel.rs): it
 //! sends Libre Panel's commands and its own pictures to the panel, each picture on its time.
 //!
-//! Either takes a frame also as the order of layers Libre Panel drew, each sent once: the
+//! `libre-panel-engine encode --live ...` is the encoder of a stream somebody watches from
+//! afar, a tablet as a monitor (live.rs): the frames of a program it starts (ffmpeg, which
+//! captures the screen), low delay before all, a picture whenever one is asked for.
+//!
+//! The first two take a frame also as the order of layers Libre Panel drew, each sent once: the
 //! engine composes it then (scene.rs), where it changed.
 
 mod bar;
@@ -22,11 +26,13 @@ mod heap;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod h264;
 mod link;
+mod live;
 #[cfg(windows)]
 mod mf;
 mod panel;
 mod ring;
 mod scene;
+mod seen;
 #[rustfmt::skip]
 mod tables;
 mod transport;
@@ -42,7 +48,8 @@ use std::time::Instant;
 
 const USAGE: &str = "usage: libre-panel-engine encode --size WxH --turn 0|180|270 --fps N --crf N \
 --kbit N --keyint N [--preset P] [--profile P] [--full] [--x264 name=value:...] [--encoder x264|card|auto] \
-[--dump-yuv PATH] [--dump-rgb PATH] [--stats]\n       libre-panel-engine panel --pid HEX [--ports N.N...] [--lead-ms N]\n       \
+[--dump-yuv PATH] [--dump-rgb PATH] [--stats]\n       libre-panel-engine encode --live --size WxH --fps N \
+[--encoder x264|card|auto] [--kbit N] [--preset P] [--profile P] [--x264 name=value:...]\n       libre-panel-engine panel --pid HEX [--ports N.N...] [--lead-ms N]\n       \
 libre-panel-engine version";
 
 pub(crate) struct Options {
@@ -68,6 +75,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Options, String> {
     let (mut full, mut extra, mut dump, mut stats) = (false, String::new(), None, false);
     let mut dump_rgb = None;
     let mut wanted = encoder::Wanted::X264;
+    let mut live = false;
     let mut i = 0;
     let value = |i: usize| {
         args.get(i + 1)
@@ -131,6 +139,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Options, String> {
                 dump = Some(value(i)?);
                 i += 1;
             }
+            "--live" => live = true,
             "--full" => full = true,
             "--stats" => stats = true,
             other => return Err(format!("unknown option {other}")),
@@ -154,6 +163,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Options, String> {
         profile,
         full,
         extra,
+        live,
     };
     Ok(Options {
         size,
@@ -207,6 +217,9 @@ fn encode(options: Options) -> Result<(), String> {
                 | wire::Record::Picture { .. }
                 | wire::Record::Shown { .. },
             ) => return Err("a panel's record, but no panel here (see `panel`)".into()),
+            Some(wire::Record::Programs { .. } | wire::Record::Next { .. }) => {
+                return Err("a watched stream's record, but none here (see `--live`)".into())
+            }
             Some(wire::Record::Ground { colour, picture }) => match colour {
                 Some(rgb) => scene.ground_colour(rgb),
                 None => scene.ground_picture(picture)?,
@@ -518,15 +531,22 @@ fn main() -> ExitCode {
             // layers it composed last, whole, for the app's picture of the panel (wire.rs's
             // kind 28); "light16", a light field it draws up for the ground from its points in
             // sixteenths, through a dither, and lays a frame's layers in front of (scene.rs's
-            // ground_light, kind 9 with 3; "lights", before it, took whole levels))
+            // ground_light, kind 9 with 3; "lights", before it, took whole levels); "live", the
+            // stream of a phone that is a monitor (live.rs))
             println!(
-                "libre-panel-engine {} (x264 build {}; panel, scenes, rings, views, globes, cards, proven, fills, laid, grown, bars, fans, masks, shown, light16)",
+                "libre-panel-engine {} (x264 build {}; panel, scenes, rings, views, globes, cards, proven, fills, laid, grown, bars, fans, masks, shown, light16, live)",
                 env!("CARGO_PKG_VERSION"),
                 x264::build()
             );
             ExitCode::SUCCESS
         }
-        Some("encode") => match parse(&args[1..]).and_then(encode) {
+        Some("encode") => match parse(&args[1..]).and_then(|options| {
+            if options.settings.live {
+                live::run(options)
+            } else {
+                encode(options)
+            }
+        }) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("libre-panel-engine: {e}");

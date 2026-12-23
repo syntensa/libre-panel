@@ -35,6 +35,14 @@ extern "C" {
         keyframe: *mut c_int,
     ) -> c_int;
     fn lp_x264_keyframe(e: *mut Raw);
+    fn lp_x264_made(
+        e: *const Raw,
+        y: *mut *const u8,
+        uv: *mut *const u8,
+        stride_y: *mut c_int,
+        stride_uv: *mut c_int,
+    ) -> c_int;
+    fn lp_x264_search(e: *mut Raw, far: c_int) -> c_int;
     fn lp_x264_close(e: *mut Raw);
     fn lp_x264_build() -> c_int;
 }
@@ -51,6 +59,9 @@ pub struct Settings {
     pub profile: String,
     pub full: bool,
     pub extra: String,
+    /// a stream somebody watches from afar (live.rs): the colours BT.709, and a card's bits
+    /// evened over a fraction of a second instead of a whole one
+    pub live: bool,
 }
 
 pub struct Encoder {
@@ -224,6 +235,14 @@ impl Cap {
     }
 }
 
+/// The last picture as the decoder has it ([`Encoder::made`]).
+pub struct Made<'a> {
+    pub y: &'a [u8],
+    pub uv: &'a [u8],
+    pub stride_y: usize,
+    pub stride_uv: usize,
+}
+
 // (one thread owns it at a time)
 unsafe impl Send for Encoder {}
 
@@ -283,6 +302,28 @@ impl Encoder {
         // (x264 makes a keyframe every keyint pictures, and where one is asked for)
         let key_due = self.key_asked || self.since_key.is_none_or(|n| n + 1 >= self.keyint);
         let qp = self.cap.choose(changed, total, key_due);
+        let (picture, key) = self.encode_at(y, u, v, stride, mb, pts, qp)?;
+        let bits = picture.len() as f64 * 8.0;
+        let picture: *const [u8] = picture;
+        self.cap.took(bits, qp, changed, total, key);
+        // SAFETY: x264's own buffer, there until the next picture is encoded (which takes this
+        // encoder anew)
+        Ok((unsafe { &*picture }, key))
+    }
+
+    /// One picture as [`Encoder::encode`] makes it, at the quantizer `qp`, whatever the bit
+    /// rate's cap says of it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn encode_at(
+        &mut self,
+        y: &mut [u8],
+        u: &mut [u8],
+        v: &mut [u8],
+        stride: usize,
+        mb: &mut [u8],
+        pts: i64,
+        qp: i32,
+    ) -> Result<(&[u8], bool), String> {
         let mut out: *const u8 = std::ptr::null();
         let mut key: c_int = 0;
         let size = unsafe {
@@ -310,8 +351,6 @@ impl Encoder {
             self.since_key.map_or(0, |n| n + 1)
         });
         self.used = qp;
-        self.cap
-            .took(size.max(0) as f64 * 8.0, qp, changed, total, key != 0);
         if size == 0 || out.is_null() {
             return Ok((&[], false));
         }
@@ -325,6 +364,37 @@ impl Encoder {
     pub fn rate(&mut self, kbit: u32) -> Result<(), String> {
         self.cap.kbit = kbit;
         Ok(())
+    }
+
+    /// The last picture as the decoder has it (what the next is made from): its light, its blue
+    /// and red side by side, and their rows' lengths. There until the next picture is encoded.
+    pub fn made(&self) -> Option<Made<'_>> {
+        let (mut y, mut uv) = (std::ptr::null(), std::ptr::null());
+        let (mut stride_y, mut stride_uv) = (0, 0);
+        // SAFETY: the bridge fills the four with what x264 said of the last picture.
+        let rows =
+            unsafe { lp_x264_made(self.raw, &mut y, &mut uv, &mut stride_y, &mut stride_uv) };
+        if rows <= 0 || y.is_null() || uv.is_null() {
+            return None;
+        }
+        let (rows, stride_y, stride_uv) = (rows as usize, stride_y as usize, stride_uv as usize);
+        // SAFETY: x264 keeps whole macroblocks of each plane with a border beyond them: as many
+        // rows of its strides as are taken here, its last row's own pixels alone.
+        unsafe {
+            Some(Made {
+                y: std::slice::from_raw_parts(y, stride_y * rows),
+                uv: std::slice::from_raw_parts(uv, stride_uv * (rows / 2)),
+                stride_y,
+                stride_uv,
+            })
+        }
+    }
+
+    /// Whether x264 looks far for where a block's picture was in the last one: rows up to `far`
+    /// away (a text that is scrolled), or 0, close by, as its preset has it.
+    pub fn search(&mut self, far: usize) {
+        // SAFETY: the bridge gives x264 its own parameters again with another search.
+        unsafe { lp_x264_search(self.raw, far as c_int) };
     }
 
     /// The quantizer the last picture was made with.
@@ -418,6 +488,7 @@ mod tests {
             profile: "high".into(),
             full: false,
             extra: "no-deblock=1:subme=0".into(),
+            live: false,
         };
         let mut encoder = Encoder::open(&settings).unwrap();
         let (mut y, mut u, mut v) = (

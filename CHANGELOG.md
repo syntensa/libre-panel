@@ -2,6 +2,36 @@
 
 What each version brought, in short. Everything in detail unfolds under *In full*.
 
+## 0.10.0 — 2026-12-24
+
+An old phone or a tablet becomes a panel, or a wireless monitor of your PC. Your AI assistant
+makes themes of what you tell it. And a USB capture says which protocol a panel speaks.
+
+**New**
+- **A phone or tablet as a panel**: *Settings → Panel → Phone or tablet as a panel* shows a code
+  to scan, and the device shows Libre Panel's screens in its browser, full screen, lying or
+  upright. Nothing is installed on it. It draws the screens itself; the PC sends the readings.
+  Off until you pair one, and only in your home network
+  ([guide](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel)).
+- **A tablet as a wireless monitor**: *Screen* puts a monitor, a window or a second desktop on it,
+  and the *Player* its videos, as a stream made for a short delay. It goes unencrypted through
+  your network ([guide](docs/CONFIGURATION.md#the-phone-or-tablet-as-a-monitor)).
+- **Design with your AI assistant**: tell Claude Code, Codex or Claude Desktop what your panel
+  should look like; it makes the theme, looks at the picture, corrects it and shows it on the
+  panel. One click in *Start → Themes* sets it up. Libre Panel contains no AI and sends nothing
+  itself ([guide](docs/THEMES.md#design-with-your-ai-assistant)).
+- **Which protocol does this panel speak?** A USB capture of its maker's program, read
+  [in your browser](https://syntensa.github.io/libre-panel/capture/) or with
+  `libre-panel usb-capture`. Nothing of it is sent anywhere. Tried with seven owners' captures.
+
+**Fixed**
+- In Design, readings that come only after the app was opened are found by the search (#95).
+- A graph has no hole any more after the *Player* or a monitor was on the panel.
+
+Not tried yet: real phones and tablets, a real Wi-Fi, and all of it on Windows. It was tried with
+browsers on Linux. How it goes for you is welcome in
+[an issue](https://github.com/syntensa/libre-panel/issues).
+
 ## 0.9.12 — 2026-12-22
 
 Every game can have a theme of its own, this PC's readings can go to Home Assistant, and a

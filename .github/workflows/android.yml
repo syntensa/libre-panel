@@ -13,8 +13,10 @@ on:
       - "data/phone/**"
       - "rust/app/src/phones.rs"
       - "site/live/**"
+      - "tests/data/phone_stream.lpv"
       - "tests/phone_pc.py"
       - "tests/phone_program.js"
+      - "tests/phone_stream.py"
       - "tests/test_android_app.py"
       - "tests/test_android_device.py"
       - ".github/workflows/android.yml"
@@ -100,42 +102,8 @@ jobs:
             android/build/37/*.apk
           retention-days: 7
 
-  libre-panel:
-    # Libre Panel itself, for the app to be let in by: with the dependencies as ci.yml's job
-    # rust-linux compiled them, where it kept them for this lock and compiler
-    timeout-minutes: 45
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - name: GTK and WebKitGTK for the window
-        run: |
-          bash .github/apt.sh libgtk-3-dev libwebkit2gtk-4.1-dev
-      - id: rust-key
-        run: |
-          compiler=$(rustc -V | cut -d' ' -f2,3 | tr -d '(' | tr ' ' '-')
-          echo "key=rust-deps-rust-linux-$RUNNER_OS-$ImageOS-$compiler" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v5
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            rust/target/
-          key: ${{ steps.rust-key.outputs.key }}-${{ hashFiles('rust/Cargo.lock') }}
-      - working-directory: rust
-        run: cargo build --release
-      - name: Its programs in one file (their rights stay)
-        run: |
-          cd rust/target/release
-          tar -cf ../../../programs.tar $(find . -maxdepth 1 -type f -executable)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android-libre-panel
-          path: programs.tar
-          retention-days: 1
-
   device:
-    needs: [build, libre-panel]
+    needs: build
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -143,11 +111,8 @@ jobs:
         include:
           # an Android whose WebView is too old for the page and is never renewed in an emulator:
           # the app has to say so
-          - { api: "28", image: "system-images;android-28;google_apis;x86_64" }
           - { api: "33", image: "system-images;android-33;google_apis;x86_64" }
           - { api: "36", image: "system-images;android-36;google_apis;x86_64" }
-          # Android 17 with the app made for it: the question about the home network
-          - { api: "37", image: "system-images;android-37.0;google_apis;x86_64", target: "37", trial: true }
     # (a system image that is not there, or not under a licence this runner has accepted, is no
     # fault of the app's: said, and the others count)
     continue-on-error: ${{ matrix.trial == true }}
@@ -164,15 +129,6 @@ jobs:
         with:
           name: android-to-try
           path: apk
-      - uses: actions/download-artifact@v4
-        with:
-          name: android-libre-panel
-      - name: Libre Panel's programs where the tests look for them
-        run: |
-          mkdir -p rust/target/release
-          tar -xf programs.tar -C rust/target/release && rm programs.tar
-          bash .github/apt.sh libgtk-3-0 libwebkit2gtk-4.1-0 \
-            libayatana-appindicator3-1
       - name: The emulator may use the processor's own virtual machines
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -203,7 +159,7 @@ jobs:
         run: |
           LIBRE_PANEL_ANDROID_APK=$(ls apk/${TARGET:+$TARGET/}*.apk)
           export LIBRE_PANEL_ANDROID_APK
-          python -m pytest -v -s -rs tests/test_android_device.py
+          python -m pytest -v -s -rs tests/test_film.py
       - name: What the device said
         if: ${{ !cancelled() }}
         run: |

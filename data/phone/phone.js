@@ -20,9 +20,9 @@ const LONG_LOST = 600000;
 const SILENCE = 25000;
 /** Files fetched at once. */
 const AT_ONCE = 4;
-/** Whether the PC's own pictures (its screen, the Player) come as a stream: not until video.js
- * is there. The PC hears so and sends them as single pictures, which the program shows. */
-const STREAMS = false;
+/** Whether the PC's own pictures (its screen, the Player) come as a stream (video.js). Else the PC
+ * hears so and sends them as single pictures, which the program shows. */
+const STREAMS = true;
 /** The app's name on Android, for "Open in the app": "" until there is one. */
 const APP_ID = "";
 

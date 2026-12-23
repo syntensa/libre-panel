@@ -218,10 +218,16 @@ fn skip_to_vui(r: &mut Bits) -> Result<(), String> {
     Ok(())
 }
 
-/// An SPS (its NAL unit, header byte first) saying BT.601 in its VUI, in limited range or in
-/// full: its colour description written anew there, the rest of it as it was (a VUI of the
-/// colours alone where it had none). The same for an SPS that says them already.
-pub fn stamp_sps(unit: &[u8], full: bool) -> Result<Vec<u8>, String> {
+/// How an SPS says BT.601 (SMPTE 170M: its primaries, its transfer and its matrix), which the
+/// panels' streams are, and BT.709, which one watched from afar is (live.rs).
+pub const BT601: u32 = 6;
+pub const BT709: u32 = 1;
+
+/// An SPS (its NAL unit, header byte first) saying `standard` in its VUI ([`BT601`]), in
+/// limited range or in full: its colour description written anew there, the rest of it as it
+/// was (a VUI of the colours alone where it had none). The same for an SPS that says them
+/// already.
+pub fn stamp_sps(unit: &[u8], full: bool, standard: u32) -> Result<Vec<u8>, String> {
     if kind(unit) != SPS {
         return Err("not an SPS".into());
     }
@@ -238,7 +244,7 @@ pub fn stamp_sps(unit: &[u8], full: bool) -> Result<Vec<u8>, String> {
         out.put(u32::from(full), 1);
         out.put(1, 1); // colour_description_present_flag
         for _ in 0..3 {
-            out.put(6, 8); // SMPTE 170M (BT.601): primaries, transfer, matrix
+            out.put(standard, 8); // primaries, transfer, matrix
         }
     };
     if r.bit()? == 0 {
@@ -283,14 +289,16 @@ fn with_header(rbsp_with_header: Vec<u8>) -> Vec<u8> {
 /// SPS and PPS before each keyframe that comes without them.
 pub struct Headers {
     full: bool,
+    standard: u32,
     sps: Option<Vec<u8>>,
     pps: Option<Vec<u8>>,
 }
 
 impl Headers {
-    pub fn new(full: bool) -> Headers {
+    pub fn new(full: bool, standard: u32) -> Headers {
         Headers {
             full,
+            standard,
             sps: None,
             pps: None,
         }
@@ -322,7 +330,7 @@ impl Headers {
             let unit = &data[a..b];
             match kind(unit) {
                 SPS => {
-                    let stamped = stamp_sps(unit, self.full)?;
+                    let stamped = stamp_sps(unit, self.full, self.standard)?;
                     put(&stamped);
                     self.sps = Some(stamped);
                 }
@@ -373,6 +381,7 @@ mod tests {
             profile: "high".into(),
             full,
             extra: String::new(),
+            live: false,
         };
         let mut encoder = crate::x264::Encoder::open(&settings).unwrap();
         let (mut y, mut u, mut v) = (
@@ -416,7 +425,7 @@ mod tests {
     #[ignore]
     fn h264_dump() {
         let path = std::env::var("LP_H264_DUMP").expect("LP_H264_DUMP");
-        let mut headers = Headers::new(true);
+        let mut headers = Headers::new(true, BT601);
         let mut out = Vec::new();
         for picture in stream(false, 6) {
             let bare: Vec<u8> = units(&picture)
@@ -468,30 +477,30 @@ mod tests {
             let full = sps_of(&stream_of(true, 1, preset)[0]);
             assert_ne!(limited, full);
             for (sps, other, to_full) in [(&limited, &full, true), (&full, &limited, false)] {
-                assert_eq!(&stamp_sps(sps, to_full).unwrap(), other, "{preset}");
-                assert_eq!(&stamp_sps(sps, !to_full).unwrap(), sps); // (says it already)
+                assert_eq!(&stamp_sps(sps, to_full, BT601).unwrap(), other, "{preset}");
+                assert_eq!(&stamp_sps(sps, !to_full, BT601).unwrap(), sps); // (says it already)
             }
             let bare = without_vui(&limited);
             assert_eq!(
-                stamp_sps(&stamp_sps(&bare, true).unwrap(), true).unwrap(),
-                stamp_sps(&bare, true).unwrap()
+                stamp_sps(&stamp_sps(&bare, true, BT601).unwrap(), true, BT601).unwrap(),
+                stamp_sps(&bare, true, BT601).unwrap()
             ); // fmt: skip
         }
         let limited = sps_of(&stream(false, 1)[0]);
         // one without a VUI gets one, of the colours: stamped again, it stays so
         let bare = without_vui(&limited);
         assert!(bare.len() < limited.len());
-        let given = stamp_sps(&bare, true).unwrap();
+        let given = stamp_sps(&bare, true, BT601).unwrap();
         assert_ne!(given, bare);
-        assert_eq!(stamp_sps(&given, true).unwrap(), given);
-        assert_ne!(stamp_sps(&given, false).unwrap(), given);
-        assert!(stamp_sps(&[0x68, 1, 2], true).is_err()); // (a PPS)
+        assert_eq!(stamp_sps(&given, true, BT601).unwrap(), given);
+        assert_ne!(stamp_sps(&given, false, BT601).unwrap(), given);
+        assert!(stamp_sps(&[0x68, 1, 2], true, BT601).is_err()); // (a PPS)
     }
 
     #[test]
     fn a_keyframe_without_its_headers_gets_the_last_ones_before_it() {
         let pictures = stream(false, 4);
-        let mut headers = Headers::new(true);
+        let mut headers = Headers::new(true, BT601);
         let first = headers.picture(&pictures[0]).unwrap();
         let kinds = |p: &[u8]| {
             units(p)
@@ -502,7 +511,7 @@ mod tests {
         assert!(kinds(&first).starts_with(&[SPS, PPS]));
         assert_eq!(
             sps_of(&first),
-            stamp_sps(&sps_of(&pictures[0]), true).unwrap()
+            stamp_sps(&sps_of(&pictures[0]), true, BT601).unwrap()
         );
         // a keyframe of a card that sends them only once: they come before it again
         let bare: Vec<u8> = {
@@ -520,13 +529,13 @@ mod tests {
         assert_eq!(&k[at - 2..at], &[SPS, PPS]);
         assert_eq!(
             sps_of(&again),
-            stamp_sps(&sps_of(&pictures[0]), true).unwrap()
+            stamp_sps(&sps_of(&pictures[0]), true, BT601).unwrap()
         );
         // a picture that is no keyframe goes as it is
         let other = &pictures[1];
         assert!(!kinds(other).contains(&IDR));
         assert_eq!(kinds(&headers.picture(other).unwrap()), kinds(other));
-        assert!(Headers::new(false).picture(&bare).is_err());
+        assert!(Headers::new(false, BT601).picture(&bare).is_err());
     }
 
     #[test]
@@ -549,10 +558,13 @@ mod tests {
             &[0, 0, 0, 1, 0x0c, 0xff, 0xff, 0x80],
         ]
         .concat();
-        let mut headers = Headers::new(false);
+        let mut headers = Headers::new(false, BT601);
         headers.learn(&said).unwrap();
         let out = headers.picture(&card).unwrap();
-        assert_eq!(out, Headers::new(false).picture(&pictures[2]).unwrap());
+        assert_eq!(
+            out,
+            Headers::new(false, BT601).picture(&pictures[2]).unwrap()
+        );
         let kinds: Vec<u8> = units(&out).iter().map(|&(a, b)| kind(&out[a..b])).collect();
         assert_eq!(&kinds[..2], &[SPS, PPS]);
         assert!(!kinds.contains(&AUD) && !kinds.contains(&FILLER));

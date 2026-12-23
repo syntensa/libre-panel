@@ -29,6 +29,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import phone_stream
 import pytest
 from phone_pc import Pc
 from PIL import Image
@@ -61,15 +62,20 @@ def shell(command, check=True):
     return adb("shell", command, check=check)
 
 
-def until(there, what, timeout=30.0):
-    """Waits for it; what it was, once it is something."""
+def comes(there, timeout=30.0, pause=0.25):
+    """Waits for it; what it was, once it is something, else what it is after that time."""
     end = time.monotonic() + timeout
     while True:
         found = there()
-        if found:
+        if found or time.monotonic() > end:
             return found
-        assert time.monotonic() < end, what() if callable(what) else what
-        time.sleep(0.25)
+        time.sleep(pause)
+
+
+def until(there, what, timeout=30.0, pause=0.25):
+    found = comes(there, timeout, pause)
+    assert found, what() if callable(what) else what
+    return found
 
 
 # -- what is on the screen ------------------------------------------------------------------------
@@ -90,15 +96,72 @@ def shows(colour, timeout=30.0):
     def there():
         image = screen()
         width, height = image.size
-        at = [(0.5, 0.5), (0.2, 0.4), (0.8, 0.7), (0.98, 0.97)]
+        # (not where its bar goes, a quarter to half of the way down: phone_program.js)
+        at = [(0.02, 0.2), (0.5, 0.55), (0.8, 0.7), (0.98, 0.97)]
         seen[:] = [image.getpixel((int(width * x), int(height * y))) for x, y in at]
         return all(near(each, colour) for each in seen)
 
     until(there, lambda: f"not {colour} but {seen}", timeout)
 
 
+def lies(number):
+    """How far the screen's colours are from those of picture ``number`` of the recorded stream
+    where phone_stream.py says what is where: the most of any, and whether an emulator's decoder
+    took them for BT.601's (as Android 16's does; a device's has to do as the stream says)."""
+    image = screen()
+    (width, height), (wide, high) = image.size, phone_stream.SIZE
+    scale = min(width / wide, height / high)
+    left, top = (width - wide * scale) / 2, (height - high * scale) / 2
+    found = []
+    for as_601 in (False, True) if "emulator" in adb("get-serialno") else (False,):
+        off = 0
+        for (x, y), colour in phone_stream.places(number, as_601).items():
+            seen = image.getpixel((int(left + wide * scale * x), int(top + high * scale * y)))
+            off = max(off, *(abs(a - b) for a, b in zip(seen, colour, strict=True)))
+        found.append((off, as_601))
+    return min(found)
+
+
+def decoder_kept_out():
+    """Whether Android itself kept its video decoder from what it was given, as the emulator of
+    Android 17 does (its SELinux rules leave that decoder's queue out): no app's pictures come
+    through there."""
+    log = adb("logcat", "-d")
+    return "emulator" in adb("get-serialno") and bool(
+        re.search(r"avc: +denied .*scontext=u:r:mediacodec", log)
+        and "Failed to send buffer with BufferPool" in log
+    )
+
+
+def light(window):
+    """How light the windows of that name ask the screen to be (one of them does: Android 17 has
+    two of a screensaver); None: as the person set it."""
+    ours = [each for each in re.split(r"(?=Window #\d+ )", shell("dumpsys window windows"))
+            if NAME in each.partition("\n")[0] and window in each.partition("\n")[0]]  # fmt: skip
+    assert ours, f"no window {window}"
+    asked = [found for each in ours if (found := re.search(r"sbrt=([\d.]+)", each))]
+    return float(asked[0][1]) if asked else None
+
+
+def fills(pc, words=0):
+    """The page has every pixel of the screen, none of it left to a bar or a camera's hole: by
+    what it told the PC last (since that had heard so many ``words``). What it told."""
+
+    def told():
+        said = [json.loads(body) for _, path, body in pc.asked[words:] if path == "/screen"]
+        return said[-1] if said else pc.visits[-1][1]
+
+    def there():
+        sides = [told()[side] * told()["ratio"] for side in ("width", "height")]
+        pixels = screen().size
+        return all(abs(one - other) <= 3 for one, other in zip(sides, pixels, strict=True))
+
+    until(there, lambda: f"{told()} on a screen of {screen().size}", 10)
+    return told()
+
+
 def nodes():
-    """What Android's own reader of screens finds: (text, id, on, middle)."""
+    """What Android's own reader of screens finds: (text, id, on, middle, top)."""
     shell("uiautomator dump /sdcard/ui.xml", check=False)
     text = shell("cat /sdcard/ui.xml; rm -f /sdcard/ui.xml", check=False)
     try:
@@ -110,7 +173,7 @@ def nodes():
         x0, y0, x1, y1 = map(int, re.findall(r"-?\d+", each.get("bounds")))
         name = each.get("resource-id").rpartition("/")[2]
         found.append((each.get("text"), name, each.get("enabled") == "true",
-                      ((x0 + x1) // 2, (y0 + y1) // 2)))  # fmt: skip
+                      ((x0 + x1) // 2, (y0 + y1) // 2), y0))  # fmt: skip
     return found
 
 
@@ -340,6 +403,26 @@ def test_the_start_in_german(fresh, new_enough):
         shell(f"cmd locale set-app-locales {NAME} --user current --locales en")
 
 
+def test_the_start_keeps_clear_of_the_bars(fresh):
+    """The panel takes the whole screen, the start does not. (On a phone that lies it is taller
+    than the screen, and so begins as near to the edge as it ever does.)"""
+    if "emulator" not in adb("get-serialno"):
+        pytest.skip("only an emulator is turned by this")
+    start()
+    node(name="go")
+    adb("emu", "rotate")
+    try:
+        until(lambda: (size := screen().size)[0] > size[1], "it does not turn")
+        time.sleep(1)
+        picture("start-turned")
+        # (layout/connect.xml: its margin, the mark, a gap; Android's bar is 24 dp at the least)
+        above = (24 + 20 + 84 + 12) * int(shell("wm density").split()[-1]) / 160
+        assert node(WORDS["app_name"])[4] >= above - 2, (nodes(), above)
+    finally:
+        for _ in range(3):
+            adb("emu", "rotate")
+
+
 def test_a_link_fills_the_fields_and_one_tap_connects(fresh):
     with Pc() as pc:
         link = f"librepanel://pair?address={host(pc.port)}&code=ABCD-EFGH"
@@ -353,10 +436,7 @@ def test_a_link_fills_the_fields_and_one_tap_connects(fresh):
         ((_, path, body),) = pc.asked
         model = shell("getprop ro.product.model").strip()
         assert (path, json.loads(body)["name"]) == ("/pair", model)
-        told = pc.visits[0][1]
-        size = screen().size
-        for side, pixels in zip(("width", "height"), size, strict=True):
-            assert abs(told[side] * told["ratio"] - pixels) <= 3  # (the whole screen)
+        told = fills(pc)
         pc.look(int(told["width"]), int(told["height"]), colour=(20, 60, 120))
         shows((20, 60, 120))
         with Inside() as page:
@@ -386,17 +466,79 @@ def test_what_the_pc_says_is_there_at_once(fresh):
     """From the PC's word to the page's answer and back: the line that does not end is not held
     back on its way through the app, nor are the files by it."""
     with connected() as pc:
-        took = []
-        for n in range(30):
-            name = pc.name(b"%d" % n)
+
+        def there_and_back(n):
+            asks = ("GET", f"/file/{pc.name(b'%d' % n)}", "")
             began = time.perf_counter()
-            pc.look(files=[name])
-            until(lambda name=name: ("GET", f"/file/{name}", "") in pc.asked, "no answer", 10)
-            took.append(time.perf_counter() - began)
+            pc.look(files=[asks[1].rpartition("/")[2]])
+            until(lambda: asks in pc.asked, f"no answer to {n}", 20, 0.002)
+            return round((time.perf_counter() - began) * 1000)
+
+        # (the page visits the PC before its program is there: the first word waits for that)
+        first = there_and_back(0)
+        took = []
+        for n in range(1, 31):
             time.sleep(0.1)
-        took = sorted(round(each * 1000) for each in took)
-        print(f"\nthere and back: {took[15]} ms in the middle, {took[0]} to {took[-1]}")
-        assert took[15] < 700  # (`until` looks every 250 ms)
+            took.append(there_and_back(n))
+        middle, most = sorted(took)[15], max(took)
+        print(f"\nthere and back: {middle} ms in the middle, {min(took)} to {most} (number "
+              f"{took.index(most) + 1}); the first, while the page starts: {first}")  # fmt: skip
+        assert middle < 250
+
+
+@pytest.mark.parametrize("way", ["codecs", "pieces"])
+def test_the_computers_own_pictures(fresh, way):
+    """The PC's screen as a stream, here a recorded one of the engine's: through the app's relay
+    into the page's own player, onto a canvas (WebCodecs, which only the app's address gives the
+    page) and as a film, which is left to it where that fails. Each picture is sent only once the
+    one before was seen."""
+    recorded = phone_stream.pictures()
+    last = len(recorded)
+    config = {"codec": "avc1.42e028", "codedWidth": 864, "codedHeight": 1920}
+    config["optimizeForLatency"] = True
+    with connected(stream=recorded) as pc:
+        pc.look(colour=(20, 60, 120))
+        shows((20, 60, 120))
+        with Inside() as page:
+            if way == "pieces":
+                page("delete globalThis.VideoDecoder")
+            else:
+                can = page(f"VideoDecoder.isConfigSupported({json.dumps(config)})"
+                           ".then((said) => said.supported)")  # fmt: skip
+                assert can is True, "this WebView has WebCodecs, but not for H.264"
+        said = lambda: f"seen {pc.seen}, asked for {pc.wishes}, told {pc.told()}"  # noqa: E731
+        pc.upto = 1
+        pc.tell("video", on=True)
+        until(lambda: 1 in pc.seen, said, 60)
+        until(lambda: lies(1)[0] <= 12, lambda: f"off by {lies(1)}; {said()}")
+        picture(f"stream-{way}")
+        pc.upto = last
+        tried = lambda: last in pc.seen or (pc.told() or {}).get("video") is False  # noqa: E731
+        until(tried, said, 60)
+        if last not in pc.seen and decoder_kept_out():
+            # no way is left, and the page said so: the PC sends single pictures
+            pc.tell("video", on=False)
+            shows((20, 60, 120))
+            pytest.skip("this emulator's Android keeps its own decoder from the pictures")
+        until(lambda: last in pc.seen, said, 1)
+        # (what the page calls shown is on the screen: the last one, though nothing follows it)
+        until(lambda: lies(last)[0] <= 12, lambda: f"off by {lies(last)}; {said()}")
+        delays = sorted((pc.seen[each] - pc.sent[each]) * 1000 for each in range(2, last + 1))
+        shown = sorted(pc.took[each] for each in range(2, last + 1))
+        print(f"\n{pc.wishes}\nfrom sent to the word that it was seen: {delays[last // 2]:.0f} ms "
+              f"in the middle, {delays[0]:.0f} to {delays[-1]:.0f}; of that in the page: "
+              f"{shown[last // 2]} ms in the middle, {shown[0]} to {shown[-1]}; "
+              f"the first picture: {(pc.seen[1] - pc.sent[1]) * 1000:.0f} ms; "
+              f"colours off by {lies(last)[0]} at most"
+              f"{', taken for BT.601' if lies(last)[1] else ''}")  # fmt: skip
+        # one request, so no player failed; and by which way
+        assert [each.get("way", "codecs") for each in pc.wishes] == [
+            "codecs" if way == "codecs" else "file"
+        ]
+        # the panel's own theme again
+        pc.tell("video", on=False)
+        shows((20, 60, 120))
+        until(lambda: pc.videos_over == 1, "the stream goes on")
 
 
 def test_the_screen_stays_on_and_only_with_the_panel(fresh):
@@ -425,21 +567,16 @@ def test_the_screen_stays_on_and_only_with_the_panel(fresh):
 
 
 def test_the_light_is_the_devices_own(fresh):
-    def light():
-        windows = shell("dumpsys window windows")
-        ours = windows[windows.index(f"{NAME}/librepanel.app.PanelActivity") :]
-        found = re.search(r"sbrt=([\d.]+)", ours.split("Window #", 2)[0])
-        return float(found[1]) if found else None
-
+    ours = "PanelActivity"
     with connected() as pc:
         pc.look()
         shows((200, 40, 60))
-        assert light() is None
+        assert light(ours) is None
         pc.tell("light", brightness=50)
-        until(lambda: light() is not None, "the light stays")
-        assert abs(light() - 200 / 255 / 2) < 0.01
+        until(lambda: light(ours) is not None, "the light stays")
+        assert abs(light(ours) - 200 / 255 / 2) < 0.01
         pc.tell("light", brightness=100)
-        until(lambda: light() is None, "the light does not come back")
+        until(lambda: light(ours) is None, "the light does not come back")
 
 
 def test_turned_the_panel_turns(fresh):
@@ -456,6 +593,7 @@ def test_turned_the_panel_turns(fresh):
             )[-1]
             assert (told["width"] > told["height"]) != (first["width"] > first["height"])
             assert len(pc.visits) == 1  # (the same page, the same visit)
+            told = fills(pc)
             pc.look(int(told["width"]), int(told["height"]), colour=(20, 60, 120))
             shows((20, 60, 120))
         finally:
@@ -510,24 +648,48 @@ def test_a_pc_with_another_address_is_found(fresh):
 
 
 def test_the_screensaver_is_the_panel(fresh):
+    """Begun as a person's device begins it: it charges, nobody touches it, its time is up. (The
+    command that begins one at once is root's alone since Android 13: only where that way does not
+    lead there.)"""
     dream = f"{NAME}/librepanel.app.PanelDream"
     with connected() as pc:
         pc.look()
         shows((200, 40, 60))
-        shell("input keyevent HOME")
         shell(f"settings put secure screensaver_components {dream}")
         shell("settings put secure screensaver_enabled 1")
         shell("settings put secure screensaver_activate_on_sleep 1")
-        before = len(pc.visits)
-        shell("cmd dreams start-dreaming || am start -n com.android.systemui/.Somnambulator",
-              check=False)  # fmt: skip
-        until(lambda: len(pc.visits) > before, lambda: "no visit: " + shell("dumpsys dreams"), 60)
-        pc.look(colour=(20, 60, 120))
-        shows((20, 60, 120))
-        assert "PanelDream" in shell("dumpsys dreams")
-        # a touch ends it, and the PC hears so
-        shell("input keyevent WAKEUP")
-        until(lambda: not near(screen().getpixel((9, 400)), (20, 60, 120)), "it stays")
+        shell("dumpsys battery set ac 1")
+        if "emulator" in adb("get-serialno"):
+            # (it is dark in an emulator, and in the dark Android 17 shows a clock of its own)
+            adb("emu", "sensor", "set", "light", "300")
+        shell("input keyevent HOME")
+        until(lambda: pc.visits_over == len(pc.visits), "the app still talks to the PC")
+        before, words = len(pc.visits), len(pc.asked)
+        begins = lambda: len(pc.visits) > before  # noqa: E731
+        try:
+            shell("settings put system screen_off_timeout 10000")
+            if not comes(begins, 60):
+                print("\nnot by itself:", shell("dumpsys power | grep -i -E 'wakefulness|dream'"))
+                shell("input keyevent WAKEUP; su 0 cmd dreams start-dreaming", check=False)
+            until(begins, lambda: "no visit: " + shell("dumpsys dreams"), 60)
+            shell("settings put system screen_off_timeout 600000")
+            assert "PanelDream" in shell("dumpsys dreams")
+            told = fills(pc, words)
+            pc.look(int(told["width"]), int(told["height"]), colour=(20, 60, 120))
+            shows((20, 60, 120))
+            # as light as the PC says
+            ours = "ream"  # (its window: DreamActivity's; before Android 11 the service's own)
+            pc.tell("light", brightness=50)
+            until(lambda: (light(ours) or 1) < 0.99, lambda: f"it stays at {light(ours)}")
+            assert abs(light(ours) - 200 / 255 / 2) < 0.01
+            # a touch ends it, and the PC hears so
+            shell("input tap 300 900")
+            until(lambda: not near(screen().getpixel((300, 1500)), (20, 60, 120)), "it stays")
+            until(lambda: pc.visits_over == len(pc.visits), "it still talks to the PC")
+            until(lambda: "mWakefulness=Awake" in shell("dumpsys power"), "it went to sleep")
+        finally:
+            shell("settings put system screen_off_timeout 600000; dumpsys battery reset")
+            shell("settings put secure screensaver_enabled 0; input keyevent WAKEUP")
 
 
 def test_a_device_that_was_removed_is_told(fresh):
@@ -546,6 +708,8 @@ def test_the_app_as_the_home_screen(fresh):
                  "-a android.intent.action.MAIN").split()[-1]  # fmt: skip
     with connected() as pc:
         back()
+        node(WORDS["menu_home"])
+        picture("menu")
         tap(WORDS["menu_home"])
         tap(WORDS["go_on"])
         time.sleep(2)
