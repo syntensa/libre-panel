@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches-ignore: ["handoff/**"]  # mailbox branches carry only notes
+    branches-ignore: ["handoff/**", "android-try"]
     paths-ignore: ["community/themes/**"]  # (a shared theme merged: see below)
   pull_request:
     # A shared theme's pull request (community-theme.yml opens it once the theme passed its
