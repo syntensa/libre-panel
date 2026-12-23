@@ -62,7 +62,10 @@ COMPOSED = ("hero.png", "gallery.png", "social-preview.png", "studio-adapts.png"
             "module-catalog.png", "module-layouts-more.png", "more-panels.png",
             "panels-at-once.png", "phones.png", "in-conversation.png", "round-screens.png",
             "zc360-screens.png",
-            "live-panels.png", "hero-phone.png", "hero-phone-de.png")  # fmt: skip
+            "live-panels.png", "hero-phone.png", "hero-phone-de.png", "one.png")  # fmt: skip
+# Those with the app or the website in them (they need Playwright): a phone becomes a panel in
+# three steps, in each README's language, and a tablet is a monitor.
+SCENES = ("phone-steps.png", "phone-steps-de.png", "wireless-monitor.png")
 # Lumen v2 on every panel the website's live panel offers (the page's live-offer): the theme's
 # version for the panel or the theme itself, the model and its frames as it is mounted.
 LIVE_PANELS = {
@@ -108,7 +111,8 @@ def pictures() -> list[str]:
     website may show from docs/images."""
     return (
         [f"{theme_id}.png" for theme_id in THEMES] + list(ON_PANELS) + list(COMPOSED)
-        + list(APP_SHOTS) + list(TILES) + list(BUTTONS) + list(ICONS) + list(PANEL_LISTS)
+        + list(SCENES) + list(APP_SHOTS) + list(TILES) + list(BUTTONS) + list(ICONS)
+        + list(PANEL_LISTS)
     )  # fmt: skip
 
 
@@ -133,10 +137,20 @@ EXTRA = {
 }  # fmt: skip
 
 
-def snapshot(drop: tuple[str, ...] = ()) -> dict:
-    """The demo's snapshot at :data:`WHEN` with :data:`EXTRA` over it, as lp-check takes it;
-    the readings of ``drop`` left out."""
-    readings = {key: {"v": typed(value), "unit": unit, "label": label}
+@functools.cache
+def words(language: str) -> dict[str, str]:
+    """The app's texts in ``language`` by their English ones (data/locale); none for English."""
+    if language == "en":
+        return {}
+    kept = (ROOT / "data" / "locale" / f"{language}.json").read_text(encoding="utf-8")
+    return json.loads(kept)["messages"]
+
+
+def snapshot(drop: tuple[str, ...] = (), language: str = "en") -> dict:
+    """The demo's snapshot at :data:`WHEN` with :data:`EXTRA` over it, as lp-check takes it, what
+    a source tells in words in ``language``; the readings of ``drop`` left out."""
+    said = words(language)
+    readings = {key: {"v": typed(said.get(value, value)), "unit": unit, "label": label}
                 for key, (value, unit, label) in EXTRA.items()}  # fmt: skip
     return {"demo": WHEN, "readings": readings, "drop": list(drop)}
 
@@ -158,12 +172,13 @@ def theme_name(theme_id: str) -> str:
     return data.get("name") or theme_id
 
 
-def drawn(frames: list[dict], fonts: Path | None = None) -> list[dict]:
+def drawn(frames: list[dict], fonts: Path | None = None, language: str = "en") -> list[dict]:
     """Each frame as Libre Panel draws it (lp-check's render_frame, an editor's preview), with
-    its picture (RGB) and its modules' boxes; with the fonts of the folder ``fonts`` where
-    one is given (the app's pictures of fans are looked for beside it)."""
+    its picture (RGB) and its modules' boxes, its own words in ``language``; with the fonts of
+    the folder ``fonts`` where one is given (the app's pictures of fans are looked for beside
+    it)."""
     case = {"op": "render_frame", "fonts_dir": str(fonts or ROOT / "data" / "fonts"),
-            "locale": str(ROOT / "data" / "locale"),
+            "locale": str(ROOT / "data" / "locale"), "language": language,
             "frames": [{"now": 0.0, "bytes": True, "module_boxes": True, **frame}
                        for frame in frames]}  # fmt: skip
     out = []
@@ -188,14 +203,16 @@ def render(theme_id: str, factor: int = 1, drop: tuple[str, ...] = ()) -> Image.
 
 
 def on_panel(
-    theme_id: str, model: str, size: tuple[int, int], as_the_page: bool = True
-) -> Image.Image:
+    theme_id: str, model: str, size: tuple[int, int], as_the_page: bool = True,
+    language: str = "en",
+) -> Image.Image:  # fmt: skip
     """A built-in theme on a panel whose frames are ``size``, as the app's loop lays it out
     for that panel (theme/adapt's laid_out: the nearest of the theme's versions on those
-    frames), drawn on the demo's readings at :data:`WHEN`. ``as_the_page``: with what the
-    website's live panel has to draw with, the fonts and not the app's pictures of fans (3.8
-    MB, which the page does not bring: a row of fans shows its names and numbers there, as
-    the renderer draws it wherever those pictures are missing); else as the app draws it."""
+    frames), drawn on the demo's readings at :data:`WHEN` in ``language``. ``as_the_page``:
+    with what the website's live panel has to draw with, the fonts and not the app's pictures
+    of fans (3.8 MB, which the page does not bring: a row of fans shows its names and numbers
+    there, as the renderer draws it wherever those pictures are missing); else as the app
+    draws it."""
     case = {"op": "theme_adapt", "fonts_dir": str(ROOT / "data" / "fonts"),
             "builtin": str(ROOT / "data" / "themes"),
             "laid_out": [{"folder": str(theme_folder(theme_id)), "size": list(size),
@@ -210,8 +227,8 @@ def on_panel(
         (folder / "theme.json").write_text(made["dict"], encoding="utf-8")
         if as_the_page:
             shutil.copytree(ROOT / "data" / "fonts", fonts)  # (away from data/assets)
-        frame = {"folder": str(folder), "snapshot": snapshot()}
-        return drawn([frame], fonts if as_the_page else None)[0]["picture"]
+        frame = {"folder": str(folder), "snapshot": snapshot(language=language)}
+        return drawn([frame], fonts if as_the_page else None, language)[0]["picture"]
 
 
 def font(name: str, size: int) -> ImageFont.FreeTypeFont:
@@ -336,63 +353,12 @@ def hero(bar2x: Image.Image) -> Image.Image:
 
 
 def hero_phone(language: str) -> Image.Image:
-    """The top of the README on a narrow window, where the wide one (the clip "hero": the
-    headline in a line over a 9.2" bar) is a strip with words too small to read: the mark and
-    name, the headline in two lines with its lit words, the line under it, and Lumen v2 on the
-    5", which fills the width, as the website's live panel starts on a phone."""
-    import media_scene  # (the headline's words and colours are the clip's)
+    """The top of the README on a narrow window, where the wide one (the clip "hero") is a strip
+    with words too small to read: the name, the headline in two lines, and the three devices
+    (tools/media_light.py)."""
+    import media_light
 
-    before, lit, after, line = media_scene.HEADLINES[language]
-    text, muted, accent = media_scene.TEXT, media_scene.MUTED, media_scene.LIT
-    w, edge, border = 1000, 50, 14
-    theme_id, model, size = ON_PANELS["lumen-v2-five.png"]
-    screen = on_panel(theme_id, model, size, as_the_page=False)
-    wide = w - 2 * edge - 2 * border
-    screen = screen.resize((wide, round(wide * screen.height / screen.width)), Image.LANCZOS)
-    measure = ImageDraw.Draw(Image.new("RGB", (1, 1)))
-    lines = (before.strip(), lit + after)
-    big_size = 96
-    while True:
-        big = font("Barlow-Bold", big_size)
-        if max(measure.textlength(each, font=big) for each in lines) <= w - 2 * edge:
-            break
-        big_size -= 2
-    small = font("Barlow-Regular", 34)
-    under: list[str] = [""]
-    for word in line.split():  # (the line under it, in as many lines as it takes)
-        longer = f"{under[-1]} {word}".strip()
-        if measure.textlength(longer, font=small) <= w - 2 * edge:
-            under[-1] = longer
-        else:
-            under.append(word)
-    name_font = font("Barlow-SemiBold", 44)
-    top, name_h, lead = 56, 64, round(big_size * 1.1)
-    head_at = top + name_h + 44
-    under_at = head_at + 2 * lead + 26
-    panel_at = under_at + len(under) * 46 + 44
-    h = panel_at + screen.height + 2 * border + 64
-    img = background(w, h, glow=(0.5, 1.0)).convert("RGBA")
-    d = ImageDraw.Draw(img)
-    mark = Image.open(ROOT / "data/assets/libre-panel.png").convert("RGBA")
-    mark = mark.resize((name_h, name_h), Image.LANCZOS)
-    name_w = d.textlength("Libre Panel", font=name_font)
-    left = (w - mark.width - 18 - name_w) / 2
-    img.alpha_composite(mark, (round(left), top))
-    d.text((left + mark.width + 18, top + name_h / 2), "Libre Panel", font=name_font,
-           fill=(*text, 255), anchor="lm")  # fmt: skip
-    text_center(d, w / 2, head_at, lines[0], big, (*text, 255))
-    lit_w, after_w = d.textlength(lit, font=big), d.textlength(after, font=big)
-    x = (w - lit_w - after_w) / 2
-    glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    ImageDraw.Draw(glow).text((x, head_at + lead), lit, font=big, fill=(*accent, 200))
-    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(18)))
-    d.text((x, head_at + lead), lit, font=big, fill=(*accent, 255))
-    d.text((x + lit_w, head_at + lead), after, font=big, fill=(*text, 255))
-    for number, each in enumerate(under):
-        text_center(d, w / 2, under_at + number * 46, each, small, (*muted, 255))
-    pad = shadow_margin(border)
-    img.alpha_composite(device(screen, border), (edge - pad, panel_at - pad))
-    return img.convert("RGB")
+    return media_light.hero_narrow(language)
 
 
 def live_panels() -> Image.Image:
@@ -714,31 +680,6 @@ def zc360_screens() -> Image.Image:
         text_center(draw, w / 2, y + ch - pad + 28, label, font("Barlow-SemiBold", 34),
                     (226, 232, 240))  # fmt: skip
     return img.resize((round(w * 0.6), round(h * 0.6)), Image.Resampling.LANCZOS)
-
-
-def social(bar2x: Image.Image) -> Image.Image:
-    """1280x640 for the repository's social preview: Lumen under the name and the promise."""
-    w, h = 1280, 640
-    img = background(w, h, glow=(0.5, 1.0)).convert("RGBA")
-    draw = ImageDraw.Draw(img)
-    title, tag = font("Barlow-Bold", 96), font("Barlow-Medium", 38)
-    small = font("Barlow-Regular", 28)
-    img.alpha_composite(logo(112), (68, 40))  # the app's icon, then its name
-    draw.text((204, 44), "Libre Panel", font=title, fill=TX_1)
-    draw.rounded_rectangle([208, 158, 208 + 120, 158 + 7], 3, fill=ACCENT)
-    draw.text((72, 188), "Free software for USB system-monitor displays", font=tag, fill=TX_1)
-    draw.text(
-        (72, 240),
-        "Video mode up to 50 fps · a design app · every panel size · Windows and Linux",
-        font=small,
-        fill=TX_3,
-    )
-    border = 10
-    screen = bar2x.resize((1120, 280), Image.LANCZOS)
-    dev = device(screen, border)
-    m = shadow_margin(border)
-    img.alpha_composite(dev, ((w - dev.width) // 2, 304 - m))
-    return img.convert("RGB")
 
 
 def adapts(variants: list[tuple[Image.Image, str, str]]) -> Image.Image:
@@ -1330,6 +1271,7 @@ TILES = {
     "tile-light.png": ("media", "light.png", (0.38, 0.05, 0.98, 0.95)),
     "tile-transitions.png": ("media", "morph.png", (0.30, 0.05, 0.86, 0.95)),
     "tile-phones.png": ("images", "phones.png", (0, 0, 1, 1)),
+    "tile-monitor.png": ("images", "wireless-monitor.png", (0.47, 0.3, 1, 0.9)),
     "tile-in-conversation.png": ("images", "in-conversation.png", (0, 0, 0.5, 1)),
 }  # fmt: skip
 
@@ -1499,6 +1441,10 @@ def main() -> None:
     for name, (theme_id, model, size) in ON_PANELS.items():
         if wanted(name):
             on_panel(theme_id, model, size).save(out / name, optimize=True)
+    import media_app  # (they stand on this file)
+    import media_light
+    import media_scene
+
     big: dict[str, Image.Image] = {}
 
     def sharp(theme_id: str) -> Image.Image:  # sharp when scaled
@@ -1515,8 +1461,6 @@ def main() -> None:
         gallery({**shots, "studio": render("studio", 2, media)}).save(
             out / "gallery.png", optimize=True
         )
-    if wanted("social-preview.png"):
-        social(sharp("lumen")).save(out / "social-preview.png", optimize=True)
     # (the card shows what plays before the weather: without either, it shows the day)
     quiet = tuple(k for k in reading_keys() if k.startswith(("weather.", "media.")))
     gpu = tuple(k for k in reading_keys() if k.startswith("gpu."))
@@ -1548,10 +1492,19 @@ def main() -> None:
         "live-panels.png": live_panels,
         "hero-phone.png": lambda: hero_phone("en"),
         "hero-phone-de.png": lambda: hero_phone("de"),
+        "social-preview.png": lambda: media_light.social(),
+        "one.png": lambda: media_light.one(),
+        "phone-steps.png": lambda: media_scene.phone_steps("en"),
+        "phone-steps-de.png": lambda: media_scene.phone_steps("de"),
+        "wireless-monitor.png": lambda: media_scene.wireless_monitor(),
     }
     for name, make in made.items():
-        if wanted(name):
+        if not wanted(name):
+            continue
+        try:
             make().save(out / name, optimize=True)
+        except media_app.Unavailable as why:
+            print(f"{name} is left as it is: {why}")
     if wanted(*APP_SHOTS):
         try:
             editor_shots(out)

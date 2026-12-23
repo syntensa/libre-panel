@@ -12,7 +12,7 @@ that the download buttons lead straight to them; without an answer they lead to 
 
 | Section | What it is |
 |---|---|
-| `#top`, `#live` | The headline, the downloads, and the live panel with its controls |
+| `#top`, `#live` | The headline, the downloads, the live panel with its controls, and what is new: a phone as a panel, a still that leads to `#phones` |
 | `#how` | Why the panel on the page is no video (only where it runs) |
 | `#features` | The features, one at a time: a list of tabs, a clip or picture and its words each |
 | `#app` | The app's views, the same way |
@@ -27,8 +27,8 @@ The ids of the old page's sections that others may have linked (`#several`, `#ru
 the tab, and a link to something folded away unfolds it (`site.js`).
 
 On a phone (600 px and less) the hero is in another order: the headline, the panel with its
-controls, then what Libre Panel is and the downloads, which nobody uses from a phone, and the
-numbers. The stylesheet orders it so (the hero's boxes dissolved, `order` on their parts), and
+controls, then what Libre Panel is and the downloads, which nobody uses from a phone, what is new
+and the numbers. The stylesheet orders it so (the hero's boxes dissolved, `order` on their parts), and
 `site.js` moves the parts in the page to match, so that focus and a screen reader go the way
 the eye does; without script the order seen is the same and the page's is the wide one.
 
@@ -47,8 +47,8 @@ down the page the reader is. On a window too narrow for the sections beside the 
 and less) they are a second row under the bar, to be swept sideways, and the one being read
 comes to its middle.
 
-Both pages say the same in the same order and show the same pictures and clips
-(`tests/test_pages.py`); a change to one is a change to both.
+Both pages say the same in the same order and show the same pictures and clips, the German one its
+own where a picture has words (`phone-steps-de.png`; `tests/test_pages.py`); a change to one is a change to both.
 
 Text is never fainter than 4.5 : 1 against what it stands on (WCAG AA): the faintest ink,
 `--dim`, is chosen for that on every surface it is used on. What is further down rises into

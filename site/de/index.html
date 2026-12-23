@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Libre Panel: freie Software für USB-Systemmonitor-Panels</title>
-<meta name="description" content="Libre Panel steuert die kleinen USB-Systemmonitor-Panels von TURZX, Turing Smart Screen, WeAct, Kipye und anderen: Videomodus mit bis zu 50 fps, bis zu vier Panels zugleich, Karten, Hinweise, Spielmodus und eine App zum Gestalten. Funktioniert sofort, out of the box: Sensoren, Lüfter, GPU und ffmpeg sind dabei. Frei und quelloffen, für Windows und Linux, ohne Konto, ohne Cloud.">
+<meta name="description" content="Libre Panel steuert die kleinen USB-Systemmonitor-Panels von TURZX, Turing Smart Screen, WeAct, Kipye und anderen, und jetzt auch ein altes Handy oder ein Tablet: Videomodus mit bis zu 50 fps, bis zu vier Panels zugleich, Karten, Hinweise, Spielmodus und eine App zum Gestalten. Funktioniert sofort, out of the box: Sensoren, Lüfter, GPU und ffmpeg sind dabei. Frei und quelloffen, für Windows und Linux, ohne Konto, ohne Cloud.">
 <link rel="canonical" href="https://syntensa.github.io/libre-panel/de/">
 <link rel="alternate" hreflang="en" href="https://syntensa.github.io/libre-panel/">
 <link rel="alternate" hreflang="de" href="https://syntensa.github.io/libre-panel/de/">
@@ -12,19 +12,19 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Libre Panel">
 <meta property="og:title" content="Libre Panel: die Werte deines PCs als bewegtes Licht">
-<meta property="og:description" content="Freie Open-Source-Software für USB-Systemmonitor-Panels: Videomodus mit bis zu 50 fps, Karten, Hinweise, Spielmodus und eine App zum Gestalten. Funktioniert sofort, out of the box. Windows und Linux, ohne Konto, ohne Cloud.">
+<meta property="og:description" content="Freie Open-Source-Software für USB-Systemmonitor-Panels, und jetzt für dein Handy: Videomodus mit bis zu 50 fps, Karten, Hinweise, Spielmodus und eine App zum Gestalten. Funktioniert sofort, out of the box. Windows und Linux, ohne Konto, ohne Cloud.">
 <meta property="og:url" content="https://syntensa.github.io/libre-panel/de/">
 <meta property="og:image" content="https://syntensa.github.io/libre-panel/images/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="Libre Panel, freie Software für USB-Systemmonitor-Displays, mit dem Theme Lumen auf einem 9,2-Zoll-Panel">
+<meta property="og:image:alt" content="Libre Panel 1.0 auf einem 9,2-Zoll-Panel, einem Tablet und einem Handy, in einem weichen Licht">
 <meta property="og:locale" content="de_DE">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Libre Panel: die Werte deines PCs als bewegtes Licht">
 <meta name="twitter:description" content="Freie Open-Source-Software für USB-Systemmonitor-Panels. Windows und Linux, ohne Konto, ohne Cloud.">
 <meta name="twitter:image" content="https://syntensa.github.io/libre-panel/images/social-preview.png">
-<meta name="twitter:image:alt" content="Libre Panel, freie Software für USB-Systemmonitor-Displays, mit dem Theme Lumen auf einem 9,2-Zoll-Panel">
+<meta name="twitter:image:alt" content="Libre Panel 1.0 auf einem 9,2-Zoll-Panel, einem Tablet und einem Handy, in einem weichen Licht">
 <meta name="theme-color" content="#070a0e">
 <link rel="icon" type="image/png" href="../images/icon.png">
 <link rel="preload" href="../fonts/Barlow-Regular.ttf" as="font" type="font/ttf" crossorigin>
@@ -79,11 +79,12 @@
 <main id="main">
   <section class="hero" id="top" aria-labelledby="hero-title">
     <div class="wrap hero-copy">
-      <p class="news live-only"><span class="dot"></span><span>Das Panel unten ist kein Video. Es ist Libre Panel selbst und zeichnet in deinem Browser.</span>
-        <a href="#how">Wie das geht</a></p>
-      <p class="news recorded-only"><span class="dot"></span><span>Neu in 0.9: komplett in Rust, ein Drittel weniger Speicher, bis zu 38 % weniger CPU-Last</span> <a href="https://github.com/syntensa/libre-panel/releases/latest">Was ist neu</a></p>
+      <p class="news live-only"><span class="dot"></span><span><b>Neu in 1.0:</b> Auch dein Handy ist ein Panel.</span>
+        <a href="#phones">Wie das geht</a></p>
+      <p class="news recorded-only"><span class="dot"></span><span><b>Neu in 1.0:</b> Auch dein Handy ist ein Panel.</span>
+        <a href="#phones">Wie das geht</a></p>
       <h1 id="hero-title">Die Werte deines PCs als <em>bewegtes Licht</em>.</h1>
-      <p class="lead">Libre Panel steuert die kleinen USB-Systemmonitor-Panels, die als TURZX, Turing Smart Screen, WeAct, Kipye und unter vielen anderen Namen verkauft werden, bis zu vier zugleich: Prozessor, Grafikkarte, Lüfter, Netzwerk, was gerade läuft und das Wetter, mit bis zu 50 Bildern pro Sekunde. Frei und quelloffen, für Windows und Linux, ohne Konto und ohne Cloud.</p>
+      <p class="lead">Libre Panel steuert die kleinen USB-Systemmonitor-Panels, die als TURZX, Turing Smart Screen, WeAct, Kipye und unter vielen anderen Namen verkauft werden, und jetzt auch ein altes Handy oder ein Tablet, bis zu vier zugleich: Prozessor, Grafikkarte, Lüfter, Netzwerk, was gerade läuft und das Wetter, mit bis zu 50 Bildern pro Sekunde. Frei und quelloffen, für Windows und Linux, ohne Konto und ohne Cloud.</p>
       <div class="actions">
         <a class="btn btn-primary btn-lg" data-os="windows" data-asset="setup" href="https://github.com/syntensa/libre-panel/releases/latest">
           <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Download für Windows<small>Setup · Windows 10 und 11, 64 Bit</small></span></a>
@@ -155,8 +156,17 @@
             </div>
           </div>
         </div>
-        <p class="caption live-only"><b>Probier es aus:</b> Wähle ein Theme und ein Panel und schiebe die <b>Last</b> ans Ende. Der Prozessor wird zu heiß, und der Rand des Panels pulsiert rot, wie auf dem echten. Die Werte sind die der Demo, die Uhr ist deine.</p>
+        <p class="caption live-only"><b>Kein Video:</b> Das ist Libre Panel selbst und zeichnet in deinem Browser (<a href="#how">wie das geht</a>). Wähle ein Theme und ein Panel und schiebe die <b>Last</b> ans Ende. Der Prozessor wird zu heiß, und der Rand des Panels pulsiert rot, wie auf dem echten. Die Werte sind die der Demo, die Uhr ist deine.</p>
         <p class="caption recorded-only">Lumen v2, das eigene Theme von Libre Panel, mit seinem Licht, im Videomodus auf einem 9,2"-Panel, mit Demo-Werten.</p>
+      </div>
+      <div class="one">
+        <div class="one-copy">
+          <p class="label">Neu in 1.0</p>
+          <h2>Dein Handy ist ein Panel</h2>
+          <p>Ein altes Handy oder ein Tablet zeigt die Bildschirme von Libre Panel in seinem Browser, im Vollbild. Code in den Einstellungen anzeigen, scannen, fertig: Installiert wird darauf nichts. Und es ist auch ein kabelloser Monitor deines PCs.</p>
+          <a class="btn btn-quiet" href="#phones">So geht es</a>
+        </div>
+        <img src="../images/tile-phones.png" width="600" height="300" loading="lazy" decoding="async" alt="Ein Tablet mit Lumen v2 und ein Handy mit Terra, der Erde, die sich dreht, beide als Panel des PCs">
       </div>
       <ul class="numbers" aria-label="Libre Panel in Zahlen">
         <li><b>50</b><span>Bilder pro Sekunde im Videomodus</span></li>
@@ -503,6 +513,28 @@
                   <li><b>Nur in deinem Heimnetz</b>Aus, bis du das erste koppelst. Was es zeigt, geht unverschlüsselt an das gekoppelte Gerät und an kein anderes, und nichts davon ins Internet. <a href="https://github.com/syntensa/libre-panel/blob/main/docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel">Was genau</a> (englisch).</li>
                 </ul>
               </details>
+            </div>
+            <div class="parts">
+              <div class="part" id="phone-steps">
+                <figure class="media">
+                  <img src="../images/phone-steps-de.png" width="2000" height="1000" loading="lazy" decoding="async" alt="Drei Schritte auf einer Linie aus Licht. 1: die Einstellungen der App mit einem QR-Code, einer Adresse und einem Code zum Tippen. 2: ein Handy, das die Adresse geöffnet hat, mit dem Knopf Jetzt starten. 3: das Handy als Panel, mit der Erde, die sich dreht, vier Uhren und dem Mond">
+                </figure>
+                <div class="feature-copy">
+                  <span class="label">Drei Schritte</span>
+                  <h4>Code anzeigen, scannen, fertig</h4>
+                  <p>Einstellungen → Panel → Handy oder Tablet als Panel zeigt den Code. Richte die Kamera darauf, öffne die Adresse und tippe auf <b>Jetzt starten</b>. Ohne Kamera tippst du die Adresse und den Code ein.</p>
+                </div>
+              </div>
+              <div class="part" id="wireless-monitor">
+                <figure class="media">
+                  <img src="../images/wireless-monitor.png" width="2000" height="900" loading="lazy" decoding="async" alt="Ein Desktop auf einem Monitor und auf einem Tablet daneben: auf dem einen die Seite Bildschirm der App, ein Fenster halb auf dem einen und halb auf dem anderen">
+                </figure>
+                <div class="feature-copy">
+                  <span class="label">Kabelloser Monitor</span>
+                  <h4>Ein zweiter Desktop auf dem Tablet</h4>
+                  <p><b>Bildschirm</b> bringt einen eigenen Monitor, rechts neben den anderen, auf das Gerät. Ausprobiert bisher mit Browsern unter Linux und im Android-Emulator, noch nicht mit echten Handys und Tablets, einem echten WLAN oder unter Windows.</p>
+                </div>
+              </div>
             </div>
           </article>
           <article class="feature" id="sizes" role="tabpanel" aria-labelledby="tab-sizes">

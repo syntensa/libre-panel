@@ -129,7 +129,9 @@ def publish(
     if settings.gif_only:
         return files
     if not left_out("png"):
-        files.append((encode.write_poster(frames, recorded.poster, out / f"{name}.png"), "poster"))
+        poster = out / f"{name}.png"
+        encode.write_poster(frames, recorded.poster, poster, recorded.poster_wide)
+        files.append((poster, "poster"))
     videos = [kind for kind in ("mp4", "webm") if not left_out(kind)]
     if videos and encode.find_ffmpeg(settings.ffmpeg) is None:
         files.append((out / f"{name}.{videos[0]}", "NOT made: MP4 and WebM need ffmpeg"))

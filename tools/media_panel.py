@@ -371,9 +371,11 @@ class Stage:
     """
 
     def __init__(
-        self, home: Path, settings: Settings, zoom: int = 1, period: float | None = None
-    ) -> None:
+        self, home: Path, settings: Settings, zoom: int = 1, period: float | None = None,
+        start: float = START,
+    ) -> None:  # fmt: skip
         self.home, self.settings = home, settings
+        self.began = start  # the loop's clock at the first frame
         self.period = period  # the clip's length, if it loops: its values are the same by then
         self.factor = settings.scale * zoom  # the panel's pixels, against its own size
         self.speakers = Speakers()
@@ -552,7 +554,7 @@ class Stage:
                 line["do"] = doing
             readings.update(self.speakers.read())
             self.readings = readings
-            line["t"] = START + seconds
+            line["t"] = self.began + seconds
             line["wall"] = images.WHEN + (seconds if clock_runs else 0.0)
             line["readings"] = {key: [typed(r.value), r.unit, r.label]
                                 for key, r in readings.items()}  # fmt: skip

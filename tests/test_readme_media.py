@@ -8,7 +8,10 @@ fallbacks and the size check.
 
 import io
 import json
+import re
 import shutil
+import tempfile
+import tomllib
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -82,6 +85,9 @@ def test_one_clip_becomes_a_gif_a_video_a_webm_and_a_poster(encode, frames, tmp_
     with Image.open(poster) as image:
         assert image.size == (96, 64)
         assert image.tobytes() == picture(7).tobytes()
+    small = encode.write_poster(frames, 7, tmp_path / "out" / "small.png", wide=48)
+    with Image.open(small) as image:
+        assert image.size == (48, 32)  # (no wider than asked)
 
 
 @needs_ffmpeg
@@ -827,40 +833,128 @@ def test_the_desk_has_the_panel_below_the_monitor_as_the_desktop_has_it(scene):
     assert drawn.getpixel((150, scene.TITLE // 2))[0] < 100
 
 
-def test_the_top_of_the_readme_is_the_headline_over_lumen_in_its_frame(
-    scene, encode, tmp_path, monkeypatch
-):
-    made, asked = [], []
+def test_the_top_of_the_readme_is_three_devices_under_one_light(scene, encode, monkeypatch):
+    light = scene.media_light
+    asked, folders = [], []
 
-    def lumen(settings, theme):  # (the panel, made up: a colour a frame)
-        asked.append(theme)
-        sink = encode.FrameSink(tmp_path / f"lumen-{len(made)}", fps=50)
-        for n in range(4):
-            sink.add(Image.new("RGB", (384, 96), (40 * n, 90, 200)))
-        made.append(sink.frames().folder)
-        return sink.frames(), 1
+    def shown(
+        devices, seconds, folder, language
+    ):  # (what they show, made up: a colour a frame for each)
+        asked.append((language, [device.theme for device in devices]))
+        folders.append(folder)
+        made = []
+        for number, device in enumerate(devices):
+            sink = encode.FrameSink(folder / str(number), fps=light.FPS)
+            for n in range(3):
+                sink.add(Image.new("RGB", device.size, (40 * n, 60 + 60 * number, 200)))
+            made.append(sink.frames())
+        return made
 
-    monkeypatch.setattr(scene, "_bare_panel", lumen)
+    monkeypatch.setattr(light, "screens", shown)
     pictures = {}
     for language in ("en", "de"):
-        out = encode.FrameSink(tmp_path / language, fps=scene.FPS)
         hero = scene.CLIPS["hero" if language == "en" else "hero-de"]
-        assert hero.themes == ("lumen-v2",)  # (the README's top shows Lumen v2, its light)
-        poster = hero.draw(encode.Settings(), out, hero.themes)
-        assert asked[-1] == "lumen-v2" and not made[-1].exists()  # (gone once it is in it)
-        frames = out.frames()
-        assert frames.count == 2 and poster == 0  # every second frame: 50 a second to 25
-        first, second = (np.asarray(frames.image(n), np.int16) for n in range(2))
-        w, h = frames.size
-        assert w > 384 and h > 96 * 1.5  # the frame round the screen, the headline above it
-        top = scene._headline(w, language, 96 / 480).height
-        head = first[:top]
-        lit = (head[..., 1] > 150) & (head[..., 2] > 150) & (head[..., 0] < 120)
-        assert lit.sum() > 30  # the lit words, in the accent
-        assert np.abs(first - second)[top:].mean() > 1  # Lumen moves below
-        assert np.abs(first - second)[:top].mean() == 0  # the headline stands
+        assert hero.themes == light.THEMES and hero.seconds == scene.HERO_S
+        with tempfile.TemporaryDirectory() as folder:
+            sink = encode.FrameSink(Path(folder), fps=scene.FPS)
+            poster = hero.draw(encode.Settings(scale=0.5), sink, hero.themes)
+            frames = sink.frames()
+            assert frames.count == 3 and poster == 2 and not folders[-1].exists()
+            first, last = (np.asarray(frames.image(n), np.int16) for n in (0, 2))
+        assert asked[-1] == (language, list(light.THEMES))
+        assert first.shape[:2] == (500, 1000)  # (at half of its size)
+        k = 0.5
+        moved = np.abs(first - last).max(axis=-1) > 12
+        screens = np.zeros_like(moved)
+        for number, device in enumerate(light.hero_devices()):
+            x, y, w, h = (round(v * k) for v in device.box)
+            screens[y - 1 : y + h + 1, x - 1 : x + w + 1] = True
+            # each shows its own, in the middle of its glass
+            middle = first[y + h // 2, x + w // 2]
+            assert abs(int(middle[1]) - (60 + 60 * number)) <= 2, device
+        assert moved[screens].mean() > 0.9 and not moved[~screens].any()  # they alone move
+        room = first[: round(560 * k), : round(740 * k)]  # the words, left of the tablet
+        lit = (room[..., 1] > 150) & (room[..., 2] > 150) & (room[..., 0] < 120)
+        assert lit.sum() > 200
         pictures[language] = first
     assert np.abs(pictures["en"] - pictures["de"]).mean() > 0.5  # in each README's language
+
+
+def test_the_devices_of_a_picture_stand_beside_one_another_and_are_told_where(scene):
+    """The panel, the tablet and the phone lie clear of each other, bezels and all, inside the
+    picture; and each loop is told all three, in millimetres, so that one light goes over them."""
+    light = scene.media_light
+    for size, devices in ((light.WIDE, light.hero_devices()),
+                          (light.NARROW, light.narrow_devices())):  # fmt: skip
+        outer = []
+        for device in devices:
+            x, y, w, h = device.box
+            assert w / h == pytest.approx(device.size[0] / device.size[1], rel=0.01), device
+            outer.append((x - device.border, y - device.border, x + w + device.border,
+                          y + h + device.border))  # fmt: skip
+        for n, one in enumerate(outer):
+            assert one[0] >= 40 and one[1] >= 40
+            assert one[2] <= size[0] - 40 and one[3] <= size[1] - 40
+            for other in outer[n + 1 :]:
+                apart = max(other[0] - one[2], one[0] - other[2], other[1] - one[3],
+                            one[1] - other[3])  # fmt: skip
+                assert apart >= 30, (size, one, other)
+        mm = light.millimetres(devices)
+        assert devices[0].box[2] * mm == pytest.approx(light.BAR_MM)  # the 9.2" in its own size
+        left, top, wide, high = light.around(devices)
+        config = light.DeviceStage(Path("home"), light.Settings(fps=25), devices, 2)._config()
+        told = tomllib.loads(config)
+        assert told["theme"] == light.THEMES[2] and told["device"]["orientation"] == "portrait"
+        assert [panel["theme"] for panel in told["panels"]] == list(light.THEMES[:2])
+        assert told["device"]["model"].startswith("phone-680x1508-")
+        for panel in (told["device"], *told["panels"]):
+            x, y = panel["at"]
+            assert left - 1 <= x <= left + wide and top - 1 <= y <= top + high
+
+
+def test_one_has_a_point_of_light_for_every_day_with_a_release(scene):
+    light = scene.media_light
+    versions = [version for version, _ in light.releases()]
+    days = sorted({day for _, day in light.releases()})
+    assert versions[0] == "0.1.0" and days[0] == "2026-10-01" and days[-1] < light.DAY
+    assert not any("rc" in version for version in versions)
+    assert set(light.MILESTONES) < set(versions)
+    # the READMEs count them
+    for page, words in (("README.md", "It took twelve weeks and {} versions"),
+                        ("README.de.md", "Es waren zwölf Wochen und {} Versionen")):  # fmt: skip
+        text = (TOOLS.parent / page).read_text(encoding="utf-8")
+        assert words.format(len(versions)) in text, page
+    picture = light.one()
+    assert picture.size == light.ONE and picture.mode == "RGBA"
+    drawn = np.asarray(picture, np.int16)
+    assert drawn[0, 0, 3] == 0 and drawn[400, 800, 3] == 255  # round corners on a clear ground
+    line = drawn[660, 140:1460, :3].min(axis=-1)
+    points = np.flatnonzero((line[1:] > 200) & (line[:-1] <= 200)).size  # nearly white
+    assert 0.8 * len(days) <= points <= len(days) + 1  # (two days beside each other may touch)
+    assert drawn[190:530, 560:1040, :3].min(axis=-1).max() > 235  # the light in the figures
+
+
+def test_a_phone_becomes_a_panel_in_three_steps(scene):
+    """The code in the picture is made up: an address of a home network and nobody's, and the
+    letters its QR code was made with."""
+    said = json.loads(scene.PAIRING.read_text(encoding="utf-8"))
+    pairing = said["pairing"]
+    assert [way["url"] for way in pairing["ways"]] == ["http://192.168.0.10:8766/"]
+    assert re.fullmatch(r"[A-Z0-9]{4}-[A-Z0-9]{4}", pairing["code"]) and said["phones"] == []
+    pytest.importorskip("playwright", reason="Playwright is not installed")
+    try:
+        pictures = [np.asarray(scene.phone_steps(language), np.int16) for language in ("en", "de")]
+    except scene.media_app.Unavailable as error:
+        pytest.skip(str(error))
+    for picture in pictures:
+        assert picture.shape[:2] == (scene.STEPS[1], scene.STEPS[0])
+        white = (picture > 250).all(axis=-1)
+        assert white[300:800, 100:560].mean() > 0.2  # the QR code, on its white ground
+        for left, right in ((200, 1000), (1000, 1470), (1470, 1950)):  # a number over each
+            assert (picture[40:104, left:right] > 230).all(axis=-1).any()
+        accent = (picture[..., 1] > 200) & (picture[..., 2] > 180) & (picture[..., 0] < 80)
+        assert accent[560:680, 1040:1460].mean() > 0.2  # the page's button on the phone
+    assert np.abs(pictures[0] - pictures[1]).mean() > 0.5  # each in its README's language
 
 
 def test_a_scene_draws_the_website_and_the_app_in_their_windows(scene, encode, tmp_path):
@@ -906,9 +1000,9 @@ def test_the_overview_shows_the_apps_own_icons_lit_on_a_tile(images):
         images.app_icon("nothing-of-the-sort")
 
 
-def test_the_top_of_the_readme_on_a_narrow_window_is_the_headline_over_the_5_inch(images):
-    """On a phone the wide top (the headline in a line over a bar) is a strip: the READMEs
-    name a picture of their own for it, the headline in two lines over Lumen v2 on the 5"."""
+def test_the_top_of_the_readme_on_a_narrow_window_is_the_headline_over_the_devices(images):
+    """On a phone the wide top is a strip with words too small to read: the READMEs name a
+    picture of their own for it, the headline in two lines over the three devices."""
     english, german = images.hero_phone("en"), images.hero_phone("de")
     for picture in (english, german):
         assert picture.width == 1000 and picture.height > picture.width  # upright

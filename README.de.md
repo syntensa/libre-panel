@@ -4,15 +4,15 @@
   <picture>
     <source media="(max-width: 600px)" srcset="docs/images/hero-phone-de.png">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/hero-de.png">
-    <img src="docs/media/hero-de.gif" width="100%" alt="Libre Panel. Die Werte deines PCs als bewegtes Licht. Frei und quelloffen, für die kleinen USB-Displays im Gehäuse deines PCs. Darunter Lumen v2, das eigene Theme von Libre Panel, im Videomodus auf einem 9,2-Zoll-Panel, mit weichem Licht, das hinter seinen Karten treibt: was gerade läuft, mit Cover, die Uhrzeit mit der Last als vorbeiziehendes Licht, vier drehende Lüfter und leuchtende Ringe für CPU, GPU und RAM">
+    <img src="docs/media/hero-de.gif" width="100%" alt="Libre Panel 1.0. Die Werte deines PCs als bewegtes Licht. Auf dem kleinen Display im PC-Gehäuse. Und jetzt auf deinem Handy. Drei Geräte in einem weichen Licht: das 9,2-Zoll-Panel mit dem, was gerade läuft, der Uhrzeit, vier Lüftern und leuchtenden Ringen für CPU, GPU und RAM; darüber ein Tablet mit jedem Kern, den Temperaturen, den Laufwerken und den Prozessen; und daneben hochkant ein Handy mit der Bildrate eines Spiels">
   </picture>
 </p>
 
 <p align="center">
   Libre Panel steuert die kleinen USB-Systemmonitor-Panels, die als TURZX, Turing Smart Screen,
-  WeAct, Kipye und unter vielen anderen Namen verkauft werden, bis zu vier zugleich: Prozessor,
-  Grafikkarte, Lüfter, Netzwerk, was gerade läuft und das Wetter, mit bis zu 50 Bildern pro
-  Sekunde. Es läuft sofort, unter Windows und Linux, ohne Konto und ohne Cloud.
+  WeAct, Kipye und unter vielen anderen Namen verkauft werden, und jetzt auch ein altes Handy oder
+  ein Tablet, bis zu vier zugleich: Prozessor, Grafikkarte, Lüfter, Netzwerk, was gerade läuft und
+  das Wetter. Es läuft sofort, unter Windows und Linux, ohne Konto und ohne Cloud.
 </p>
 
 <p align="center">
@@ -38,6 +38,7 @@
 
 <p align="center">
   <b>
+    <a href="#neu-in-10-dein-handy-ist-ein-panel">Neu in 1.0</a> ·
     <a href="#live-ausprobieren">Live ausprobieren</a> ·
     <a href="#funktionen">Funktionen</a> ·
     <a href="#die-app">Die App</a> ·
@@ -50,308 +51,237 @@
   </b>
 </p>
 
-<table align="center">
-<tr>
-<td width="33%" align="center" valign="top">
-<a href="#alles-ist-dabei"><img src="docs/images/icon-check.svg" width="56" height="56" alt=""></a><br>
-<b>Läuft sofort</b><br>
-<sub>Kein anderes Programm nötig.</sub>
-</td>
-<td width="33%" align="center" valign="top">
-<a href="#die-app"><img src="docs/images/icon-blocks.svg" width="56" height="56" alt=""></a><br>
-<b>Selbst gestalten</b><br>
-<sub>35 Module, ein Look, dein Theme.</sub>
-</td>
-<td width="33%" align="center" valign="top">
-<a href="#datenschutz"><img src="docs/images/icon-lock.svg" width="56" height="56" alt=""></a><br>
-<b>Privat von Grund auf</b><br>
-<sub>Kein Konto, keine Telemetrie.</sub>
-</td>
-</tr>
-</table>
-
 <p align="center">
   <sub><b>Läuft mit</b> Turing / TURZX · Turing Smart Screen · JONSBO · Waveshare · WeAct ·
   Kipye · UsbPCMonitor · XuanFang · Lian Li · Thermalright · BeadaPanel · NZXT Kraken ·
   Thermaltake · AIGO · Valkyrie · <a href="#unterstützte-panels">alle Panels</a></sub>
 </p>
 
+## Neu in 1.0: dein Handy ist ein Panel
+
+<p><img src="docs/images/phone-steps-de.png" width="100%" alt="Drei Schritte auf einer Linie aus Licht. 1: die Einstellungen der App mit einem QR-Code, der Adresse http://192.168.0.10:8766/ und einem Code zum Tippen. 2: ein Handy, das die Adresse geöffnet hat, mit dem Knopf Jetzt starten. 3: das Handy als Panel, mit der Erde, die sich dreht, vier Uhren und dem Mond"></p>
+
+Ein altes Handy oder ein Tablet zeigt die Bildschirme von Libre Panel in seinem Browser, im
+Vollbild, quer oder hochkant. Installiert wird darauf nichts.
+
+1. **Code anzeigen**: *Einstellungen → Panel → Handy oder Tablet als Panel → Code anzeigen*.
+2. **Scannen**: die Kamera des Handys darauf richten, die Adresse öffnen und auf *Jetzt starten*
+   tippen.
+3. **Fertig.** Das Handy zeichnet die Bildschirme selbst, darum gleiten sie wie auf einem Panel im
+   Videomodus, während der PC nur die Messwerte schickt.
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/de/#phones"><img src="docs/images/tile-phones.png" width="100%" alt="Ein Tablet mit Lumen v2 und ein Handy mit Terra, der Erde, die sich dreht, beide als Panel des PCs"></a><br>
+<b>Ein Panel wie jedes andere</b><br>
+<sub>Mit eigenem Theme, den Hinweisen und dem Licht, allein oder neben deinen anderen Panels.</sub></td>
+<td width="50%" valign="top"><a href="docs/CONFIGURATION.md#the-phone-or-tablet-as-a-monitor"><img src="docs/images/tile-monitor.png" width="100%" alt="Ein Fenster des Desktops, halb auf dem Monitor des PCs und halb auf einem Tablet daneben"></a><br>
+<b>Oder ein kabelloser Monitor</b><br>
+<sub>Ein zweiter Desktop, ein Monitor, ein Fenster oder ein Video, als Videostrom mit kurzer Verzögerung.</sub></td>
+</tr>
+</table>
+
+Es ist aus, bis du das erste Gerät koppelst, und geht nur im Heimnetz, dort unverschlüsselt
+([was genau](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel), englisch). Ausprobiert ist es
+bisher mit Browsern unter Linux und im Android-Emulator, noch nicht mit echten Handys und Tablets,
+über ein echtes WLAN oder unter Windows: [Wie es bei dir läuft](https://github.com/syntensa/libre-panel/issues), hilft
+dem Projekt weiter.
+
+**Auch neu:** Dein KI-Assistent [gestaltet Themes](#mach-es-zu-deinem) nach dem, was du ihm sagst, und
+ein USB-Mitschnitt, [gelesen in deinem Browser](https://syntensa.github.io/libre-panel/de/capture/),
+sagt, welches Protokoll ein unbekanntes Panel spricht. [Alles zu 1.0](CHANGELOG.md) (englisch).
+
 ## Live ausprobieren
 
 <p><a href="https://syntensa.github.io/libre-panel/de/"><img src="docs/images/live-panels.png" width="100%" alt="Lumen v2, das eigene Theme von Libre Panel, auf jedem Panel, das das Live-Panel anbietet, jedes in seinem Rahmen: eine 9,2-Zoll-Leiste mit dem, was läuft, der Uhrzeit über der Last der letzten Minute, den Lüftern und leuchtenden Ringen für CPU, GPU und RAM; darunter das 12,3-Zoll- und das 5-Zoll-Panel; daneben das runde 2,1-Zoll-Panel mit seinen Ringen um die Uhrzeit, das 3,5-Zoll-Panel, der 0,96-Zoll-Stick mit der Uhrzeit und einem Ring und eine Leiste hochkant"></a></p>
 
-**Das Panel auf der [Website](https://syntensa.github.io/libre-panel/de/) ist kein Video.** Es ist der eigene Renderer von Libre
-Panel, als WebAssembly gebaut, und zeichnet in deinem Browser. Wähle ein Theme und ein Panel,
-vom 0,96"-Stick bis zum 12,3", rund oder hochkant; wähle, wie ein Bildschirm in den nächsten
-übergeht; und schiebe die Last hoch, bis der Prozessor zu heiß wird und der Rand des Panels
-rot pulsiert, wie auf dem echten. Ohne Installation.
+**Das Panel auf der [Website](https://syntensa.github.io/libre-panel/de/) ist kein Video.** Es ist
+der eigene Renderer von Libre Panel, als WebAssembly gebaut, und zeichnet in deinem Browser. Wähle
+ein Theme und ein Panel, vom 0,96"-Stick bis zum 12,3", rund oder hochkant, und schiebe die Last
+hoch, bis der Prozessor zu heiß wird und der Rand des Panels rot pulsiert, wie auf dem echten.
 
 ## Funktionen
 
-<table>
+<table align="center">
 <tr>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/de/#video-mode"><img src="docs/images/tile-video-mode.png" width="100%" alt="Lumens leuchtende Ringe für CPU, GPU und RAM aus der Nähe"></a><br>
-<b>Videomodus</b><br>
-<sub>Bis zu 50 Bilder pro Sekunde: Zahlen zählen, Ringe gleiten, und Lüfter drehen sich.</sub>
-</td>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/de/#light"><img src="docs/images/tile-light.png" width="100%" alt="Lumen v2 mit seinem Licht hinter den Karten, die Ringe von einem Arbeitsschub hochgetrieben"></a><br>
-<b>Bewegtes Licht</b><br>
-<sub>Ein weiches Licht zieht hinter den Karten über all deine Panels und wird mit der Last wärmer.</sub>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/de/#transitions"><img src="docs/images/tile-transitions.png" width="100%" alt="Die Verwandlung auf halbem Weg: die Uhrzeit und die Ringe von Lumen v2 unterwegs zu ihren Plätzen in Arena v2"></a><br>
-<b>Übergänge</b><br>
-<sub>Bei der Verwandlung fliegt, was beide Bildschirme zeigen, an seinen neuen Platz und in seine neue Größe.</sub>
-</td>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/de/#cards"><img src="docs/images/tile-cards.png" width="100%" alt="Lumens Kartenplatz mit dem Wetter: jetzt und die nächsten Stunden"></a><br>
-<b>Karten</b><br>
-<sub>Ein Platz, mehrere Karten: was läuft, das Wetter, der Tag, eine Uhr, der Mond, deine Termine.</sub>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/de/#notices"><img src="docs/images/tile-notices.png" width="100%" alt="Die Lautstärke über Lumen als Ring, der sich füllt, die Zahl darin"></a><br>
-<b>Hinweise</b><br>
-<sub>Die Lautstärke im Look deiner Wahl; ein neuer Titel, ein erreichter Grenzwert, eigene Skripte.</sub>
-</td>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/de/#game"><img src="docs/images/tile-game.png" width="100%" alt="Arena im Spielmodus: die Bildrate groß, ihr 1%-Tief und die Framezeit"></a><br>
-<b>Spielmodus</b><br>
-<sub>Ein Auftritt für jedes Spiel, die Bildrate mit ihren Tiefs und ein Rundenbericht.</sub>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/de/#screens"><img src="docs/images/tile-screens.png" width="100%" alt="Encore, der Bildschirm für Musik: das Cover groß, seine Farben hinter dem Titel"></a><br>
-<b>Bildschirme</b><br>
-<sub>Für Musik, das Wetter und die Uhrzeit: Encore, Nimbus und Almanac.</sub>
-</td>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/de/#screens-in-turn"><img src="docs/images/tile-screens-in-turn.png" width="100%" alt="Nimbus, der Bildschirm für das Wetter: jetzt, die nächsten Stunden und die nächsten Tage"></a><br>
-<b>Abfolge</b><br>
-<sub>Fünf Minuten dies, zehn Minuten das, und wieder von vorn.</sub>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/de/#ai"><img src="docs/images/tile-agents.png" width="100%" alt="Agents: Claude Code bei der Arbeit, mit den Kosten des Tages und dem Verbrauch von fünf Stunden und sieben Tagen"></a><br>
-<b>KI-Aktivität</b><br>
-<sub>Was Claude Code und Codex gerade tun, was der Tag gekostet hat, wie viel der Limits verbraucht ist.</sub>
-</td>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/de/#several"><img src="docs/images/tile-panels.png" width="100%" alt="Drei Panels zugleich: eine 9,2-Zoll-Leiste mit Lumen, ihr Companion und ein 3,5-Zoll-Panel"></a><br>
-<b>Mehrere Panels zugleich</b><br>
-<sub>Bis zu vier, jedes mit eigenem Theme, in einem Takt; Companions zeigen, was das erste auslässt.</sub>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/de/#sizes"><img src="docs/images/tile-vertical.png" width="100%" alt="Die Bildschirme von Libre Panel für eine Leiste, die hochkant steht, nebeneinander"></a><br>
-<b>Jedes Panel</b><br>
-<sub>Von 0,96 bis 12,3 Zoll, rund und hochkant: Jedes Theme legt sich neu aus.</sub>
-</td>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/de/#start-screen"><img src="docs/images/tile-start-screen.png" width="100%" alt="Das Bootlogo des Panels: Zeichen und Name von Libre Panel"></a><br>
-<b>Startbildschirm</b><br>
-<sub>Das eigene Bootlogo und der Standby-Clip des Panels, im Look von Libre Panel.</sub>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/de/#phones"><img src="docs/images/tile-phones.png" width="100%" alt="Ein Tablet mit Lumen v2 und ein Handy mit Terra, der Erde, die sich dreht, beide als Panel des PCs"></a><br>
-<b>Handy oder Tablet</b><br>
-<sub>Ein altes wird zum Panel oder zum kabellosen Monitor, in seinem Browser: ohne Installation.</sub>
-</td>
-<td width="50%" valign="top">
-<a href="https://syntensa.github.io/libre-panel/de/#conversation"><img src="docs/images/tile-in-conversation.png" width="100%" alt="Tube Radio, ein Theme, das ein KI-Assistent aus einem Satz gemacht hat: eine bernsteinfarbene Skala für den Prozessor und eine beleuchtete Leiste mit Zeigern"></a><br>
-<b>Gestalten im Gespräch</b><br>
-<sub>Sag deinem KI-Assistenten, wie das Panel aussehen soll; er macht das Theme.</sub>
-</td>
+<td width="33%" align="center" valign="top"><a href="#alles-ist-dabei"><img src="docs/images/icon-check.svg" width="56" height="56" alt=""></a><br>
+<b>Läuft sofort</b><br>
+<sub>Kein anderes Programm nötig.</sub></td>
+<td width="33%" align="center" valign="top"><a href="#die-app"><img src="docs/images/icon-blocks.svg" width="56" height="56" alt=""></a><br>
+<b>Selbst gestalten</b><br>
+<sub>35 Module, ein Look, dein Theme.</sub></td>
+<td width="33%" align="center" valign="top"><a href="#datenschutz"><img src="docs/images/icon-lock.svg" width="56" height="56" alt=""></a><br>
+<b>Privat von Grund auf</b><br>
+<sub>Kein Konto, keine Telemetrie.</sub></td>
 </tr>
 </table>
 
-<p align="center"><sub>Jedes Bild ist Libre Panel selbst, mit Demo-Werten. Eine Kachel öffnet ihren Clip auf der Website.</sub></p>
+Jedes Bild ist Libre Panel selbst, mit Demo-Werten. Eine Kachel öffnet ihren Clip auf der Website.
+
+### Auf dem Panel
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/de/#video-mode"><img src="docs/images/tile-video-mode.png" width="100%" alt="Lumens leuchtende Ringe für CPU, GPU und RAM aus der Nähe"></a><br>
+<b>Videomodus</b><br>
+<sub>Bis zu 50 Bilder pro Sekunde: Zahlen zählen, Ringe gleiten, und Lüfter drehen sich.</sub></td>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/de/#light"><img src="docs/images/tile-light.png" width="100%" alt="Lumen v2 mit seinem Licht hinter den Karten, die Ringe von einem Arbeitsschub hochgetrieben"></a><br>
+<b>Bewegtes Licht</b><br>
+<sub>Ein weiches Licht zieht hinter den Karten über all deine Panels und wird mit der Last wärmer.</sub></td>
+</tr><tr>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/de/#transitions"><img src="docs/images/tile-transitions.png" width="100%" alt="Die Verwandlung auf halbem Weg: die Uhrzeit und die Ringe von Lumen v2 unterwegs zu ihren Plätzen in Arena v2"></a><br>
+<b>Übergänge</b><br>
+<sub>Bei der Verwandlung fliegt, was beide Bildschirme zeigen, an seinen neuen Platz und in seine neue Größe.</sub></td>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/de/#screens"><img src="docs/images/tile-screens.png" width="100%" alt="Encore, der Bildschirm für Musik: das Cover groß, seine Farben hinter dem Titel"></a><br>
+<b>Bildschirme</b><br>
+<sub>Für Musik, das Wetter und die Uhrzeit: Encore, Nimbus und Almanac.</sub></td>
+</tr>
+</table>
 
 <details>
-<summary><b>Jede davon in ein paar Sätzen</b>, dazu das Panel als Monitor, der Player und der Startbildschirm</summary>
+<summary><b>Mehr auf dem Panel</b>: Karten, Hinweise, die Abfolge, und jedes in ein paar Sätzen</summary>
+<br>
 
-### Bis zu 50 Bilder pro Sekunde
+<table>
+<tr>
+<td width="33%" valign="top"><a href="https://syntensa.github.io/libre-panel/de/#cards"><img src="docs/images/tile-cards.png" width="100%" alt="Lumens Kartenplatz mit dem Wetter: jetzt und die nächsten Stunden"></a><br>
+<b>Karten</b></td>
+<td width="33%" valign="top"><a href="https://syntensa.github.io/libre-panel/de/#notices"><img src="docs/images/tile-notices.png" width="100%" alt="Die Lautstärke über Lumen als Ring, der sich füllt, die Zahl darin"></a><br>
+<b>Hinweise</b></td>
+<td width="33%" valign="top"><a href="https://syntensa.github.io/libre-panel/de/#screens-in-turn"><img src="docs/images/tile-screens-in-turn.png" width="100%" alt="Nimbus, der Bildschirm für das Wetter: jetzt, die nächsten Stunden und die nächsten Tage"></a><br>
+<b>Abfolge</b></td>
+</tr>
+</table>
 
-TURZX-USB-Panels haben einen Videodecoder, und Libre Panel füttert ihn mit bis zu 50 Bildern
-pro Sekunde: Zahlen zählen zum nächsten Messwert, Ringe und Balken gleiten, Verläufe scrollen
-mit jedem Bild ein Stück weiter, und Lüfter drehen mit ihrer echten Drehzahl. Werte liegen als
-Licht in gefrästen Rillen. Standard sind 25 Bilder pro Sekunde, flüssig und für den PC
-deutlich leichter; alle anderen Panels bekommen Standbilder, gesendet nur dort, wo sich etwas
-ändert.
+- **Videomodus.** TURZX-USB-Panels haben einen Videodecoder, und Libre Panel füttert ihn mit bis zu
+  50 Bildern pro Sekunde: Zahlen zählen zum nächsten Messwert, Verläufe scrollen mit jedem Bild ein
+  Stück weiter, und Lüfter drehen mit ihrer echten Drehzahl. Standard sind 25, flüssig und für den
+  PC deutlich leichter; die anderen USB- und COM-Port-Panels bekommen Standbilder, gesendet nur dort,
+  wo sich etwas ändert.
+- **Bewegtes Licht.** Lumen, Arena und Encore gibt es in einer zweiten Version mit weichen
+  Lichtflecken, die hinter den Karten treiben, über alle deine Panels wie über eins, und wärmer
+  werden, während der PC arbeitet; bei Encore nehmen sie die Farben des Covers an. Auf jedem Theme
+  atmet das Ende eines Rings, der neueste Punkt eines Verlaufs schlägt mit jedem Messwert, und das
+  Cover leuchtet. Jede Art lässt sich unter *Einstellungen → Panel → Bewegtes Licht* abschalten.
+- **Übergänge.** Die *Verwandlung* bringt, was beide Bildschirme zeigen (die Uhrzeit, einen Ring, das
+  Cover, das Logo eines Spiels), an seinen neuen Platz, sogar von einem Panel zum anderen. Bei der
+  *Kaskade* steigen die neuen Karten nacheinander herein, ein *Komet* fliegt hinüber, ein *Portal*
+  öffnet sich. Mit mehr als einem Panel laufen Schübe, Wischer und die Lichtlinie über alle.
+- **Bildschirme.** **Encore** hat das Cover groß und seine Farben hinter dem ganzen Bildschirm,
+  **Nimbus** die nächsten Tage und den Mond, **Almanac** den Monat und **Almanac Analog** einen
+  gleitenden Sekundenzeiger. Encore übernimmt, solange ein Titel läuft, und Almanac, wenn du
+  weggehst, oder sie wechseln sich ab: fünf Minuten dies, zehn Minuten das, und wieder von vorn.
+- **Karten.** Ein Kartenfach auf Lumen, mehrere Karten: was läuft, das Wetter mit den nächsten
+  Stunden, der Tag, ein Zifferblatt, der Mond oder deine Termine. Die erste, die etwas zu zeigen
+  hat, ist zu sehen, oder sie wechseln sich ab, jede für ihre Minuten.
+- **Hinweise.** Dreh an der Lautstärke, und sie erscheint über jedem Bildschirm, als *Leiste*, als
+  *Pegel*, als *Ring* oder *Groß*. Ein neuer Titel, ein Sensor über einer Grenze, die du festlegst,
+  ein angesteckter Controller (Windows) und deine eigenen Skripte
+  (`libre-panel notify "Rendern fertig"`) bekommen kurze Hinweise in den Farben des Themes.
+</details>
 
-[Der Clip, auf der Website](https://syntensa.github.io/libre-panel/de/#video-mode)
+### Beim Spielen und Arbeiten
 
-### Licht, das sich bewegt
+<table>
+<tr>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/de/#game"><img src="docs/images/tile-game.png" width="100%" alt="Arena im Spielmodus: die Bildrate groß, ihr 1%-Tief und die Framezeit"></a><br>
+<b>Spielmodus</b><br>
+<sub>Ein Auftritt für jedes Spiel, die Bildrate mit ihren Tiefs und ein Rundenbericht.</sub></td>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/de/#ai"><img src="docs/images/tile-agents.png" width="100%" alt="Agents: Claude Code bei der Arbeit, mit den Kosten des Tages und dem Verbrauch von fünf Stunden und sieben Tagen"></a><br>
+<b>KI-Aktivität</b><br>
+<sub>Was Claude Code und Codex gerade tun, was der Tag gekostet hat, wie viel der Limits verbraucht ist.</sub></td>
+</tr>
+</table>
 
-Lumen, Arena und Encore gibt es in einer zweiten Version mit eigenem Licht: weiche Flecken, die
-hinter den Karten treiben, über alle deine Panels wie über eins, und wärmer werden, während der
-PC arbeitet; bei Encore nehmen sie die Farben des Covers an, das gerade läuft. Und auf jedem
-Theme bewegt sich das Licht ein wenig: Das Ende eines Rings atmet, der neueste Punkt eines
-Verlaufs schlägt mit jedem Messwert, und das Cover leuchtet in seinen eigenen Farben. Jede Art
-lässt sich unter *Einstellungen → Panel → Bewegtes Licht* abschalten.
+<details>
+<summary><b>Mehr zu beidem</b>: welche Launcher, woher die Bildrate kommt, der Rundenbericht</summary>
+<br>
 
-[Der Clip, auf der Website](https://syntensa.github.io/libre-panel/de/#light)
+- **Spielmodus.** Starte ein Spiel, und der Bildschirm schließt sich zu einer Linie, sein Name
+  leuchtet auf, und **Arena** öffnet sich: die FPS mit jedem Frame, wie er gemessen wurde, das
+  1-%-Low, die Frametime und wer sie bremst. Das Spiel kommt aus deinem Launcher (Steam, Epic, GOG,
+  Ubisoft Connect, EA app, Battle.net, Xbox-App, Heroic, Lutris und mehr), die FPS von PresentMon,
+  RTSS oder MangoHud. Jedes Spiel kann [sein eigenes Theme](docs/CONFIGURATION.md#a-theme-for-a-game)
+  haben.
+- **Der Rundenbericht**, wenn du ihn einschaltest, vergleicht eine Runde mit deinen letzten zehn: die
+  Lows, der längste Frame, was gebremst hat und wie warm es wurde.
+- **KI-Aktivität.** Arbeitet, wartet auf dich oder ruht, mit dem Werkzeug bei der Arbeit, den Kosten
+  des Tages und wie viel von den Limits des Abos verbraucht ist. Auf Lumen kommt die KI-Karte von
+  selbst, während eines davon arbeitet; **Agents** gibt ihnen einen eigenen Bildschirm. Nichts
+  verlässt diesen PC ([KI-Aktivität](docs/CONFIGURATION.md#ai-activity), englisch).
+</details>
 
-### Karten im Wechsel
+### Überall
 
-Ein Kartenfach auf Lumen, mehrere Karten: was gerade läuft, mit Cover, das Wetter mit bewegten
-Symbolen und den nächsten Stunden, der Tag, ein Zifferblatt, der Mond oder deine Termine. Die
-erste, die etwas zu zeigen hat, ist zu sehen, oder sie wechseln sich ab, jede für ihre Minuten.
-Von einer zur nächsten geht das Fach, wie du willst: mit einer Lichtlinie, einer Überblendung,
-einem Schub zur Seite oder nach oben oder einem Lichtstrahl, der darüberwischt.
+<table>
+<tr>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/de/#several"><img src="docs/images/tile-panels.png" width="100%" alt="Drei Panels zugleich: eine 9,2-Zoll-Leiste mit Lumen, ihr Companion und ein 3,5-Zoll-Panel"></a><br>
+<b>Mehrere Panels zugleich</b><br>
+<sub>Bis zu vier, jedes mit eigenem Theme, in einem Takt; Companions zeigen, was das erste auslässt.</sub></td>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/de/#sizes"><img src="docs/images/tile-vertical.png" width="100%" alt="Die Bildschirme von Libre Panel für eine Leiste, die hochkant steht, nebeneinander"></a><br>
+<b>Jedes Panel</b><br>
+<sub>Von 0,96 bis 12,3 Zoll, rund und hochkant: Jedes Theme legt sich neu aus.</sub></td>
+</tr>
+</table>
 
-[Der Clip, auf der Website](https://syntensa.github.io/libre-panel/de/#cards)
+<details>
+<summary><b>Mehr zu deinen Panels</b>: Companions, Szenen, das Panel als Monitor, der Player</summary>
+<br>
 
-### Von einem Bildschirm zum nächsten
+- **Mehrere Panels.** Dieselben Messwerte im selben Takt; das Licht und die Übergänge laufen über sie
+  wie über einen Bildschirm. Ein Panel neben Lumen bekommt **Lumen Companion**: jeden Kern, die
+  Temperaturen mit drehenden Lüftern, die Laufwerke und die Prozesse, und Lumen lässt weg, was sein
+  Companion zeigt. Ein Bild kann sich über alle Panels spannen, **Szenen** legen mit einem Klick auf
+  jedes Panel ein Theme, und erreicht ein Sensor seine kritische Grenze, pulsiert der Rand jedes
+  Panels rot. Die drei Lüfter-Displays eines JONSBO ZC-360 sind drei eigene Panels
+  ([mehrere Panels zugleich](docs/CONFIGURATION.md#more-panels-at-once), englisch).
+- **Jede Größe.** Die runden Panels bekommen Bildschirme, die für den Kreis angelegt sind, und auf
+  einer hochkant montierten Leiste wird jeder Bildschirm neu angeordnet statt gedreht.
+- **Das Panel als Monitor.** *Bildschirm* bringt einen deiner Monitore, einen Teil davon, ein Fenster
+  oder einen eigenen Monitor, auf den der Desktop sich erweitert, auf ein Panel. Unter Windows (mit
+  dem quelloffenen Virtual Display Driver, aus der App eingerichtet) und unter Linux mit X11 und
+  Wayland. Ein TURZX-Panel im Videomodus bekommt ihn direkt als Videostrom.
+- **Der Player** zeigt deine Videos, GIFs und Bilder auf einem Panel statt seines Themes: hineinziehen,
+  eins anklicken, und die Bibliothek spielt von dort an, immer wieder oder gemischt, mit Pause,
+  Weiter und Spulen. Beim Stoppen kommt das Theme zurück.
+</details>
 
-Ein neuer Bildschirm kommt, wie du willst. Bei der *Verwandlung* fliegt, was beide Bildschirme
-zeigen (die Uhrzeit, ein Ring, das Cover, das Logo eines Spiels), an seinen neuen Platz und in
-seine neue Größe, sogar von einem Panel zum anderen. Bei der *Kaskade* steigen die Karten des
-neuen Bildschirms nacheinander herein, ein *Komet* fliegt mit leuchtendem Schweif hinüber, und
-ein *Portal* öffnet sich auf den neuen Bildschirm. Mit mehr als einem Panel laufen Schübe,
-Wischer und die Lichtlinie über alle wie über einen Bildschirm.
+### Mach es zu deinem
 
-[Der Clip, auf der Website](https://syntensa.github.io/libre-panel/de/#transitions)
+<table>
+<tr>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/de/#conversation"><img src="docs/images/tile-in-conversation.png" width="100%" alt="Tube Radio, ein Theme, das ein KI-Assistent aus einem Satz gemacht hat: eine bernsteinfarbene Skala für den Prozessor und eine beleuchtete Leiste mit Zeigern"></a><br>
+<b>Gestalten im Gespräch</b><br>
+<sub>Sag deinem KI-Assistenten, wie das Panel aussehen soll; er macht das Theme.</sub></td>
+<td width="50%" valign="top"><a href="https://syntensa.github.io/libre-panel/de/#start-screen"><img src="docs/images/tile-start-screen.png" width="100%" alt="Das Bootlogo des Panels: Zeichen und Name von Libre Panel"></a><br>
+<b>Startbildschirm</b><br>
+<sub>Das eigene Bootlogo und der Standby-Clip des Panels, im Look von Libre Panel.</sub></td>
+</tr>
+</table>
 
-### Hinweise
+<details>
+<summary><b>Mehr zu beidem</b>: welche Assistenten, und welche Panels einen Startbildschirm bekommen</summary>
+<br>
 
-Dreh an der Lautstärke, und sie erscheint über jedem Screen, im Look deiner Wahl: als *Leiste*
-am Rand, als *Pegel*, die steigen, als *Ring*, der sich füllt, oder *Groß*. Ein neuer Titel mit
-Cover, ein Sensor über einer Grenze, die du festlegst, ein angesteckter Controller (Windows)
-und deine eigenen Skripte (`libre-panel notify "Rendern fertig"`) bekommen kurze Hinweise in
-den Farben des Themes.
-
-[Der Clip, auf der Website](https://syntensa.github.io/libre-panel/de/#notices)
-
-### Spielmodus
-
-Starte ein Spiel, und der Bildschirm schließt sich zu einer Linie, der Name des Spiels leuchtet
-auf, und **Arena** öffnet sich: die FPS mit jedem Frame, wie er gemessen wurde, das 1-%-Low,
-die Frametime und wer sie bremst. Das Spiel kommt aus deinem Launcher (Steam, Epic, GOG,
-Ubisoft Connect, EA app, Battle.net, Xbox-App, Heroic, Lutris und mehr), die FPS von
-PresentMon, RTSS oder MangoHud. Jedes Spiel kann
-[sein eigenes Theme](docs/CONFIGURATION.md#a-theme-for-a-game) haben.
-
-Nach einer Runde vergleicht ein optionaler **Rundenbericht** sie mit deinen letzten zehn: die
-Lows, der längste Frame, was gebremst hat und wie warm es wurde.
-
-[Der Clip, auf der Website](https://syntensa.github.io/libre-panel/de/#game)
-
-### Bildschirme für Musik, Wetter und Uhrzeit
-
-**Encore** ist für Musik, mit dem Cover groß und seinen Farben hinter dem ganzen Bildschirm;
-**Nimbus** fürs Wetter, mit den nächsten Tagen und dem Mond; **Almanac** ist eine Uhr mit dem
-Monat und **Almanac Analog** ein Zifferblatt mit gleitendem Sekundenzeiger. Encore übernimmt,
-solange ein Titel läuft, und Almanac, wenn du weggehst, oder die Bildschirme wechseln sich ab:
-fünf Minuten dies, zehn Minuten das, und wieder von vorn.
-
-[Der Clip, auf der Website](https://syntensa.github.io/libre-panel/de/#screens)
-
-### Was deine KI-Werkzeuge gerade tun
-
-Claude Code und Codex auf diesem PC: arbeitet, wartet auf dich oder ruht, mit dem Werkzeug bei
-der Arbeit, den Kosten des Tages und wie viel von den Limits des Abos verbraucht ist. Auf Lumen
-kommt die KI-Karte von selbst, während eines davon arbeitet; **Agents** gibt ihnen einen eigenen
-Bildschirm. Nichts verlässt diesen PC
-([KI-Aktivität](docs/CONFIGURATION.md#ai-activity), englisch).
-
-[Der Clip, auf der Website](https://syntensa.github.io/libre-panel/de/#ai)
-
-### Mehrere Panels zugleich
-
-Bis zu vier Panels, jedes mit eigenem Theme, auf denselben Messwerten und im selben Takt; das
-Licht der v2-Themes und die Übergänge laufen über sie wie über einen Bildschirm. Ein Panel neben
-Lumen bekommt **Lumen Companion**: jeden Kern, die Temperaturen mit drehenden Lüftern, die
-Laufwerke und die Prozesse, und Lumen lässt weg, was sein Companion zeigt. Ein Bild kann sich
-über alle Panels spannen, **Szenen** legen mit einem Klick auf jedes Panel ein Theme, und
-erreicht ein Sensor seine kritische Grenze, pulsiert der Rand jedes Panels rot. Die drei
-Lüfter-Displays eines JONSBO ZC-360 sind drei eigene Panels
-([mehrere Panels zugleich](docs/CONFIGURATION.md#more-panels-at-once), englisch).
-
-[Der Clip, auf der Website](https://syntensa.github.io/libre-panel/de/#several)
-
-### Das Panel als Monitor
-
-**Bildschirm** in der App bringt einen Bildschirm des Computers aufs Panel: einen deiner
-Monitore, einen Teil davon, ein Fenster oder einen eigenen Monitor, auf den der Desktop sich
-erweitert und auf den Fenster gehen wie auf jeden anderen. Unter Windows (mit dem quelloffenen
-Virtual Display Driver, aus der App eingerichtet) und unter Linux mit X11 und Wayland. Ein
-TURZX-Panel im Videomodus bekommt ihn direkt als Videostrom.
-
-[Der Clip, auf der Website](https://syntensa.github.io/libre-panel/de/#app)
-
-### Ein Handy oder Tablet als Panel
-
-Ein altes Handy oder ein Tablet zeigt die Bildschirme von Libre Panel in seinem Browser, im
-Vollbild, quer oder hochkant. *Einstellungen → Panel → Handy oder Tablet als Panel* zeigt einen
-Code zum Scannen; installiert wird darauf nichts. Das Gerät zeichnet die Bildschirme selbst,
-darum gleiten sie dort wie auf einem Panel im Videomodus, während der PC nur die Messwerte
-schickt. Es ist ein Panel wie jedes andere, mit eigenem Theme, dem Licht und den Hinweisen. Aus,
-bis du das erste koppelst
-([so geht es](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel), englisch).
-
-Es ist auch ein **kabelloser Monitor**: *Bildschirm* bringt einen Monitor, ein Fenster oder einen
-zweiten Desktop darauf und der *Player* ein Video, als Videostrom mit kurzer Verzögerung
-([so geht es](docs/CONFIGURATION.md#the-phone-or-tablet-as-a-monitor), englisch).
-
-[Auf der Website](https://syntensa.github.io/libre-panel/de/#phones)
-
-### Gestalten im Gespräch
-
-Sag dem KI-Assistenten, den du schon nutzt (Claude Code, Codex, Claude Desktop), wie dein Panel
-aussehen soll. Er macht das Theme, sieht sich das Bild an, verbessert es und zeigt es auf dem
-Panel; ein Klick in *Start → Themes* richtet das ein. Libre Panel enthält keine KI und sendet
-selbst nichts ([so geht es](docs/THEMES.md#design-with-your-ai-assistant), englisch).
-
-[Auf der Website](https://syntensa.github.io/libre-panel/de/#conversation)
-
-### Der Player
-
-Deine Videos, GIFs und Bilder auf einem Panel statt seines Themes: In den **Player** ziehen,
-eins anklicken, und die Bibliothek spielt von dort an, jedes Bild in seinem Moment. Anhalten,
-weiterspringen und spulen, während die App das eigene Bild des Panels zeigt, immer wieder oder
-gemischt; beim Stoppen kommt das Theme zurück.
-
-[Der Clip, auf der Website](https://syntensa.github.io/libre-panel/de/#app)
-
-### Der eigene Startbildschirm des Panels
-
-TURZX-USB-Panels zeigen beim Einschalten ein eigenes Logo und spielen beim Start des PCs einen
-Clip. Libre Panel zeichnet beides im Look deiner Wahl (dem eigenen, Polarlicht, Puls, Platine,
-Nacht, Pegel oder Dunkel), passend zur Größe deines Panels, und gibt dir die Dateien dazu.
-
-**Auf dem 9,2" und dem 12,3" spielt Libre Panel sie auf das Panel**, auf einen Klick unter
-*Einstellungen → Panel → Startbildschirm*. Die Dateien werden für einen Platz gemacht, der
-sicher da ist (höchstens 480.000 Bytes auf dem 9,2", 650.000 auf dem 12,3"), das Panel wird
-vor und nach jedem Schreiben gefragt, was auf ihm liegt, und nichts wird gelöscht, um Platz zu
-schaffen. Genau das fehlte 0.9.1: Einem 9,2"-Panel ging der Platz für seinen Startbildschirm
-aus, und es startet seitdem immer wieder neu. Pegel hat mehr Details, als fein in diesen Platz
-passen, und wird nicht geschrieben. **Das 8,8"** bekommt den Platz des 9,2"; auf **die anderen
-Panels der Familie**, deren Platz nicht bekannt ist, schreibt es nur, wenn du es nach einer
-deutlichen Warnung auf eigenes Risiko ausprobierst, und bittet dich danach, das Ergebnis zu
-teilen, damit das Modell für alle freigegeben werden kann. Was auf einem Panel liegt, lässt
-sich immer abfragen, und ein Bootlogo wieder entfernen: dann zeigt das Panel sein Werkslogo.
-
-[Der Clip, auf der Website](https://syntensa.github.io/libre-panel/de/#start-screen)
-
-### Jede Größe, rund und hochkant
-
-Vom 0,96"-Stick bis zum 12,3"-Display: Jedes Theme passt auf jedes Panel und ordnet sich dafür
-neu an. Die runden Panels bekommen eigene Bildschirme, für den Kreis angelegt, und auf einer
-hochkant montierten Leiste wird jeder Bildschirm neu angeordnet statt gedreht.
-
-[Der Clip, auf der Website](https://syntensa.github.io/libre-panel/de/#sizes)
-
+- **Gestalten im Gespräch.** Sag dem KI-Assistenten, den du schon nutzt (Claude Code, Codex, Claude
+  Desktop), wie dein Panel aussehen soll. Er macht das Theme, sieht sich das Bild an, verbessert es
+  und zeigt es auf dem Panel; ein Klick in *Start → Themes* richtet das ein. Libre Panel enthält
+  keine KI und sendet selbst nichts ([so geht es](docs/THEMES.md#design-with-your-ai-assistant),
+  englisch).
+- **Startbildschirm.** TURZX-USB-Panels zeigen beim Einschalten ein eigenes Logo und spielen beim
+  Start des PCs einen Clip. Libre Panel zeichnet beides im Look deiner Wahl (dem eigenen, Polarlicht,
+  Puls, Platine, Nacht, Pegel oder Dunkel), passend zur Größe deines Panels, und gibt dir die Dateien
+  dazu.
+- **Auf dem 9,2" und dem 12,3" spielt Libre Panel sie auf das Panel**, auf einen Klick unter
+  *Einstellungen → Panel → Startbildschirm*: gemacht für einen Platz, der sicher da ist (höchstens
+  480.000 Bytes auf dem 9,2", 650.000 auf dem 12,3"), das Panel wird davor und danach gefragt, was
+  auf ihm liegt, und nichts wird gelöscht, um Platz zu schaffen. Genau das fehlte 0.9.1: Einem 9,2"
+  ging der Platz aus, und es startet seitdem immer wieder neu. Pegel hat mehr Details, als fein in
+  diesen Platz passen, und wird nicht geschrieben.
+- **Das 8,8"** bekommt den Platz des 9,2"; auf **die anderen Panels der Familie**, deren Platz nicht
+  bekannt ist, schreibt Libre Panel nur, wenn du es nach einer deutlichen Warnung auf eigenes Risiko
+  ausprobierst, und bittet dich danach, das Ergebnis zu teilen. Was auf einem Panel liegt, lässt sich
+  immer abfragen, und ein Bootlogo wieder entfernen: dann zeigt das Panel sein Werkslogo.
 </details>
 
 ## Die App
@@ -369,23 +299,27 @@ paar Buchstaben.</td>
 </tr>
 </table>
 
-- **Gestalten**: Bausteine aufs Panel ziehen. Ein Modul passt sich dem Platz an, den du ihm
-  gibst, und zeigt umso mehr, je größer es ist; 35 davon, von jedem Kern über den Ping, einen
-  Timer und den Stromverbrauch des PCs bis zum nächsten Termin.
-- **Start** zeigt das Panel auf einen Blick (ein Klick zeigt sein Bild groß), die Themes dafür
-  und die der Community, die Karten und die Abfolge; **Zustand** zeigt, wie es läuft, und mit
-  eingeschaltetem Gedächtnis den **Verlauf**: Temperaturen, Last und Leistung über einen Tag,
-  eine Woche oder einen Monat, dazu die gespielten Spiele.
-- **Einstellungen** schreibt die `config.toml` für dich, Kommentare bleiben stehen, und findet
-  die Namen von Prozessor, Grafikkarte und Arbeitsspeicher selbst. **Tastenkürzel** halten das
-  Panel an, ändern seine Helligkeit oder öffnen die App aus jedem Fenster.
-- In einem eigenen Fenster, in zehn Sprachen: Deutsch, Englisch, Französisch, Spanisch,
-  Italienisch, Polnisch, Portugiesisch (Brasilien), Russisch, Japanisch und vereinfachtes
-  Chinesisch.
+- **Gestalten**: Bausteine aufs Panel ziehen. Ein Modul passt sich dem Platz an, den du ihm gibst,
+  und zeigt umso mehr, je größer es ist; 35 davon, von jedem Kern über den Ping und einen Timer bis
+  zum nächsten Termin.
+- **Start** zeigt das Panel auf einen Blick, die Themes dafür und die der Community, die Karten und
+  die Abfolge; **Zustand**, wie es läuft, und mit eingeschaltetem Gedächtnis den **Verlauf**:
+  Temperaturen, Last und Leistung über einen Tag, eine Woche oder einen Monat, dazu die gespielten
+  Spiele.
+- **Einstellungen** schreibt die `config.toml` für dich, Kommentare bleiben stehen, und findet die
+  Namen von Prozessor, Grafikkarte und Arbeitsspeicher selbst. **Tastenkürzel** halten das Panel an,
+  ändern seine Helligkeit oder öffnen die App aus jedem Fenster.
+- In einem eigenen Fenster, in zehn Sprachen: Deutsch, Englisch, Französisch, Spanisch, Italienisch,
+  Polnisch, Portugiesisch (Brasilien), Russisch, Japanisch und vereinfachtes Chinesisch.
 
 ## Themes
 
 <p align="center"><img src="docs/images/gallery.png" width="100%" alt="Die eigenen Themes von Libre Panel auf ihren Panels: Lumen und Studio auf 9,2-Zoll-Leisten, darunter Slate (5 Zoll), Libre Default (3,5 Zoll), Orbit (rund), Column (3,5 Zoll hochkant) und Pico (0,96 Zoll)"></p>
+
+Jedes Theme passt auf jedes andere Panel und ordnet sich dafür neu an. Themes sind schlichtes
+JSON mit ihren Bildern und Schriften und können keinen Code ausführen
+([alle eingebauten Themes](docs/THEMES.md#every-built-in-theme), [das Theme-Format](docs/THEMES.md),
+englisch).
 
 <details>
 <summary><b>Jedes Theme</b>, und wofür es gemacht ist</summary>
@@ -411,34 +345,27 @@ paar Buchstaben.</td>
 
 </details>
 
-Jedes Theme passt auf jedes andere Panel und ordnet sich dafür neu an. Themes sind schlichtes
-JSON mit ihren Bildern und Schriften und können keinen Code ausführen
-([alle eingebauten Themes](docs/THEMES.md#every-built-in-theme), [das Theme-Format](docs/THEMES.md),
-englisch).
-
-### Themes der Community
-
-Themes, die andere Nutzer von Libre Panel gebaut haben, einen Klick entfernt: *Start → Themes →
-Themes der Community* zeigt zuerst die, die für dein Panel gemacht sind, und **Installieren**
-legt eins zu deinen; wo eine neuere Version in der Liste steht, setzt **Aktualisieren …** sie an
-die Stelle deines. *Mit allen teilen …* auf der Karte deines eigenen Themes speichert es als
-eine `.zip` und öffnet das ausgefüllte Formular auf GitHub: Eine Prüfung zeichnet sein Bild,
-und nach einem Blick darauf steht es in der App aller. Die App holt die Liste und die Zips nur
-aus diesem Repository, prüft jede vor dem Entpacken gegen ihren SHA-256 und verrät GitHub
-nichts über dich oder dein Panel ([Teilen, Schritt für Schritt](community/themes/README.md)).
-
 <details>
 <summary><b>Alle 35 Module</b>: die Bausteine eigener Themes</summary>
 <br>
 <p align="center"><img src="docs/images/module-catalog.png" width="100%" alt="Jedes Modul auf zwei Zellen: Ring, große Zahl, Verlauf, Balken, Temperaturen, CPU-Kerne, Laufwerke, Prozesse, Netzwerk, Netzwerkdetails, Ping, Akku, Stromverbrauch, USV, Spiel-FPS, sehr große Zahl; Uhrzeit, Kalender, Analoguhr, Weltuhr, Countdown, Timer, Sonne und Mond, Mond, Wetter, die nächsten Tage; Musik, Lautstärke, Mikrofon, Termine, Dashboard, KI-Aktivität, Bild, System und Titel"></p>
 
-Hardware bis zu jedem Kern, jedem Laufwerk und jedem Lüfter, der Ping, der Strom, den der PC
-zieht, und was er kostet, eine USV; Uhren für jede Zeitzone, ein Countdown, ein Timer,
-Sonnenauf- und -untergang und der Mond (berechnet, ohne Internet); was gerade läuft, ob das
-Mikrofon stumm ist, deine Kalender (jede `.ics`), Werte aus Home Assistant, MQTT und JSON, was
-Claude Code und Codex tun, eine Diashow. Jedes Modul zeigt umso mehr, je größer es ist, tritt
-zur Seite, wenn seine Messwerte fehlen, und kostet nichts, solange kein Theme es zeigt.
+Hardware bis zu jedem Kern, jedem Laufwerk und jedem Lüfter, der Strom, den der PC zieht, und was er
+kostet, eine USV; Uhren für jede Zeitzone, Sonnenauf- und -untergang und der Mond (berechnet, ohne
+Internet); was gerade läuft, deine Kalender (jede `.ics`), Werte aus Home Assistant, MQTT und JSON,
+eine Diashow. Ein Modul tritt zur Seite, wenn seine Messwerte fehlen, und kostet nichts, solange
+kein Theme es zeigt.
 </details>
+
+### Themes der Community
+
+*Start → Themes → Themes der Community* zeigt, was andere gebaut haben, zuerst das für dein Panel;
+**Installieren** legt eins zu deinen, und **Aktualisieren …** setzt eine neuere Version an seine
+Stelle. *Mit allen teilen …* auf der Karte deines eigenen Themes öffnet das ausgefüllte Formular auf
+GitHub: Eine Prüfung zeichnet sein Bild, und nach einem Blick darauf steht es in der App aller. Die
+App holt die Themes nur aus diesem Repository, prüft jedes vor dem Entpacken gegen seinen SHA-256 und
+verrät GitHub nichts über dich oder dein Panel
+([Teilen, Schritt für Schritt](community/themes/README.md)).
 
 ## Unterstützte Panels
 
@@ -531,7 +458,8 @@ Windows oder Linux.
 ### Erster Start
 
 1. **Hersteller-App beenden.** Sie hält das Panel für sich fest.
-2. **Libre Panel starten**, mit angestecktem Panel. Die Windows-Downloads sind noch nicht
+2. **Libre Panel starten**, mit angestecktem Panel oder
+   [mit einem Handy](#neu-in-10-dein-handy-ist-ein-panel). Die Windows-Downloads sind noch nicht
    signiert: SmartScreen fragt einmal nach (*Weitere Informationen → Trotzdem ausführen*), und
    Microsoft Defender hat einen schon für einen Trojaner gehalten ([ein Fehlalarm, und wie du
    sichergehst](#faq)). Unter Linux bietet *Start* an, deinem Benutzer Zugriff auf das Panel
@@ -549,12 +477,10 @@ sonst im Browser; [Einzelheiten](docs/BACKGROUND.md#the-apps-window)).
 ### Alles ist dabei
 
 Sensoren, Lüfter, Grafikkarte, Bildraten in Spielen (Windows) und der Videomodus brauchen kein
-weiteres Programm, und es muss nichts weiter heruntergeladen werden. Die Downloads bringen mit,
-was die Funktionen ausführen, in einem Ordner `tools` neben dem Programm: ffmpeg für Videos,
-den Player, das Panel als Monitor und den Standby-Clip, und unter Windows PresentMon für die
-Bildraten in Spielen sowie den Installer des PawnIO-Treibers. Den Rest richtet ein einziger
-Schritt ein und fragt dabei einmal: unter Windows nach Administratorrechten, unter Linux nach
-deinem Passwort. Libre Panel selbst läuft ohne Administratorrechte.
+weiteres Programm: Die Downloads bringen mit, was die Funktionen ausführen, ffmpeg und unter Windows
+PresentMon und den Installer des PawnIO-Treibers. Den Rest richtet ein einziger Schritt ein und fragt
+dabei einmal, unter Windows nach Administratorrechten, unter Linux nach deinem Passwort. Libre Panel
+selbst läuft ohne Administratorrechte.
 
 <details>
 <summary><b>Was jeder Download einrichtet, und warum</b></summary>
@@ -570,26 +496,22 @@ deinem Passwort. Libre Panel selbst läuft ohne Administratorrechte.
 | **USB-Zugriff aufs Panel** | nichts zu tun | nichts zu tun | dieselbe Karte schreibt die udev-Regel |
 | **Einstellungen** | in deinem eigenen Ordner | im Ordner `data` neben dem Programm: Sie ziehen mit um | in deinem eigenen Ordner |
 
-- **Einmal gefragt, dann läuft es.** Windows fragt einmal nach Administratorrechten, beim Setup
-  oder bei *Alle Sensoren freischalten*; unter Linux fragt dein System einmal nach dem
-  Passwort. *Nur für mich installieren* geht weiterhin: Das Setup installiert dann ohne diese
-  Rechte und überlässt die Systemteile *Alle Sensoren freischalten*. Die Werte kommen in wenigen
-  Sekunden; Bildraten in Spielen zählen ab deiner nächsten Anmeldung, wenn Windows die neue
-  Gruppenmitgliedschaft übernimmt.
-- **Nur lesend.** Der Sensordienst liest nur: Er regelt keinen Lüfter und ändert keine
-  Einstellung der Hardware. Wer am PC angemeldet ist, kann seine Werte lesen; Netzwerk-Anmeldungen
-  und andere Computer werden abgewiesen
-  ([wie er gebaut ist](docs/BACKGROUND.md#the-sensor-service), englisch). *Entfernen* unter
+- **Einmal gefragt, dann läuft es.** *Nur für mich installieren* geht weiterhin: Das Setup installiert
+  dann ohne Administratorrechte und überlässt die Systemteile *Alle Sensoren freischalten*. Die Werte
+  kommen in wenigen Sekunden; Bildraten in Spielen zählen ab deiner nächsten Anmeldung, wenn Windows
+  die neue Gruppenmitgliedschaft übernimmt.
+- **Nur lesend.** Der Sensordienst regelt keinen Lüfter und ändert keine Einstellung der Hardware. Wer
+  am PC angemeldet ist, kann seine Werte lesen; Netzwerk-Anmeldungen und andere Computer werden
+  abgewiesen ([wie er gebaut ist](docs/BACKGROUND.md#the-sensor-service), englisch). *Entfernen* unter
   *Einstellungen → Sensoren*, die Deinstallation und unter Linux *Wieder entfernen* nehmen alles
-  zurück. Bei jedem Release installiert der Build das Windows-Setup auf einem Windows-Testrechner,
-  prüft, dass der Dienst läuft und Libre Panel durch ihn liest, und deinstalliert es wieder; das
-  Setup des AppImage läuft als Probelauf in der schmalen Umgebung, die `pkexec` ihm mitgibt.
+  zurück. Bei jedem Release installiert der Build das Windows-Setup auf einem Testrechner, prüft, dass
+  Libre Panel durch den Dienst liest, und deinstalliert es wieder; das Setup des AppImage läuft als
+  Probelauf in der schmalen Umgebung, die `pkexec` ihm mitgibt.
 - **Der Videomodus** braucht kein ffmpeg: Die Engine von Libre Panel kodiert ihn. Er schaltet
   sich auf dem 9,2" und dem 12,3" von selbst ein, sobald der Standby-Clip des Panels benannt
   ist; *Start* fragt einmal danach ([was er braucht](#faq)).
-- **Die Programme** sind genau die Dateien, die ihre Projekte veröffentlichen. Beim Bau des
-  Downloads wird jede gegen eine festgeschriebene SHA-256-Prüfsumme geprüft. ffmpeg steht unter
-  der GPL-3.0, PresentMon unter MIT, der Treiber PawnIO unter der GPL-2.0-or-later mit Ausnahme
+- **Die Programme** sind genau die Dateien, die ihre Projekte veröffentlichen, jede beim Bau des
+  Downloads gegen eine SHA-256-Prüfsumme geprüft
   ([welche Programme](docs/CONFIGURATION.md#programs-that-come-with-the-downloads); ihre Lizenzen
   und Quellen stehen in [NOTICE.md](NOTICE.md)).
 </details>
@@ -675,14 +597,49 @@ Anfragen mit einem geheimen Token, der bei jedem Start neu ist.
   Seriennummern und keine persönlichen Pfade in seinen Bericht.
 </details>
 
-## In Rust neu geschrieben
+## Der Weg zu 1.0
+
+<p><img src="docs/images/one.png" width="100%" alt="1.0, gezeichnet als Licht in gefrästen Rillen, die Null ein Ring, der sich gerade geschlossen hat. Darunter eine Linie mit einem Lichtpunkt für jeden Tag, der eine neue Version brachte, von 0.1.0 am 2026-10-01 bis 1.0 am 2026-12-24"></p>
+
+Es waren zwölf Wochen und 48 Versionen; jeder Tag, der eine brachte, ist ein Punkt auf der Linie. Vor
+ihnen allen gab es SPUR II, ein privates Dashboard für ein 9,2"-Panel an einem PC, das das
+USB-Protokoll des Panels und seinen Videomodus auf echter Hardware erprobt hat. Seine Ideen (Licht in
+gefrästen Rillen, die Karten, das Band, die Röhre) gehören jetzt Libre Panel, für jedes Panel und
+jeden PC ([was daraus übernommen wurde](docs/SPUR2_MIGRATION.md), englisch).
+
+**Danke** an alle, die es auf ihrem eigenen Panel ausprobiert und geschrieben haben, wie es lief. Dass
+ein Modell in der Tabelle der Panels *verifiziert* ist, verdankt es meist den Leuten, denen es
+gehört: Sie haben den Panel-Test laufen lassen, mitgeschnitten, wie das Programm des Herstellers mit
+dem Panel spricht, oder eine Korrektur ausprobiert und gesagt, dass sie noch keine ist.
+
+<details>
+<summary><b>Schritt für Schritt</b>, von 0.1.0 an</summary>
+<br>
+
+| Version | Tag in 2026 | Was sie brachte |
+|---|---|---|
+| **0.1.0** | 1. Oktober | die erste: die TURZX-USB-Panels, ein Editor und fünf Themes |
+| **0.2 bis 0.4** | 7. und 8. Oktober | die seriellen Panels und Module, die auf einem Raster einrasten |
+| **0.5** | 12. Oktober | Lumen, Werte als Licht in gefrästen Rillen, und eine eigene App |
+| **0.7** | 22. Oktober | bis zu vier Panels zugleich |
+| **0.9** | 14. November | [in Rust neu geschrieben](#in-rust-neu-geschrieben) |
+| **0.9.5** | 24. November | ein Licht und Übergänge über alle Panels |
+| **1.0** | 24. Dezember | [dein Handy ist ein Panel](#neu-in-10-dein-handy-ist-ein-panel) |
+
+</details>
+
+### In Rust neu geschrieben
 
 > *„Schreib's doch einfach in Rust neu!“* – der älteste Witz des Internets. Nur ist es keiner
 > mehr: Seit 0.9 ist **Libre Panel in Rust geschrieben**.
 
-Das Zeichnen, die Treiber aller 61 Panel-Modelle, die Sensoren, die Dienste, der Server der App,
-ihr Fenster und Tray: rund 200.000 Zeilen Rust. Dein Panel zeigt dieselben Bilder, Pixel für
-Pixel; dein PC tut viel weniger dafür. Einstellungen und Themes bleiben, wie sie sind.
+Das Zeichnen, die Treiber aller 61 Panel-Modelle, die Sensoren, die Dienste, der Server der App, ihr
+Fenster und Tray: rund 200.000 Zeilen Rust. Das Panel zeigt dieselben Bilder, Pixel für Pixel; der PC
+braucht dafür bis zu 38&nbsp;% weniger Prozessor und rund ein Drittel weniger Speicher.
+
+<details>
+<summary><b>Gemessen</b>, auf dem 12,3" mit 25 Bildern pro Sekunde</summary>
+<br>
 
 | 12,3", 25 fps | 0.8.0 | 0.9.0 | Gespart |
 |---|---|---|---|
@@ -690,15 +647,14 @@ Pixel; dein PC tut viel weniger dafür. Einstellungen und Themes bleiben, wie si
 | Arena | 37–38 % CPU, 147–150 MB | **30–33 % CPU, 99 MB** | 17 % CPU, 34 % RAM |
 | Encore | 12 % CPU, 134 MB | **7 % CPU, 92–94 MB** | 38 % CPU, 31 % RAM |
 
-<sub>App und Engine von Libre Panel zusammen, durch die Engine bis zum Panel: Prozessor in % eines
-Kerns, privater Speicher; die Demo-Werte, je eine Minute, abwechselnd auf demselben
-Linux-Rechner. Das erste Bild steht 0,4 bis 1,0 s nach dem Start auf dem Panel statt nach 0,7 bis
-2,0 s.</sub>
+App und Engine von Libre Panel zusammen, durch die Engine bis zum Panel: Prozessor in % eines Kerns,
+privater Speicher; die Demo-Werte, je eine Minute, abwechselnd auf demselben Linux-Rechner. Das erste
+Bild steht 0,4 bis 1,0 s nach dem Start auf dem Panel statt nach 0,7 bis 2,0 s.
 
-**Belegt, nicht versprochen.** Bis 0.9.4 war die Python-App die Referenz, und jedes eingebaute
-Theme, stehend und bewegt, stimmte Pixel für Pixel mit ihr überein
-([alles zu 0.9.0](CHANGELOG.md), englisch). Seitdem prüfen die Vergleichstests jede Änderung
-gegen die festgehaltenen Antworten, und die ändern sich nur dort, wo eine Änderung gewollt ist.
+Bis 0.9.4 war die Python-App die Referenz, und jedes eingebaute Theme, stehend und bewegt, stimmte
+Pixel für Pixel mit ihr überein. Seitdem prüfen die Vergleichstests jede Änderung gegen die
+festgehaltenen Antworten, und die ändern sich nur dort, wo eine Änderung gewollt ist.
+</details>
 
 ## FAQ
 
@@ -706,88 +662,92 @@ gegen die festgehaltenen Antworten, und die ändern sich nur dort, wo eine Ände
 <summary><b>Welches Panel habe ich?</b></summary>
 <br>
 
-Produktname und Aufkleber auf der Rückseite sagen es meist. Angesteckt listet `libre-panel
-devices`, was es sieht: Ein TURZX-USB-Panel meldet sich mit der USB-ID `1cbe:…` und seiner
-Größe, die anderen als virtueller COM-Port (`COM3`, `/dev/ttyACM0`). *Start* in der App nennt
-das gefundene Panel; unter *Anderes Panel* wählst du selbst. Im Zweifel fragt und prüft
-`libre-panel doctor`. Die [Hardware-Liste](docs/HARDWARE.md) kennt jedes Modell. Deins wird nicht
-gefunden? *Zustand → Diagnose → Mein Panel wird nicht gefunden* (oder `libre-panel devices
---report`) sagt, was das Projekt wissen muss, um
+Produktname und Aufkleber auf der Rückseite sagen es meist. Angesteckt listet `libre-panel devices`,
+was es sieht: ein TURZX-USB-Panel mit der USB-ID `1cbe:…` und seiner Größe, die anderen als virtuellen
+COM-Port (`COM3`, `/dev/ttyACM0`). *Start* nennt das gefundene Panel, unter *Anderes Panel* wählst du
+selbst; im Zweifel fragt und prüft `libre-panel doctor`. Die [Hardware-Liste](docs/HARDWARE.md) kennt
+jedes Modell.
+
+Deins wird nicht gefunden? *Zustand → Diagnose → Mein Panel wird nicht gefunden* (oder `libre-panel
+devices --report`) sagt, was das Projekt wissen muss, um
 [es aufzunehmen](docs/HARDWARE.md#my-panel-is-not-in-the-list). Noch besser:
 [ein USB-Mitschnitt des Herstellerprogramms](https://syntensa.github.io/libre-panel/de/capture/),
 gelesen in deinem Browser.
 </details>
 
 <details>
+<summary><b>Mein Handy erreicht den PC nicht. Was nun?</b></summary>
+<br>
+
+Beide müssen im selben Netz sein: Ein Gast-WLAN hält Geräte oft voneinander fern, und ein Handy mit
+eingeschalteten mobilen Daten sucht den PC vielleicht dort draußen. Eine Firewall muss den Port
+hereinlassen; Windows fragt beim ersten Mal danach. Hat sich die Adresse des PCs geändert, gibt ihm
+*Neu verbinden* neben dem Gerät einen neuen Code, Theme und Einstellungen bleiben. Jeden Fall, und wie
+der Bildschirm anbleibt, erklärt die
+[Anleitung](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel) (englisch). Das Gerät zeigt nur an: Es
+nimmt keine Berührung an und hat keinen Ton.
+</details>
+
+<details>
 <summary><b>Warum zeigen CPU-Temperatur und -Leistung unter Windows „--“?</b></summary>
 <br>
 
-Die Windows-Downloads bringen die Bibliothek von LibreHardwareMonitor mit, und der
-**Sensordienst** von Libre Panel liest damit die Hardware, ohne weiteres Programm: die
-Grafikkarte und ihre Lüfter, dazu das, was **Administratorrechte** und den Treiber **PawnIO**
-braucht, nämlich Temperatur, Leistung und Takt des Prozessors, die Temperaturen von RAM und
-Laufwerken und die Mainboard-Lüfter. Der Dienst hat die Rechte, der Installer des Treibers
-steckt im Download, und das Setup richtet die beiden ein (die angehakten Kästchen
-*Sensordienst* und *PawnIO-Treiber*): Nach dem Setup ist nichts mehr zu tun. „--“ siehst du
-dort nur, wo dieser Teil nicht eingerichtet wurde, also nach *Nur für mich installieren* oder
-beim portablen Zip. Dann richtet *Alle Sensoren freischalten* auf Start oder
-unter *Einstellungen → Sensoren* ihn mit einer Frage von Windows ein, und Libre Panel selbst
-läuft weiter ohne Administratorrechte
-([wie das sicher bleibt](docs/BACKGROUND.md#the-sensor-service)). *Einstellungen → Sensoren*
-sagt, ob der Dienst läuft. Eine pip-Installation bringt den Dienst und den Installer von
-PawnIO auch mit: Richte beide einmal mit `libre-panel system-setup --service --pawnio` in einem
-als Administrator geöffneten Terminal ein, oder nimm ein LibreHardwareMonitor, den du selbst mit
-Webserver laufen lässt ([Einzelheiten](docs/CONFIGURATION.md#windows-sensors-gpu-power-fans)).
+Temperatur, Leistung und Takt des Prozessors, die Temperaturen von RAM und Laufwerken und die
+Mainboard-Lüfter brauchen Administratorrechte und den Treiber **PawnIO**. Der **Sensordienst** von
+Libre Panel hat sie, damit Libre Panel selbst sie nicht braucht
+([wie das sicher bleibt](docs/BACKGROUND.md#the-sensor-service)); er liest mit der Bibliothek von
+LibreHardwareMonitor, die in den Downloads steckt. „--“ steht nur dort, wo dieser Teil nicht
+eingerichtet wurde: nach *Nur für mich installieren* oder beim portablen Zip. *Alle Sensoren
+freischalten* auf Start oder unter *Einstellungen → Sensoren* richtet ihn mit einer Frage von Windows
+ein. Mit pip: `libre-panel system-setup --service --pawnio` in einem als Administrator geöffneten
+Terminal, oder ein LibreHardwareMonitor, den du selbst mit Webserver laufen lässt
+([Einzelheiten](docs/CONFIGURATION.md#windows-sensors-gpu-power-fans)).
 </details>
 
 <details>
 <summary><b>Warum fehlen unter Linux die Lüfter oder die CPU-Leistung?</b></summary>
 <br>
 
-Die meisten Sensoren brauchen unter Linux keine Rechte (Prozessor, Grafikkarte, NVMe-Laufwerke,
-Speicher). Drei Dinge schon: die **USB-Berechtigung für das Panel**, der **Treiber für den Chip,
-der die Mainboard-Lüfter liest** (der Kernel hat ihn, aber niemand lädt ihn) und, nur wenn du sie
-willst, die **Leistung des Prozessors** (diese Zähler hält der Kernel seit 2020 von allen außer
-root fern). *Start* zeigt eine Karte, wenn eines davon fehlt, und *Einstellungen → Sensoren* hat
-sie immer: ein Klick, dein System fragt einmal nach dem Passwort, und die Karte sagt genau, was
-geändert wird. In einem Terminal: `libre-panel system-setup --linux` (mit `--rapl` für die
-Leistung, mit `--remove` wird alles zurückgenommen). Ein Board, für dessen Lüfterchip der Kernel
-keinen Treiber hat (manche MSI- und Gigabyte-Boards), braucht einen von außerhalb des Kernels,
-den Libre Panel nicht installiert. Mehr:
-[Linux-Sensoren und Panel-Zugriff](docs/CONFIGURATION.md#linux-sensors-and-panel-access).
+Drei Dinge brauchen Rechte: die **USB-Berechtigung für das Panel**, der **Treiber für den Chip, der
+die Mainboard-Lüfter liest** (der Kernel hat ihn, aber niemand lädt ihn), und, nur wenn du sie willst,
+die **Leistung des Prozessors** (diese Zähler hält der Kernel seit 2020 von allen außer root fern).
+*Start* zeigt eine Karte, wenn eines davon fehlt, und *Einstellungen → Sensoren* hat sie immer: ein
+Klick, dein System fragt einmal nach dem Passwort, und die Karte sagt genau, was geändert wird. In
+einem Terminal: `libre-panel system-setup --linux` (mit `--rapl` für die Leistung, mit `--remove` wird
+alles zurückgenommen). Ein Board, für dessen Lüfterchip der Kernel keinen Treiber hat (manche MSI- und
+Gigabyte-Boards), braucht einen von außerhalb des Kernels, den Libre Panel nicht installiert
+([mehr](docs/CONFIGURATION.md#linux-sensors-and-panel-access)).
 </details>
 
 <details>
 <summary><b>Wie bekomme ich den flüssigen Videomodus? Brauche ich ffmpeg?</b></summary>
 <br>
 
-Den Videomodus gibt es für die TURZX-USB-Panels, die einen Videodecoder haben. Er braucht kein
-[ffmpeg](https://ffmpeg.org): Die Engine von Libre Panel kodiert ihn, du gibst also nur unter
-*Einstellungen → Panel* den Namen des Standby-Clips des Panels an, so wie ihn die Hersteller-App
-zeigt. Auf dem 9,2" und dem 12,3" schaltet er sich dann von selbst ein; auf den anderen
-TURZX-USB-Panels stellst du ihn zum Ausprobieren auf *an*. ffmpeg ist für Videos in Themes, den
-Player, das Panel als Monitor und den Standby-Clip da; die Downloads bringen es mit, und mit einer
-Python-Installation installierst du es selbst (Windows: `winget install ffmpeg`; Linux: das
-Paket deiner Distribution) oder nennst es an derselben Stelle. Der Videomodus speichert nichts
-auf dem Panel: Das Einzige, was Libre Panel dort je speichert, ist ein Startbildschirm, auf
-deinen Klick ([mehr](docs/CONFIGURATION.md#the-panels-start-screen)). Die seriellen Panels
+Den Videomodus gibt es für die TURZX-USB-Panels, die einen Videodecoder haben. Gib unter
+*Einstellungen → Panel* den Namen des Standby-Clips des Panels an, so wie ihn die Hersteller-App zeigt:
+Auf dem 9,2" und dem 12,3" schaltet er sich dann von selbst ein; auf den anderen TURZX-USB-Panels
+stellst du ihn zum Ausprobieren auf *an*. Er speichert nichts auf dem Panel. Die seriellen Panels
 bekommen Standbilder, von denen nur die geänderten Teile gesendet werden
 ([Einzelheiten](docs/CONFIGURATION.md#video)).
+
+[ffmpeg](https://ffmpeg.org) braucht er nicht: Das ist für Videos in Themes, den Player, das Panel als
+Monitor und den Standby-Clip da. Die Downloads bringen es mit; mit einer Python-Installation
+installierst du es selbst (Windows: `winget install ffmpeg`; Linux: das Paket deiner Distribution) oder
+nennst es an derselben Stelle.
 </details>
 
 <details>
 <summary><b>Brauche ich LibreHardwareMonitor, FanControl oder PresentMon?</b></summary>
 <br>
 
-Es braucht kein weiteres Programm: LibreHardwareMonitor und Intels
-[PresentMon](https://github.com/GameTechDev/PresentMon) (Windows, MIT-Lizenz) stecken in den
-Windows-Downloads. Die Quelle *Bildrate im Spiel* ist unter Windows von Anfang an an und zählt
-die Bilder eines Spiels, solange ein Theme sie zeigt. PresentMon braucht Administratorrechte
-oder dein Konto in der Windows-Gruppe „Leistungsprotokollbenutzer“ („Performance Log Users“);
-das dritte Kästchen des Setups (oder *Alle Sensoren freischalten*) nimmt dich auf, ab der
-nächsten Anmeldung ([wie](docs/CONFIGURATION.md#more-sensor-sources)). Wo RivaTuner Statistics
-Server ohnehin läuft, kann Libre Panel die Bildraten stattdessen von dort nehmen. Die
-Kühlungsanalyse liest die Lüfterkurven von FanControl, falls du FanControl nutzt.
+Nein: Die Bibliothek von LibreHardwareMonitor und Intels
+[PresentMon](https://github.com/GameTechDev/PresentMon) stecken in den Windows-Downloads. PresentMon
+zählt die Bilder eines Spiels, solange ein Theme sie zeigt; dafür braucht es dein Konto in der
+Windows-Gruppe „Leistungsprotokollbenutzer“ („Performance Log Users“). Das dritte Kästchen des Setups
+(oder *Alle Sensoren freischalten*) nimmt dich auf, ab der nächsten Anmeldung
+([wie](docs/CONFIGURATION.md#more-sensor-sources)). Wo RivaTuner Statistics Server ohnehin läuft, können
+die Bildraten stattdessen von dort kommen. Die Kühlungsanalyse liest die Lüfterkurven von FanControl,
+falls du FanControl nutzt.
 </details>
 
 <details>
@@ -820,15 +780,13 @@ Downloads ist geplant.
 <summary><b>Kann es meinem Panel schaden?</b></summary>
 <br>
 
-Für Themes sendet Libre Panel nur Anzeigebefehle: Bilder, Helligkeit, Video. Die Firmware
-fasst es nie an. Das Einzige, was es je auf einem Panel speichert, ist ein Startbildschirm,
-auf einen Klick, und das hat einmal geschadet: Ein 9,2"-Panel startet immer wieder neu, seit
-sein Startbildschirm mit 0.9.1 geschrieben wurde, das eine Datei auf ein Panel zwang, auf dem
-kein Platz mehr war. Seit 0.9.4 schreibt Libre Panel nur Dateien für einen Platz, der sicher da
-ist (den des 9,2", den des 12,3" und auf dem 8,8" den des 9,2"; auf anderen Modellen nur, wo du
-zustimmst, es zu versuchen), und prüft jedes Schreiben davor und danach
-([mehr](docs/CONFIGURATION.md#the-panels-start-screen)). Firmware-Updates bleiben Sache der
-Hersteller-App.
+Für Themes sendet Libre Panel nur Anzeigebefehle: Bilder, Helligkeit, Video. Die Firmware fasst es nie
+an; Updates dafür bleiben Sache der Hersteller-App. Das Einzige, was es je auf einem Panel speichert,
+ist ein Startbildschirm, auf einen Klick, und das hat einmal geschadet: Ein 9,2"-Panel startet immer
+wieder neu, seit sein Startbildschirm mit 0.9.1 geschrieben wurde, das eine Datei auf ein Panel zwang,
+auf dem kein Platz mehr war. Seit 0.9.4 schreibt Libre Panel nur Dateien für einen Platz, der sicher da
+ist, auf anderen Modellen nur, wo du zustimmst, es zu versuchen, und prüft jedes Schreiben davor und
+danach ([mehr](docs/CONFIGURATION.md#the-panels-start-screen)).
 </details>
 
 <details>
@@ -863,13 +821,6 @@ Am meisten hilft gerade ein **Panel-Bericht**: `libre-panel doctor` auf einem Mo
 braucht eine JSON-Datei ([wie](docs/CONFIGURATION.md#language)); Code, Treiber und Plugins
 beginnen bei [CONTRIBUTING.md](CONTRIBUTING.md). Sicherheitslücken bitte über ein
 [privates Advisory](SECURITY.md) melden.
-
-## Wo alles begann
-
-Libre Panel ist aus SPUR II entstanden, einem privaten Dashboard für ein 9,2"-Panel an einem
-PC, das das USB-Protokoll des Panels und seinen Videomodus auf echter Hardware erprobt hat.
-Seine Ideen (Licht in gefrästen Rillen, die Karten, das Band, die Röhre) gehören jetzt Libre
-Panel, für jedes Panel und jeden PC ([was daraus übernommen wurde](docs/SPUR2_MIGRATION.md)).
 
 ## Lizenz und Hinweise
 

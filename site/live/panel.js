@@ -376,7 +376,8 @@ function makeLight(canvas) {
     const edgeX = (1 - 1 / sx) / 2, edgeY = (1 - 1 / sy) / 2;
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
-        const u = (x + 0.5) / cols, v = (y + 0.5) / rows;
+        // (the outermost cells have none: with their middles counted, they ended in an edge)
+        const u = x / (cols - 1), v = y / (rows - 1);
         let fade = step(edgeX, Math.min(u, 1 - u)) * step(edgeY, Math.min(v, 1 - v));
         if (round) fade *= step(0.5, 1 - Math.hypot(u - 0.5, v - 0.5) * 2);
         falloff[y * cols + x] = fade;
