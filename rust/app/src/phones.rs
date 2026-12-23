@@ -3041,9 +3041,14 @@ mod tests {
         };
         let told = ask("/told", &with_token(&old), "{}");
         kept.write_all(told.as_bytes()).unwrap();
-        let mut some = [0u8; 2048];
-        let count = kept.read(&mut some).unwrap();
-        assert!(some[..count].starts_with(b"HTTP/1.1 200 "));
+        // (its head and its body may come one after the other)
+        let mut some = Vec::new();
+        while !some.ends_with(b"\r\n\r\n{}") {
+            let mut byte = [0u8];
+            kept.read_exact(&mut byte).unwrap();
+            some.push(byte[0]);
+        }
+        assert!(some.starts_with(b"HTTP/1.1 200 "));
         let code = pairing["code"].as_str().unwrap();
         let body = format!("{{\"code\": \"{code}\", \"name\": \"x\"}}");
         let last = ask("/pair", "Connection: close\r\n", &body);
