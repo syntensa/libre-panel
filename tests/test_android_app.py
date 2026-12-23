@@ -7,15 +7,20 @@ from __future__ import annotations
 
 import contextlib
 import importlib.util
+import io
 import json
 import re
 import shutil
+import socket
+import struct
 import subprocess
 import time
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import phone_stream
 import pytest
 from PIL import Image
 
@@ -23,6 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "android"
 CODE = APP / "java" / "librepanel"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
+HEADER = "X-Libre-Panel-Phone"
 LANGUAGES = ("de", "es", "fr", "it", "ja", "pl", "pt", "ru", "zh")
 
 
@@ -157,6 +163,104 @@ def test_what_the_pc_says_comes_at_once(app, own_files):
             until(page, lambda name=name: ("GET", f"/file/{name}", "") in pc.asked)
             took.append(time.perf_counter() - began)
         assert sorted(took)[10] < 0.25, took
+
+
+# -- the computer's own pictures, a stream ---------------------------------------------------------
+
+
+def watches(address, pc):
+    """Takes the recorded stream at ``address`` as the page does, and says of each picture that it
+    was shown: (from its first byte sent to its last one here, from that to the word at the PC),
+    in milliseconds."""
+    url = urllib.parse.urlsplit(address)
+    known = f"Host: {url.netloc}\r\n{HEADER}: {pc.token}\r\n"
+    took = []
+    with socket.create_connection((url.hostname, url.port), 10) as wire:
+        wire.sendall(f"GET {url.path}video?width=864&height=1920 HTTP/1.1\r\n{known}\r\n".encode())
+        read = wire.makefile("rb")
+        assert read.readline().startswith(b"HTTP/1.1 200 ")
+        while read.readline() != b"\r\n":
+            pass
+        assert read.read(4) == b"LPV1"
+        pc.upto = len(pc.recorded)
+        for number in range(1, pc.upto + 1):
+            length, told, _, what = struct.unpack("<IIQB3x", read.read(20))
+            data = read.read(length + (4 if what & 2 else 0))
+            here = time.perf_counter()
+            assert told == number and data.endswith(pc.recorded[number - 1][2])
+            word = json.dumps({"seen": number, "since": 0, "took": 0})
+            with socket.create_connection((url.hostname, url.port), 10) as other:
+                other.sendall(
+                    f"POST {url.path}video HTTP/1.1\r\n{known}Connection: close\r\n"
+                    f"Content-Length: {len(word)}\r\n\r\n{word}".encode()
+                )
+                assert other.recv(100).startswith(b"HTTP/1.1 200 ")
+            took.append(((here - pc.sent[number]) * 1000, (pc.seen[number] - here) * 1000))
+    return took
+
+
+def test_the_relay_holds_nothing_of_a_stream_back(app, own_files):
+    """The PC sends the next picture only once the page has shown the one before: each has to come
+    out of the relay whole with nothing behind it, and the page's word to get back as quickly."""
+    from phone_pc import Pc
+
+    with Pc(stream=phone_stream.pictures()) as pc:
+        pc.token = "token-of-the-phone-0123456789"
+        relay = app("relay", f"127.0.0.1:{pc.port}", own_files) + "pc/"
+        for each in (pc.url, relay):  # (Java's first pictures: it compiles as it goes)
+            watches(each, pc)
+        middle = {}
+        for name, address in (("straight", pc.url), ("through the relay", relay)):
+            pictures, words = zip(*watches(address, pc), strict=True)
+            middle[name] = sorted(pictures)[20], sorted(words)[20]
+            print(f"\n{name}: a picture {middle[name][0]:.2f} ms in the middle, "
+                  f"{max(pictures):.2f} at most; its word {middle[name][1]:.2f}")  # fmt: skip
+        for straight, relayed in zip(*middle.values(), strict=True):
+            assert relayed - straight < 5
+
+
+@pytest.mark.parametrize("way", ["codecs", "pieces"])
+def test_the_computers_own_pictures_in_the_page(app, own_files, way):
+    """The recorded stream, the page's real player, both its ways, and the relay between."""
+    from phone_pc import Pc
+    from test_app_ux_phones import shows, until
+    from test_phone_video import plays_h264
+
+    def lies(page, number):
+        image = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
+        for (x, y), colour in phone_stream.places(number).items():
+            seen = image.getpixel((int(image.width * x), int(image.height * y)))
+            if max(abs(a - b) for a, b in zip(seen, colour, strict=True)) > 8:
+                return False
+        return True
+
+    recorded = phone_stream.pictures()
+    size = {"width": 432, "height": 960}
+    with (
+        plays_h264() as chrome,
+        Pc(stream=recorded) as pc,
+        the_page(app, pc, own_files, size=size, browser=chrome) as page,
+    ):
+        pc.look(432, 960, colour=(20, 60, 120))
+        shows(page, (20, 60, 120))
+        if way == "pieces":
+            page.evaluate("delete globalThis.VideoDecoder")
+        pc.upto = 1
+        pc.tell("video", on=True)
+        until(page, lambda: 1 in pc.seen, "not one picture")
+        until(page, lambda: lies(page, 1), "not that one")
+        pc.upto = len(recorded)
+        until(page, lambda: len(recorded) in pc.seen, "it stands still", 30)
+        until(page, lambda: lies(page, len(recorded)), "not the last one")
+        film = {"way": "file"} if way == "pieces" else {}
+        assert pc.wishes == [{"width": "864", "height": "1920", "fps": "60", **film}]
+        delays = sorted((pc.seen[each] - pc.sent[each]) * 1000 for each in pc.sent)
+        print(f"\n{way}: sent and seen {delays[20]:.0f} ms in the middle, {delays[-1]:.0f} at most")
+        # the panel's own theme again
+        pc.tell("video", on=False)
+        until(page, lambda: pc.videos_over == 1, "the stream goes on")
+        shows(page, (20, 60, 120))
+        assert page.locator("#stream > *").count() == 0
 
 
 def test_a_pc_at_another_address_is_the_same_page(app, own_files):

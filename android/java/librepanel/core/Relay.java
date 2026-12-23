@@ -9,6 +9,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -49,6 +50,9 @@ public final class Relay implements Closeable {
     private static final int REQUEST_MS = 10000;
     private static final int MOST_BODY = 64 * 1024;
 
+    /** A connection nothing went over for so long is not used again: the PC closes it after 30 s. */
+    private static final long SPARE_MS = 20000;
+
     /** What the page may say to the PC. Everything else a browser tells is left out. */
     private static final String[] PASSED = {
         "Accept", "Content-Type", "If-None-Match", "Range", "X-Libre-Panel-Phone"
@@ -78,6 +82,9 @@ public final class Relay implements Closeable {
     private final Thread answers;
     private final Set<Closeable> open = new HashSet<>();
     private boolean closed = false;
+
+    /** see {@link #spare()} */
+    private Wire spare;
 
     /**
      * Opens it. {@code port}: the one it had the last time, so that what the browser part keeps
@@ -232,11 +239,11 @@ public final class Relay implements Closeable {
 
     private static byte[] body(Head asked, InputStream in) throws IOException {
         long length = Math.max(0, asked.length());
-        if (length > MOST_BODY) throw new IOException("a request too long");
+        if (length > MOST_BODY) throw new IOException("too long");
         byte[] body = new byte[(int) length];
         for (int read = 0; read < body.length; ) {
             int count = in.read(body, read, body.length - read);
-            if (count < 0) throw new IOException("the page left");
+            if (count < 0) throw new IOException("cut off");
             read += count;
         }
         return body;
@@ -266,31 +273,106 @@ public final class Relay implements Closeable {
         }
     }
 
+    /** A connection to the PC, and since when nothing was asked over it. */
+    private static final class Wire implements Closeable {
+        final InetSocketAddress to;
+        final Socket socket;
+        final InputStream in;
+        long since;
+
+        /** the first lines of its last answer */
+        Head answer;
+
+        Wire(InetSocketAddress to) throws IOException {
+            this.to = to;
+            socket = Pc.connected(to);
+            in = new BufferedInputStream(socket.getInputStream(), 32 * 1024);
+        }
+
+        void ask(byte[] request, int within) throws IOException {
+            socket.setSoTimeout(within);
+            socket.getOutputStream().write(request);
+            answer = Head.read(in);
+            answer.status();
+        }
+
+        @Override
+        public void close() throws IOException {
+            socket.close();
+        }
+    }
+
+    /**
+     * The connection the page's last word went over, for the next one; null where there is none.
+     * Beside a video the page says of nearly every picture that it was shown, and by that the PC
+     * knows when the next may go: a connection of its own for each word would take the way there
+     * and back once more, and the wireless network from the pictures.
+     */
+    private Wire spare() {
+        synchronized (open) {
+            Wire found = spare;
+            spare = null;
+            return found;
+        }
+    }
+
+    private void spare(Wire wire) {
+        wire.since = System.nanoTime();
+        Wire other;
+        synchronized (open) {
+            other = spare;
+            spare = wire;
+        }
+        if (other != null) leave(other);
+    }
+
+    /** Asks the PC over the spare connection; null where there is none that is still good. */
+    private Wire again(InetSocketAddress to, byte[] request) throws IOException {
+        Wire wire = spare();
+        if (wire == null) return null;
+        long idle = (System.nanoTime() - wire.since) / 1000000;
+        try {
+            if (wire.to.equals(to) && idle < SPARE_MS) {
+                // (words are answered at once: a network that is gone is not waited for longer
+                // than it is for a new connection)
+                wire.ask(request, Pc.CONNECT_MS);
+                return wire;
+            }
+        } catch (SocketTimeoutException error) {
+            leave(wire);
+            throw error; // (nobody is there: a new connection would only wait again)
+        } catch (IOException error) {
+            // (the PC closed it meanwhile)
+        }
+        leave(wire);
+        return null;
+    }
+
     /** A request to the PC, and its answer as it comes, however long that goes on. */
     private void pass(
             String method, String path, Head asked, byte[] body, Socket page, InputStream in,
             OutputStream out)
             throws IOException {
-        Socket pc = null;
-        Head answer;
-        InputStream from;
+        boolean word = method.equals("POST");
+        Wire pc = null;
         try {
             InetSocketAddress to = app.pc();
             if (to == null) throw new IOException("no PC");
-            pc = Pc.connected(to);
-            if (!keep(pc)) throw new IOException("too many");
             StringBuilder head = new StringBuilder(method + " " + path + " HTTP/1.1\r\nHost: ");
-            head.append(Address.said(to)).append("\r\nConnection: close\r\n");
+            head.append(Address.said(to)).append("\r\n");
+            if (!word) head.append("Connection: close\r\n");
             for (String name : PASSED) {
                 if (asked.header(name) == null) continue;
                 head.append(name).append(": ").append(asked.header(name)).append("\r\n");
             }
-            if (body.length > 0) head.append("Content-Length: ").append(body.length).append("\r\n");
-            pc.getOutputStream().write(joined(Head.bytes(head + "\r\n"), body));
-            pc.setSoTimeout(Pc.ANSWER_MS);
-            from = new BufferedInputStream(pc.getInputStream(), 32 * 1024);
-            answer = Head.read(from);
-            answer.status();
+            if (word) head.append("Content-Length: ").append(body.length).append("\r\n");
+            byte[] request = joined(Head.bytes(head + "\r\n"), body);
+            if (word) pc = again(to, request);
+            if (pc == null) {
+                pc = new Wire(to);
+                if (!keep(pc)) throw new IOException("too many");
+                pc.ask(request, Pc.ANSWER_MS);
+            }
         } catch (IOException error) {
             if (pc != null) leave(pc);
             app.missed();
@@ -298,16 +380,27 @@ public final class Relay implements Closeable {
             return;
         }
         app.answered();
-        Socket both = pc;
+        Head said = pc.answer;
+        byte[] head =
+                Head.bytes(
+                        said.line + "\r\n" + said.without("Connection", "Keep-Alive")
+                                + POLICY + "Connection: close\r\n\r\n");
+        Wire both = pc;
         try {
-            out.write(
-                    Head.bytes(
-                            answer.line + "\r\n" + answer.without("Connection", "Keep-Alive")
-                                    + POLICY + "Connection: close\r\n\r\n"));
+            if (word && said.length() >= 0 && said.length() <= MOST_BODY) {
+                byte[] whole = body(said, pc.in);
+                if (!"close".equalsIgnoreCase(said.header("Connection"))) {
+                    pc = null;
+                    spare(both);
+                }
+                out.write(joined(head, whole));
+                return;
+            }
+            out.write(head);
             // The page may leave an answer that does not end: the PC hears so at once, and not
             // only with the next thing it has to say.
             page.setSoTimeout(0);
-            pc.setSoTimeout(0);
+            pc.socket.setSoTimeout(0);
             start(
                     "relay leaves",
                     () -> {
@@ -318,9 +411,9 @@ public final class Relay implements Closeable {
                         }
                         leave(both);
                     });
-            copy(from, out);
+            copy(pc.in, out);
         } finally {
-            leave(pc);
+            if (pc != null) leave(pc);
         }
     }
 

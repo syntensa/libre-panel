@@ -217,6 +217,21 @@ def test_a_program_gives_the_frames(engine) -> None:
     live.close()
 
 
+def test_the_recorded_stream_shows_what_it_says() -> None:
+    """The one the app for Android is tried with, where there is no engine (phone_stream.py)."""
+    import phone_stream
+
+    recorded = phone_stream.pictures()
+    assert [what for what, _, _ in recorded] == [KEY | 2] + [0] * (phone_stream.COUNT - 1)
+    assert recorded[0][1] == phone_stream.SIZE
+    shown = _decoded(b"".join(data for _, _, data in recorded), phone_stream.SIZE)
+    assert len(shown) == phone_stream.COUNT
+    for number in (1, 2, 3, phone_stream.COUNT):
+        for (x, y), colour in phone_stream.places(number).items():
+            seen = shown[number - 1][int(1920 * y), int(864 * x)].astype(int)
+            assert np.abs(seen - colour).max() <= 4, (number, x, y)
+
+
 # -- the page --------------------------------------------------------------------------------------
 
 PAGE = """<!doctype html><meta charset="utf-8">
@@ -360,8 +375,8 @@ class Pc:
                 live.close()
 
 
-@pytest.fixture(scope="module")
-def chrome():
+@contextlib.contextmanager
+def plays_h264():
     """A browser that plays H.264."""
     playwright = pytest.importorskip("playwright.sync_api")
     plays = "MediaSource.isTypeSupported('video/mp4; codecs=\"avc1.42e028\"')"
@@ -379,6 +394,12 @@ def chrome():
                 return
             browser.close()
         pytest.skip("needs a browser with H.264 (Google Chrome; Chromium has none)")
+
+
+@pytest.fixture(scope="module")
+def chrome():
+    with plays_h264() as browser:
+        yield browser
 
 
 @contextlib.contextmanager

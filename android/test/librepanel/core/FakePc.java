@@ -38,6 +38,10 @@ final class FakePc implements Closeable {
     }
 
     final List<Asked> asked = Collections.synchronizedList(new ArrayList<>());
+    /** every connection there was */
+    final List<Socket> came = Collections.synchronizedList(new ArrayList<>());
+    /** whether a connection is good for more than one request, where the other side wants that */
+    volatile boolean stays = false;
     private final ServerSocket door;
 
     FakePc(String address, Answers answers) throws IOException {
@@ -59,6 +63,7 @@ final class FakePc implements Closeable {
             } catch (IOException error) {
                 return;
             }
+            came.add(come);
             Thread thread = new Thread(() -> talk(come, answers), "fake");
             thread.setDaemon(true);
             thread.start();
@@ -68,14 +73,17 @@ final class FakePc implements Closeable {
     private void talk(Socket come, Answers answers) {
         try (Socket socket = come) {
             InputStream in = new BufferedInputStream(socket.getInputStream());
-            Head head = Head.read(in);
-            StringBuilder body = new StringBuilder();
-            for (long left = Math.max(0, head.length()); left > 0; left--) {
-                body.append((char) in.read());
-            }
-            Asked one = new Asked(head, body.toString(), in);
-            asked.add(one);
-            answers.to(one, socket.getOutputStream());
+            Asked one;
+            do {
+                Head head = Head.read(in);
+                StringBuilder body = new StringBuilder();
+                for (long left = Math.max(0, head.length()); left > 0; left--) {
+                    body.append((char) in.read());
+                }
+                one = new Asked(head, body.toString(), in);
+                asked.add(one);
+                answers.to(one, socket.getOutputStream());
+            } while (stays && !"close".equals(one.head.header("Connection")));
         } catch (Exception error) {
             // (the other side left)
         }
@@ -83,6 +91,12 @@ final class FakePc implements Closeable {
 
     InetSocketAddress address() {
         return (InetSocketAddress) door.getLocalSocketAddress();
+    }
+
+    /** An answer after which the connection stays, as Libre Panel's. */
+    static void kept(OutputStream out, String body) throws IOException {
+        String head = "HTTP/1.1 200 OK\r\nContent-Length: " + body.length();
+        out.write(Head.bytes(head + "\r\nConnection: keep-alive\r\n\r\n" + body));
     }
 
     static void json(OutputStream out, int status, String body) throws IOException {

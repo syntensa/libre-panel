@@ -33,12 +33,24 @@ final class Screen {
         LayoutParams now = window.getAttributes();
         if (Build.VERSION.SDK_INT >= 30) Since30.fillCutout(now);
         else if (Build.VERSION.SDK_INT >= 28) Since28.fillCutout(now);
+        set(now);
+    }
+
+    /**
+     * What is changed about the window, told to Android. An activity passes it on by itself; the
+     * screensaver's window does not (DreamService.onWindowAttributesChanged does nothing).
+     */
+    private void set(LayoutParams now) {
         window.setAttributes(now);
+        View whole = window.getDecorView();
+        if (whole.isAttachedToWindow()) window.getWindowManager().updateViewLayout(whole, now);
     }
 
     void keepOn(boolean on) {
-        if (on) window.addFlags(LayoutParams.FLAG_KEEP_SCREEN_ON);
-        else window.clearFlags(LayoutParams.FLAG_KEEP_SCREEN_ON);
+        LayoutParams now = window.getAttributes();
+        if (on) now.flags |= LayoutParams.FLAG_KEEP_SCREEN_ON;
+        else now.flags &= ~LayoutParams.FLAG_KEEP_SCREEN_ON;
+        set(now);
     }
 
     /** 0 to 100, of the light the person set; 100: just that. */
@@ -52,6 +64,6 @@ final class Screen {
         float light = Light.window(level, own);
         if (now.screenBrightness == light) return;
         now.screenBrightness = light;
-        window.setAttributes(now);
+        set(now);
     }
 }

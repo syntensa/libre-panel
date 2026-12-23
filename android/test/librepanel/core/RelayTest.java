@@ -157,10 +157,71 @@ public class RelayTest {
             assertEquals("POST /told?x=1 HTTP/1.1", asked.head.line);
             assertEquals(
                     "Host: " + Address.said(to)
-                            + "\r\nConnection: close\r\nContent-Type: application/json\r\n"
+                            + "\r\nContent-Type: application/json\r\n"
                             + "X-Libre-Panel-Phone: token\r\nContent-Length: 3\r\n",
                     asked.head.without());
             assertEquals("{ü}", asked.body);
+        }
+    }
+
+    private String word(String body) throws IOException {
+        try (Socket page =
+                asks("POST /" + WORD + "/pc/video HTTP/1.1", "Content-Length: " + body.length())) {
+            page.getOutputStream().write(Head.bytes(body));
+            return all(page.getInputStream());
+        }
+    }
+
+    /**
+     * What the page says of each picture of a video goes over one connection: another for every
+     * word would take the way to the PC and back once more. One the PC closed, or that leads to
+     * where the PC was before, loses no word.
+     */
+    @Test
+    public void wordsGoOverTheConnectionOfTheLastOne() throws Exception {
+        FakePc.Answers answers = (asked, out) -> FakePc.kept(out, "{" + asked.body + "}");
+        try (FakePc pc = new FakePc(answers);
+                FakePc moved = new FakePc(answers)) {
+            pc.stays = true;
+            to = pc.address();
+            for (int i = 0; i < 20; i++) {
+                String back = word("\"seen\": " + i);
+                assertTrue(back, back.endsWith("\r\n\r\n{\"seen\": " + i + "}"));
+                assertTrue(back, back.contains("\r\nConnection: close\r\n"));
+                assertFalse(back, back.contains("keep-alive"));
+            }
+            assertEquals(1, pc.came.size());
+            // (everything else has its own: an answer may go on for long)
+            assertTrue(ask(pc("/file/x")).endsWith("{}"));
+            assertEquals(2, pc.came.size());
+            pc.came.get(0).close();
+            assertTrue(word("a").endsWith("{a}"));
+            assertEquals(3, pc.came.size());
+            assertEquals(22, pc.asked.size()); // (and none is said twice)
+            to = moved.address();
+            assertTrue(word("b").endsWith("{b}"));
+            assertEquals("b", moved.asked.get(0).body);
+            assertEquals(0, missed.get());
+        }
+    }
+
+    /** The network goes while the connection stays: the page hears so, and its next word gets by. */
+    @Test
+    public void aWordNobodyAnswersIsGivenUp() throws Exception {
+        FakePc.Answers answers =
+                (asked, out) -> {
+                    if (!asked.body.equals("lost")) FakePc.kept(out, "{}");
+                };
+        try (FakePc pc = new FakePc(answers)) {
+            pc.stays = true;
+            to = pc.address();
+            assertTrue(word("a").endsWith("{}"));
+            long began = System.nanoTime();
+            assertTrue(word("lost").startsWith("HTTP/1.1 502 "));
+            assertTrue((System.nanoTime() - began) / 1e9 < 4.8);
+            assertEquals(1, missed.get());
+            assertTrue(word("b").endsWith("{}"));
+            assertEquals(2, pc.came.size());
         }
     }
 

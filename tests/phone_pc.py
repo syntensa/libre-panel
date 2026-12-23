@@ -1,7 +1,8 @@
 """A stand-in for the PC a phone is a panel of: the server of rust/app/src/phones.rs as the
 phone's page sees it (its routes, its line of messages), which a test speaks through, lets go
 silent or takes away. The page itself is the one the app serves (data/phone), with the stand-in
-program (phone_program.js) where ``program`` is false."""
+program (phone_program.js) where ``program`` is false, and a stand-in for the stream's player
+(phone_video.js) where there is no ``stream``: the recorded one of phone_stream.py."""
 
 from __future__ import annotations
 
@@ -9,11 +10,14 @@ import hashlib
 import json
 import queue
 import re
+import select
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+
+import phone_stream
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "data" / "phone"
@@ -36,14 +40,20 @@ class Pc:
     """``visits``: each /live as (its number, the screen it told); ``asked``: every other
     request as (method, path, body); ``held``: seconds a file's answer takes. ``under``: a folder
     the page is served in, as nothing in it may count on being at the top; ``constants``: what
-    phone.js has switched off until its other half is there, as {name: value}."""
+    phone.js has switched off until its other half is there, as {name: value}. ``stream``: the
+    pictures of a real stream, sent up to number ``upto``, each once the page has shown the one
+    before; ``sent`` and ``seen`` say when (time.perf_counter()) each went and the word came that
+    it was shown, ``took`` how long the page needed for it, ``wishes`` what each GET /video asked
+    for."""
 
     def __init__(self, code="ABCDEFGH", token=None, language="en", words=None, program=False,
-                 under="", constants=None):  # fmt: skip
+                 under="", constants=None, stream=()):  # fmt: skip
         self.code, self.token, self.build = code, token, "one"
         self.under, self.constants = under, constants or {}
         self.pictures = b"pictures"  # what /video begins with; it then stays open
-        self.videos, self.videos_over = 0, 0
+        self.visits_over, self.videos, self.videos_over = 0, 0, 0
+        self.recorded, self.upto, self.wishes = list(stream), 0, []
+        self.sent, self.seen, self.took = {}, {}, {}
         self.language, self.words, self.program = language, words or {}, program
         self.visits, self.asked, self.files, self.held = [], [], {}, 0.0
         self.silent = False  # says nothing at all, not even that it is there
@@ -58,6 +68,7 @@ class Pc:
 
         class Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
+            disable_nagle_algorithm = True  # (as phones.rs: nothing small waits for an answer)
 
             def log_message(self, *_):
                 pass
@@ -135,7 +146,7 @@ class Pc:
             path = ROOT / "data" / "fonts" / name
         elif name == "wasi.js" and not self.program:
             path = ROOT / "tests" / "phone_program.js"
-        elif name == "video.js":
+        elif name == "video.js" and not self.recorded:
             path = ROOT / "tests" / "phone_video.js"
         if not path.is_file():
             return self.answer(handler, 404, b"{}")
@@ -176,6 +187,7 @@ class Pc:
         if self.token is None or handler.headers.get(HEADER) != self.token:
             return self.answer(handler, 403, b'{"reason": "token", "error": "no"}')
         if path == "/video":
+            self.wishes.append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.video(handler)
         if path == "/live":
             return self.live(handler, {k: float(v[0]) for k, v in parse_qs(url.query).items()})
@@ -200,6 +212,12 @@ class Pc:
         handler.send_header("X-Libre-Panel-Build", self.build)
         handler.end_headers()
         handler.close_connection = True
+        try:
+            self.speak(handler, line)
+        finally:
+            self.visits_over += 1
+
+    def speak(self, handler, line):
         handler.wfile.write(b'{"t": "alive"}' + b" " * 2048 + b"\n")
         while True:
             try:
@@ -223,17 +241,40 @@ class Pc:
         handler.end_headers()
         handler.close_connection = True
         time.sleep(self.held)
-        handler.wfile.write(self.pictures)
-        handler.connection.settimeout(0.05)
-        while not self.away:
-            try:
-                if not handler.connection.recv(1):
-                    break
-            except TimeoutError:
-                continue
-            except OSError:
-                break
+        wire = handler.connection
+        try:
+            if self.recorded:
+                self.play(wire)
+            else:
+                wire.sendall(self.pictures)
+                while not self.left(wire, 0.05):
+                    pass
+        except OSError:
+            pass
         self.videos_over += 1
+
+    def left(self, wire, wait):
+        """Whether the page has closed it, or does within ``wait`` seconds."""
+        return self.away or (select.select([wire], [], [], wait)[0] and not wire.recv(1))
+
+    def play(self, wire):
+        """The real stream, from its first picture, to a page that says which it has shown."""
+        wire.sendall(b"LPV1")
+        self.sent, self.seen, self.took = {}, {}, {}
+        for number, picture in enumerate(self.recorded, 1):
+            # (one that is not seen is followed by the next after a second, as phone_video.rs
+            # nudges a player that keeps the last one back)
+            while number > self.upto or not (
+                number == 1
+                or number - 1 in self.seen
+                or time.perf_counter() - self.sent[number - 1] > 1
+            ):
+                if self.left(wire, 0.001):
+                    return
+            self.sent[number] = time.perf_counter()
+            wire.sendall(phone_stream.sent(number, *picture))
+        while not self.left(wire, 0.05):
+            pass
 
     def post(self, handler):
         body = handler.rfile.read(int(handler.headers.get("Content-Length", 0))).decode()
@@ -256,4 +297,9 @@ class Pc:
             return self.answer(handler, 200, json.dumps({"id": "1", "token": self.token}).encode())
         if handler.headers.get(HEADER) != self.token:
             return self.answer(handler, 403, b'{"reason": "token"}')
+        if path == "/video":
+            now, word = time.perf_counter(), json.loads(body)
+            for number in list(self.sent):
+                if number <= word["seen"] and number not in self.seen:
+                    self.seen[number], self.took[number] = now, word["took"]
         return self.answer(handler, 200, b"{}")
