@@ -20,16 +20,20 @@ async function openProgram(options) {
     if (failed) throw new Error(said());
   }
 
+  /// The files (by their names) that are missing before all that was told holds.
+  const missing = () => JSON.parse(said() || "[]");
+
   given([encoder.encode(JSON.stringify(options))], x.lp_live_start);
   return {
-    /// A message of the PC's; the files (by their SHA-256) that are missing before it counts.
+    /// A message of the PC's; the files still missing.
     live(line, now) {
       given([encoder.encode(line)], (ptr, length) => x.lp_live(ptr, length, now));
-      const missing = said();
-      return missing ? JSON.parse(missing) : [];
+      return missing();
     },
+    /// A file that was missing; those that still are (it may name others).
     file(name, data) {
       given([encoder.encode(name), data], x.lp_file);
+      return missing();
     },
     /// The frame at `now` (seconds), its RGBA pixels in the program's memory, for at once; null
     /// while there is nothing to show.
@@ -45,6 +49,13 @@ async function openProgram(options) {
     },
     /// Seconds until the next frame is worth drawing.
     due: () => x.lp_due(),
+    /// Whether the last frame is another than the one before it.
+    changed: () => !!x.lp_changed(),
+    /// What the last frame is to a video under it: 0 there is none, 1 it lies over one, 2 one
+    /// shows and nothing lies over it.
+    over: () => x.lp_over(),
+    /// How many frames a second this phone draws.
+    fps: (rate) => x.lp_fps(rate),
     /// What went wrong while the theme drew, each once.
     warnings: () => (x.lp_warnings && !x.lp_warnings() ? JSON.parse(said()) : []),
   };

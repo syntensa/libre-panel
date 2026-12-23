@@ -22,6 +22,12 @@ pub fn show() {
     }
 }
 
+/// The numbers gone at once.
+#[cfg(test)]
+pub fn hide_for_the_test() {
+    *UNTIL.lock().unwrap() = None;
+}
+
 /// showing: whether the panels show their numbers.
 pub fn showing() -> bool {
     UNTIL

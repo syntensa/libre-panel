@@ -5867,6 +5867,47 @@ def test_a_sources_raw_readings_are_found_by_their_device_and_put_on_the_panel(a
         assert js(page, "window.libre.store.get().selection") == [added["id"]]
 
 
+def test_a_sensor_that_comes_later_is_found_all_the_same(app_url):
+    """The app opens before the second graphics card gave a reading (#95): its sensors are not in
+    the list then. The picker finds them as soon as there is a reading, and asks for the list
+    anew once, not again and again."""
+    second = {"key": "gpu2.load", "unit": "%", "label": "GPU 2 load"}
+    asked = []
+
+    def sensors(route, request):
+        asked.append(request.url)
+        response = route.fetch()
+        listed = response.json() + ([second] if len(asked) > 1 else [])
+        route.fulfill(response=response, json=listed)
+
+    def readings(route, request):
+        response = route.fetch()
+        told = response.json()
+        value = {"value": 37.0, "unit": "%", "label": "GPU 2 load", "sample": False}
+        told["readings"]["gpu2.load"] = value
+        told["readings"]["left.out"] = {**value, "label": "never in the list"}
+        route.fulfill(response=response, json=told)
+
+    routes = {"**/api/sensors": sensors, "**/api/readings*": readings}
+    with browser_page(app_url, routes=routes) as page:
+        known = "window.libre.store.get().sensors.some((s) => s.key == 'gpu2.load')"
+        page.wait_for_function("window.libre.store.get().sensors.length > 0")
+        assert not js(page, known) and len(asked) == 1
+        js(page, "window.libre.doc.setSelection(['cpu-ring'])")
+        page.locator(".floating-toolbar .tool-sensor").click()
+        picker = page.locator(".sensor-picker")
+        picker.locator("input").fill("gpu 2")
+        row = picker.locator(".sensor-row[data-key='gpu2.load']")
+        expect(row.locator(".sensor-name")).to_have_text("GPU 2 load")
+        # (the readings come every two seconds; this computer's own may bring a key late too)
+        page.wait_for_timeout(2500)
+        before = len(asked)
+        page.wait_for_timeout(4500)
+        assert before <= 4 and len(asked) == before
+        row.click()
+        assert widget(page, "cpu-ring")["sensor"] == "gpu2.load"
+
+
 def test_each_other_graphics_card_is_a_group_of_its_own_among_the_sensors(app_url):
     """Design's sensors: another graphics card's readings (gpu2.*, #95) in a group of their own,
     "GPU 2", named as the chosen card's are with the card's number; one LibreHardwareMonitor

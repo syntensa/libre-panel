@@ -230,8 +230,8 @@ def test_the_crates_comparisons_are_split_into_parts_each_test_in_one():
         assert any(word in name for name in names), word
     files = re.findall(r"tests/(\w+\.py)", third)
     assert len(files) == len(set(files)) and "test_rust_render.py" not in files
-    elsewhere = {"test_rust_render.py", "test_rust_app.py", "test_rust_mqtt_out.py",
-                 "test_rust_plugins.py", "test_rust_server.py",
+    elsewhere = {"test_rust_render.py", "test_rust_app.py", "test_rust_mcp.py",
+                 "test_rust_mqtt_out.py", "test_rust_plugins.py", "test_rust_server.py",
                  "test_rust_wayland.py"}  # fmt: skip
     comparisons = {path.name for path in (ROOT / "tests").glob("test_rust_*.py")} - elsewhere
     assert set(files) == comparisons | {"test_branding.py", "test_design_tool.py",
@@ -291,8 +291,9 @@ def test_every_part_runs_its_tests_and_no_step_waits_for_a_part_that_is_gone():
 def test_the_rust_code_is_checked_beside_the_builds_and_no_check_is_dropped():
     """rustfmt, clippy and the crates' own tests are a job of their own on each system, so that
     the comparisons wait for the release build alone; every check that ran in the build still
-    runs (the website's panel compiling for the browser on Linux too), the tests after a failed
-    lint too, and nothing waits for the job: it fails the run, and holds back no comparison."""
+    runs (the website's panel and its reader of captures compiling for the browser on Linux
+    too), the tests after a failed lint too, and nothing waits for the job: it fails the run,
+    and holds back no comparison."""
     ci = WORKFLOW.read_text(encoding="utf-8")
     check, build = job(ci, "rust-check"), job(ci, "rust-linux")
     assert "os: [ubuntu-latest, windows-latest]" in check
@@ -314,6 +315,10 @@ def test_the_rust_code_is_checked_beside_the_builds_and_no_check_is_dropped():
     assert "if: ${{ !cancelled() && runner.os == 'Linux' }}" in web
     assert "working-directory: rust/web" in web
     assert "cargo clippy --release --locked -- -D warnings" in web
+    reader = step("The website's capture reader compiles for the browser (Linux)")
+    assert "if: ${{ !cancelled() && runner.os == 'Linux' }}" in reader
+    assert "working-directory: rust/web/capture" in reader
+    assert "--locked --target wasm32-unknown-unknown -- -D warnings" in reader
     assert "rust/web" not in build and "rustup component add" not in build
     assert "        run: cargo build --release\n" in build
     assert "rust-check" not in "".join(re.findall(r"^    needs: (.+)$", ci, re.M))

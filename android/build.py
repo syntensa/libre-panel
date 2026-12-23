@@ -39,6 +39,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SITE = ROOT / "site" / "live"
+# (the program that draws there, on the phone's page and in the demonstration)
+PAGE = ROOT / "data" / "phone"
 
 # The Android the app is made for (targetSdkVersion in the manifest): its platform and the build
 # tools that came with it.
@@ -151,16 +153,9 @@ def version() -> tuple[str, int]:
 # -- the parts of the app -------------------------------------------------------------------------
 
 
-def program() -> Path:
-    """The website's live panel as a program. One for that and for the phone's page: it lives
-    where the page is served from."""
-    folder = ROOT / "data" / "phone"
-    return (folder if (folder / "panel.wasm.gz").is_file() else SITE) / "panel.wasm.gz"
-
-
 def licences() -> str:
     """The licence of the app and those of what it carries, for "Licences" in it."""
-    carried = program().parent / "licenses"
+    carried = PAGE / "licenses"
     parts = [
         ("Libre Panel", ROOT / "LICENSE"),
         ("Barlow", ROOT / "data" / "fonts" / "OFL-Barlow.txt"),
@@ -184,7 +179,7 @@ def assets(into: Path) -> None:
     live.mkdir()
     for name in ("panel.js", "panel.pack.gz"):
         shutil.copyfile(SITE / name, live / name)
-    shutil.copyfile(program(), live / "panel.wasm.gz")
+    shutil.copyfile(PAGE / "panel.wasm.gz", live / "panel.wasm.gz")
     (into / "licences.txt").write_text(licences(), encoding="utf-8", newline="\n")
 
 

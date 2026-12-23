@@ -15,8 +15,9 @@ themes folder (`libre-panel config path` shows where `config.toml` is, themes ar
 the `themes/` folder beside it), and so do the themes you import or install from the
 community ([Sharing a theme](#sharing-a-theme)). A user theme with the same name as a
 built-in one wins. Your own themes can be removed again ([Removing a theme](#removing-a-theme)).
-The editor writes this format for you; this page is for people who want to write or review
-themes by hand.
+The editor writes this format for you, and so does an AI assistant you talk to
+([Design with your AI assistant](#design-with-your-ai-assistant)); this page is for people who
+want to write or review themes by hand.
 
 ## Every built-in theme
 
@@ -1061,6 +1062,49 @@ names and huge widths are rejected; the widget then shows its `fallback`.
 The forecast keys are counted from the moment they are read, so "the next
 hour" stays true between two weather updates. `rain` is the chance of
 rain in percent, and `weather.rain.minutes` is counted the same way.
+
+## Design with your AI assistant
+
+If you use Claude Code, Codex or Claude Desktop, tell it in your own words what your panel
+should look like: "Make me a theme like an old tube radio, amber on black, with the processor
+as a dial." It asks what it needs to know, makes the theme, looks at the picture of it,
+corrects what overlaps or is too small and shows it on the panel; then you say what you want
+otherwise. The theme is one of your own like any other: *Design* opens it, and it can be
+exported and shared.
+
+*Start → Themes → Design with your AI assistant* sets it up: it says which of the three it finds
+and which already know Libre Panel's tools, and one click adds them or takes them out again.
+Under *Do it by hand* stands what the click does: the command for Claude Code and Codex, the
+entry for Claude Desktop. Another assistant that speaks the Model Context Protocol (MCP) takes
+the same command, `libre-panel mcp`. Claude Code and Codex know the tools from their next
+session on, Claude Desktop once it is started anew. Where the assistant offers prompts,
+*new_theme* begins the conversation.
+
+**What goes where.** Libre Panel has no AI in it, needs no key and sends nothing itself. Your
+assistant starts `libre-panel mcp` as a program of its own on this PC and talks to it through
+its input and output: no port is opened, and it ends with the assistant's session. What the
+assistant reads there goes to its maker, as everything in the conversation does: your panel's
+model and size, its language and accent colour, the names of your themes, the theme it works
+on and its pictures, which show made-up readings. Your PC's real readings are given only where
+the assistant asks for them, which it is told to do only when you want that. It works whether
+Libre Panel runs or not.
+
+**What it may do.** Read any theme; make new ones, and change those you made yourself; add a
+picture or a font to one of them; put a theme on the panel, and the one from before back. It
+cannot delete a theme, change a built-in or a community theme (it makes a copy), change any
+other setting, or install or update anything. Beside your themes it opens only pictures and
+fonts of at most 10 MB, and is told to take only one you name. A theme that would keep the
+panel busy (thousands of widgets, a text of a million characters) is refused.
+
+**Back again.** Before each change the version before is kept, the last ten of a theme, in
+`theme-history/<theme>/` in the settings folder (`libre-panel config path` shows it): say "undo
+that", or copy one over the theme's `theme.json`. "Put my old theme back" brings back what the
+panel showed before the assistant's first; what you changed in the settings meanwhile stays.
+
+The tools, for who wants to know: `about_this_panel`, `theme_guide` (this page and the fields of
+every widget, in pieces), `list_readings`, `list_themes`, `read_theme`, `create_theme`,
+`edit_theme`, `write_theme`, `preview_theme`, `add_file`, `show_on_panel`, `put_back`,
+`undo_theme`.
 
 ## Sharing a theme
 

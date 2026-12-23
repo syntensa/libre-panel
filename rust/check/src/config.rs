@@ -122,6 +122,7 @@ fn device(d: &DeviceConfig) -> Value {
         ("away_brightness", whole(d.away_brightness)),
         ("output", text(&d.output)),
         ("port", text(&d.port)),
+        ("phone", text(&d.phone)),
         ("at", maybe(&d.at, |(x, y)| list(vec![whole(x), whole(y)]))),
         ("video", video(&d.video)),
         ("beside", texts(&d.beside)),

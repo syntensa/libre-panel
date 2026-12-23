@@ -2,10 +2,11 @@
 // the live readings (GET /api/readings, every two seconds while shown), and
 // the picker that finds a sensor by name or key.
 
+import { refreshSensors } from "../../core/actions.js";
 import { endpoints } from "../../core/api.js";
 import { formatNumber, t } from "../../core/i18n.js";
 import { createStore, useSelector } from "../../core/store.js";
-import { useStore } from "../../core/state.js";
+import { store, useStore } from "../../core/state.js";
 import { html, useEffect, useMemo, useRef, useState } from "../../lib/preact.js";
 import { Icon } from "../../ui/icons.js";
 import { Popover, arrowNavigation } from "../../ui/layer.js";
@@ -89,9 +90,22 @@ async function poll() {
       history: { ...state.history, ...data.history },
       live: data.live,
     }));
+    if (everything) lookAgain(data.readings);
   } catch {
     // no readings now: the last ones stay
   }
+}
+
+const missed = new Set(); // the readings the list was asked again for
+
+/** Every reading is here: one that is not in the list of sensors has come since the list was
+ * asked for (a second graphics card's first values). The list anew then, once for each. */
+function lookAgain(found) {
+  const known = new Set(store.get().sensors.map((sensor) => sensor.key));
+  const fresh = Object.keys(found).filter((key) => !known.has(key) && !missed.has(key));
+  if (!fresh.length) return;
+  for (const key of fresh) missed.add(key);
+  refreshSensors();
 }
 
 function want(map, keys, delta) {

@@ -84,6 +84,9 @@ pub struct Transition {
     pub from_shown: bool,
     /// the new theme's palette, as its context took it (RenderContext.palette)
     palette: Dict,
+    /// what it was asked for with (an entrance's title, where the panels stand): to make the
+    /// same one elsewhere (a phone that draws for itself)
+    pub params: Dict,
     kind: Kind,
     /// where this panel and all of them stand, for one that goes over all the panels as one
     /// (render/canvas.py take_canvas: a slide, the wipe or the line of light told so)
@@ -204,6 +207,7 @@ impl Transition {
             toasts,
             from_shown,
             palette: renderer.theme.palette.clone(),
+            params: params.clone(),
             kind,
             canvas: canvas.map(|(_, c)| c),
         })
@@ -261,6 +265,7 @@ impl Transition {
             },
             from_shown: info.from_shown,
             palette: renderer.theme.palette.clone(),
+            params: params.clone(),
             kind: Kind::Plugin(played),
             canvas: None,
         })
@@ -275,6 +280,7 @@ impl Transition {
             toasts: "wait",
             from_shown: false,
             palette: renderer.theme.palette.clone(),
+            params: Dict::default(),
             kind: Kind::Cut,
             canvas: None,
         }
@@ -299,6 +305,11 @@ impl Transition {
             },
             _ => (self.switch, None),
         }
+    }
+
+    /// Whether a plugin draws it (in the plugin host, on this computer).
+    pub fn of_plugin(&self) -> bool {
+        matches!(self.kind, Kind::Plugin(_))
     }
 
     /// Whether it goes over all the panels as one (render/canvas.py: told where they stand).

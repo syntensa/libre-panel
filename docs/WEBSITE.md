@@ -61,8 +61,8 @@ WebAssembly, and it draws the app's own themes into a canvas, frame by frame.
 
 | Piece | Where | What it does |
 |---|---|---|
-| The program | `rust/web` (`lp-web`) → `site/live/panel.wasm.gz` | `lp-theme`, `lp-render` and what they stand on, as they are, for `wasm32-wasip1`. A theme is found and laid out for a panel as the app's main loop does it; a switch plays one of the app's transitions; under the load the visitor sets, a processor past 95 °C lights the alarm's edge. |
-| FreeType and libjpeg-turbo | compiled into the program | The app loads them as libraries where it runs. For the browser their sources (FreeType 2.14.3 and libjpeg-turbo 3.2.0, the releases the downloads carry) are compiled with clang and linked in: FreeType's parts for the app's fonts, and of libjpeg-turbo what reads a picture of 8 bits a sample (`rust/web/jpeg` has its three configuration headers, and stand-ins for the parts for 12 and 16 bits). `rust/web/shims/libloading` stands in for the crate that would load them, through a `[patch]` of `rust/web`'s own workspace, so the app's build never sees any of this. Their licences are beside the program (`site/live/licenses`). |
+| The program | `rust/web` (`lp-web`) → `data/phone/panel.wasm.gz` (the website's build puts it in `site/live`: a phone that is a panel of the app runs the same program, and the app's downloads carry it, so it is kept there, once) | `lp-theme`, `lp-render` and what they stand on, as they are, for `wasm32-wasip1`. A theme is found and laid out for a panel as the app's main loop does it; a switch plays one of the app's transitions; under the load the visitor sets, a processor past 95 °C lights the alarm's edge. |
+| FreeType and libjpeg-turbo | compiled into the program | The app loads them as libraries where it runs. For the browser their sources (FreeType 2.14.3 and libjpeg-turbo 3.2.0, the releases the downloads carry) are compiled with clang and linked in: FreeType's parts for the app's fonts, and of libjpeg-turbo what reads a picture of 8 bits a sample (`rust/web/jpeg` has its three configuration headers, and stand-ins for the parts for 12 and 16 bits). `rust/web/shims/libloading` stands in for the crate that would load them, through a `[patch]` of `rust/web`'s own workspace, so the app's build never sees any of this. Their licences are beside the program (`data/phone/licenses`). |
 | The data | `site/live/panel.pack.gz` | What the program reads, kept in memory by the page: the app's themes with their versions for each panel size, the six fonts they are set in, the German words, the time zones of the four places a world clock shows by itself, and the demo's readings as the app itself tells them (a snapshot with its histories, four minutes second by second, the pictures of what plays); the turning fan's pictures at half their side. And a list of what comes later (`later.json`). |
 | What comes later | `site/live/assets/earth` on the website (the build takes it from `data/assets/earth`) | The earth's four maps, 1.2 MB: four fifths as much again as the data, for the one theme with a globe. The data lists them with their lengths and the themes that read them; the worker fetches them when such a theme is first shown (the page says so; the panel goes on with what it shows meanwhile), once. |
 | The catalog | `site/live/panels.json` | Every panel model with its size, USB ids and how far its driver is: the panel finder's list, and the count the page states. |
@@ -147,6 +147,7 @@ What the page says follows this: everything that speaks of a live panel has the 
 cargo build --release --manifest-path rust/Cargo.toml -p lp-check   # the demo's readings
 rustup target add wasm32-wasip1
 python tools/web_panel.py                    # all three files
+python tools/web_panel.py --only program     # data/phone/panel.wasm.gz, for the site and phones
 python tools/web_panel.py --only data        # the themes, fonts, readings and the catalog
 python tools/web_panel.py --only catalog     # panels.json alone
 ```
@@ -154,7 +155,7 @@ python tools/web_panel.py --only catalog     # panels.json alone
 It needs clang and llvm-ar with the wasm32 target. The sources of FreeType and libjpeg-turbo
 are fetched from their own sites and checked against the SHA-256 in the script; `--freetype
 DIR` and `--jpeg DIR` name folders that have them already. The licences of the two are
-written beside the program (`site/live/licenses`). The time zones in the data are this
+written beside the program (`data/phone/licenses`). The time zones in the data are this
 machine's (zoneinfo's folders, else the `tzdata` package). The files are kept in the repository, as the pictures and clips
 are, and made anew for a release (RELEASING.md); the website's workflow only puts the site
 together. `panels.json` is held against the catalog by `tests/test_pages.py`: after a model is
@@ -175,6 +176,40 @@ CI checks that `rust/web` still compiles for the browser with the renderer as it
 steer it, the German page draws in German, the globe comes with its maps, no theme misses
 anything, the fans turn, the time zone is the visitor's, a transition plays from its
 beginning, and the clip stands in where it cannot run.
+
+## The page that reads a USB capture
+
+`site/capture/index.html` (German: `site/de/capture/index.html`), with `capture.js`,
+`capture.css` and `program.js` beside it, takes a USB capture of a maker's program and says which
+protocol the panel speaks ([HARDWARE.md](HARDWARE.md#record-how-its-makers-program-talks-to-it)).
+A capture may hold anything that went over the bus, so the page is built so that it cannot pass
+any of it on:
+
+| Piece | Where | What it does |
+|---|---|---|
+| The rule | the `Content-Security-Policy` in the head of both pages | `connect-src 'none'`, nothing from another site, no form sent: the page can open no connection, not even to its own site. |
+| The program | `rust/usbtrace`, through `rust/web/capture` → `site/capture/program.js` | The reader of `libre-panel usb-capture`, the same code, as plain WebAssembly without a single import: it can ask the browser for nothing. As the page may fetch nothing, the program comes as a script (packed with gzip, written as text), loaded with the page before any file is chosen: 193 KB, 146 KB packed for the way. |
+| The worker | made by `capture.js` of one of its own functions | A worker made so (from a `blob:`) is under the page's rule; one from an address would have only what its server says. It reads the file in pieces of 4 MB, twice: first which devices there are, then the panels among them. A file is never in memory whole. |
+| The words | the `capture-words` block of each page | What the page says, in its language. The text for the issue is English on both. |
+
+The reader leaves out every device that is a keyboard, a mouse, storage, sound, a camera, the
+network and the like, and says only its kind; a device whose short reports could be keys, too,
+where the capture has no descriptors. The serial number a panel states is left out wherever it
+comes again; in a protocol nobody knows a number of its own in other bytes cannot be told from
+the rest. The pictures it found are handed to the page beside the text and shown there alone.
+
+`python tools/web_capture.py` makes `program.js`; it needs Rust's target
+(`rustup target add wasm32-unknown-unknown`) and nothing else, and the file is kept in the
+repository. It names the sources it was made of: where the reader or the catalog of the panels
+(`rust/devices/src/table.rs`) changed since, `--check` says so and `tests/test_pages.py` fails
+until it is made anew. CI checks that the sources compile for the browser, and
+`tests/test_site_capture.py` reads captures in Chromium: it keeps every request the page makes
+(none once a file is chosen), and tries every way out from the page and from a worker, with the
+rule and, to see that the tries are real ones, without it.
+
+A protocol Libre Panel learns gets its reader in `rust/usbtrace/src/proto` and its German name
+in the German page's words; the crate's tests let every driver speak to its simulated panel and
+hold the reader to name it and to find nothing new.
 
 ## Changing the page
 

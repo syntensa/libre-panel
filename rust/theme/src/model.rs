@@ -126,9 +126,9 @@ pub struct Env {
 impl Env {
     /// builtin_fonts(): the bundled font files by their stem, in the order of their paths.
     pub fn builtin_fonts(&self) -> Vec<(String, PathBuf)> {
-        let mut found: Vec<PathBuf> = std::fs::read_dir(&self.fonts_dir)
+        let mut found: Vec<PathBuf> = lp_py::shelf::list(&self.fonts_dir)
             .map(|dir| {
-                dir.filter_map(|e| e.ok().map(|e| e.path()))
+                dir.into_iter()
                     .filter(|p| {
                         let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
                         if cfg!(windows) {

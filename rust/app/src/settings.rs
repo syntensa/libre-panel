@@ -82,7 +82,7 @@ pub(crate) const PROVIDERS: [&str; 19] = [
     "nut",
     "dell",
 ];
-const DRIVERS: [&str; 3] = ["auto", "turzx", "virtual"]; // (sorted)
+const DRIVERS: [&str; 4] = ["auto", lp_config::BROWSER, "turzx", "virtual"]; // (sorted)
 /// (what a file may say: "inprocess", of the versions up to 0.9.4, is read as "auto")
 const LHM_MODES: [&str; 4] = ["auto", "service", "inprocess", "webserver"];
 const LHM_URL: &str = "http://127.0.0.1:8085/data.json";
@@ -447,6 +447,7 @@ fn device_table(device: &DeviceConfig) -> Dict {
         ("away_brightness", Value::int(device.away_brightness)),
         ("output", text(&device.output)),
         ("port", text(&device.port)),
+        ("phone", text(&device.phone)),
         ("at", at),
     ]) else {
         unreachable!()
@@ -812,6 +813,15 @@ impl Settings<'_> {
         drivers
     }
 
+    /// The drivers the page offers for the first panel: a phone's only where it is one (it
+    /// becomes a panel by being paired, not by this choice).
+    fn offered_drivers(&self) -> Vec<String> {
+        let phone = self.config().is_ok_and(|config| config.device.is_phone());
+        let mut drivers = self.drivers();
+        drivers.retain(|name| phone || name != lp_config::BROWSER);
+        drivers
+    }
+
     fn catalog(&self) -> Value {
         let parts = crate::services::parts();
         let rank = |name: &str| {
@@ -894,7 +904,7 @@ impl Settings<'_> {
                 texts(&lp_config::default_providers(platform)),
             ),
             ("lhm_modes", texts(&LHM_MODES)),
-            ("drivers", texts(&self.drivers())),
+            ("drivers", texts(&self.offered_drivers())),
             ("services", Value::List(services)),
             ("transitions", Value::List(transitions)),
         ])
@@ -1101,8 +1111,10 @@ impl Settings<'_> {
     /// panel is not disturbed) and what the video mode makes of it.
     pub fn panel(&self) -> Answer<Value> {
         let config = self.config()?;
-        let configured = lp_devices::models::find_model(&config.device.model);
-        let mut found = find_panel(&config);
+        // (a phone is no panel on the bus: what is plugged in is another one)
+        let phone = config.device.is_phone();
+        let configured = lp_devices::models::find_model(&config.device.model).filter(|_| !phone);
+        let mut found = (!phone).then(|| find_panel(&config)).flatten();
         if let (Some(configured), Some(on_bus)) = (configured, &found) {
             if screen_of(configured, on_bus.model) {
                 found = Some(Found::of(configured));
@@ -1117,7 +1129,7 @@ impl Settings<'_> {
         let showing = self.showing();
         let model = (configured.or(found.as_ref().map(|found| found.model))).or(showing);
         let video = &config.device.video;
-        let usb = model.is_none_or(|model| model.protocol == "usb-turing");
+        let usb = !phone && model.is_none_or(|model| model.protocol == "usb-turing");
         let gaps = gaps_of(&video.mode, &video.local_clip, model, usb);
         let on = usb && video_on(&video.mode, &video.local_clip, model);
         let (mut running, mut shown, mut spare) = (Value::None, None, Vec::new());
@@ -1148,7 +1160,7 @@ impl Settings<'_> {
             ]);
         }
         // (not while the app shows on a panel: its port is the one "which is it?" would ask of)
-        let maybe = match found.is_none() && configured.is_none() && showing.is_none() {
+        let maybe = match !phone && found.is_none() && configured.is_none() && showing.is_none() {
             true => maybe_panels(),
             false => Vec::new(),
         };
@@ -1843,6 +1855,15 @@ pub fn panel_model(config: &Config) -> Option<&'static PanelModel> {
     })
 }
 
+/// panel_model, else the panel found on the bus whatever its driver (a serial one, another
+/// maker's), none of it opened: what a theme is made for where config.toml names no model.
+pub fn panel_at_hand(config: &Config) -> Option<&'static PanelModel> {
+    panel_model(config).or_else(|| match config.device.model.as_str() {
+        "auto" => find_panel(config).map(|found| found.model),
+        _ => None,
+    })
+}
+
 /// What the video mode lacks on a panel, as codes; none where it is off or the panel is no
 /// TURZX USB one.
 fn gaps_of(mode: &str, clip: &str, model: Option<&PanelModel>, usb: bool) -> Vec<&'static str> {
@@ -1858,7 +1879,7 @@ fn gaps_of(mode: &str, clip: &str, model: Option<&PanelModel>, usb: bool) -> Vec
 }
 
 /// video_mode's first: whether a TURZX USB panel runs in video mode.
-fn video_on(mode: &str, clip: &str, model: Option<&PanelModel>) -> bool {
+pub fn video_on(mode: &str, clip: &str, model: Option<&PanelModel>) -> bool {
     match mode {
         "auto" => {
             model.is_some_and(|m| lp_devices::turzx::video_gaps(clip, Some(m), true).is_empty())
@@ -1883,6 +1904,7 @@ fn more_video(config: &Config) -> Vec<Value> {
             let video = &device.video;
             let model = lp_devices::models::find_model(&config.panels[n].device.model);
             let usb = model.is_none_or(|model| model.protocol == "usb-turing");
+            let usb = usb && !device.is_phone();
             let gaps = gaps_of(&video.mode, &video.local_clip, model, usb);
             let on = usb && video_on(&video.mode, &video.local_clip, model);
             let unseen = range_unseen(on, &gaps, &device.video_range, model);
@@ -2201,7 +2223,12 @@ fn check_panels(value: &Value, config: &Config, drivers: &[String]) -> Answer<Ve
         ]) else {
             unreachable!()
         };
-        let device = panel_device(n);
+        let mut device = panel_device(n);
+        if table.get("driver").and_then(Value::as_str) == Some(lp_config::BROWSER) {
+            // (a phone's own: lp_config's parse_device and panels)
+            device.brightness = 100;
+            default.insert("follow_brightness".into(), Value::Bool(false));
+        }
         default.extend(device_table(&device));
         let now = config
             .panels
@@ -2561,6 +2588,10 @@ fn rule(
         "transitions.random" => rule_random(name, value, transitions),
         "device.output" => plain_text(name, value, 260, true).map(Value::Str),
         "device.port" => a_text(name, value, 64),
+        "device.phone" => match value.as_str() {
+            Some(id) if id.is_empty() || c::is_phone_id(id) => Ok(value.clone()),
+            _ => Err(bad(format!("{name}: the id of a paired phone"))),
+        },
         "video.mode" => choice(name, value, &["auto", "on", "off"]),
         "video.fps" => whole(name, value, 1, 60),
         "video.device_fps" => whole(name, value, 1, 120),

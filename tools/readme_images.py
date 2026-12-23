@@ -60,7 +60,8 @@ ON_PANELS = {"lumen-v2-five.png": ("lumen-v2", "turing-5", (800, 480))}
 COMPOSED = ("hero.png", "gallery.png", "social-preview.png", "studio-adapts.png", "vertical.png",
             "module-sizes.png", "weather-sizes.png", "looks.png", "module-layouts.png",
             "module-catalog.png", "module-layouts-more.png", "more-panels.png",
-            "panels-at-once.png", "round-screens.png", "zc360-screens.png",
+            "panels-at-once.png", "phones.png", "in-conversation.png", "round-screens.png",
+            "zc360-screens.png",
             "live-panels.png", "hero-phone.png", "hero-phone-de.png")  # fmt: skip
 # Lumen v2 on every panel the website's live panel offers (the page's live-offer): the theme's
 # version for the panel or the theme itself, the model and its frames as it is mounted.
@@ -1277,6 +1278,36 @@ def panels_at_once() -> Image.Image:
     return picture.resize((PANELS_WIDTH, height), Image.Resampling.LANCZOS)
 
 
+# A phone and a tablet as panels: the theme each shows, the model its screen makes
+# (rust/devices/src/phone.rs) and its frames' size, with its scale and place in the picture.
+PHONES = (
+    ("lumen-v2", "phone-800x1280-10.1", (1280, 800), 0.94, (70, 0.5)),
+    ("terra", "phone-680x1508-6.7", (680, 1508), 0.58, (1490, 0.5)),
+)
+
+
+def phones() -> Image.Image:
+    """:data:`PHONES` side by side, each in its frame, as its own program draws them there."""
+    img = background(2000, 1000, glow=(0.4, 0.2))
+    for theme_id, model, size, scale, (left, middle) in PHONES:
+        screen = on_panel(theme_id, model, size, as_the_page=False)
+        small = tuple(round(side * scale) for side in screen.size)
+        made = device(screen.resize(small, Image.Resampling.LANCZOS), 22)
+        margin = shadow_margin(22)
+        img.paste(made, (left - margin, round(img.height * middle - made.height / 2)), made)
+    return img
+
+
+# A theme an AI assistant made with `libre-panel mcp`, as it left it, of the words "like an old
+# tube radio, amber on black, with the processor as a dial".
+IN_CONVERSATION = ROOT / "tools" / "readme_themes" / "tube-radio"
+
+
+def in_conversation() -> Image.Image:
+    frame = {"folder": str(IN_CONVERSATION), "snapshot": snapshot()}
+    return drawn([frame])[0]["picture"]
+
+
 # The feature grid of the README and the website: a still of each feature, small and in one
 # shape (the first screen loads them all: no clips there). Each is a part of a clip's poster in
 # docs/media (tools/readme_media.py makes them: run it first) or of a picture here, as
@@ -1298,6 +1329,8 @@ TILES = {
     "tile-app.png": ("media", "app-drag-module.png", (0, 0, 1, 0.889)),
     "tile-light.png": ("media", "light.png", (0.38, 0.05, 0.98, 0.95)),
     "tile-transitions.png": ("media", "morph.png", (0.30, 0.05, 0.86, 0.95)),
+    "tile-phones.png": ("images", "phones.png", (0, 0, 1, 1)),
+    "tile-in-conversation.png": ("images", "in-conversation.png", (0, 0, 0.5, 1)),
 }  # fmt: skip
 
 
@@ -1508,6 +1541,8 @@ def main() -> None:
         "module-layouts-more.png": new_module_layouts,
         "more-panels.png": more_panels,
         "panels-at-once.png": panels_at_once,
+        "phones.png": phones,
+        "in-conversation.png": in_conversation,
         "round-screens.png": round_screens,
         "zc360-screens.png": zc360_screens,
         "live-panels.png": live_panels,

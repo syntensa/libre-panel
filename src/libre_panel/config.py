@@ -504,6 +504,8 @@ class DeviceConfig:
     away_brightness: int = 0
     output: str = "libre-panel-frame.png"
     port: str = ""  # serial panels: the port; empty = found by its USB ids
+    # driver "browser": which phone or tablet the panel is, by the id it got when it was paired
+    phone: str = ""
     # where the panel stands beside the others (Settings → Panels): the top left
     # corner of its picture, in millimetres, as mounted; None: not placed
     at: tuple[int, int] | None = None
@@ -1138,6 +1140,7 @@ def parse_config(data: dict[str, Any], path: Path | None = None) -> Config:
         raise ConfigError(str(exc)) from exc
 
     cfg.panels = _panels(data.get("panels", []))
+    _one_panel_a_phone(cfg)
     cfg.device.beside = tuple(p.device.model for p in cfg.panels if p.device.model != "auto")
     cfg.scenes = _scenes(data.get("scenes", []))
     cfg.scene = _expect(data.get("scene", ""), str, "scene").strip()
@@ -1163,6 +1166,12 @@ def _parse_device(dev: dict[str, Any], where: str) -> DeviceConfig:
                 f"{where}.model: unknown panel {device.model!r} (see: libre-panel models)"
             )
     device.driver = _expect(dev.get("driver", device.driver), str, f"{where}.driver")
+    device.phone = _expect(dev.get("phone", device.phone), str, f"{where}.phone").strip()
+    if device.phone and not PHONE_ID.fullmatch(device.phone):
+        raise ConfigError(f"{where}.phone: the id a phone was given when it was paired "
+                          "(letters, digits, - and _)")  # fmt: skip
+    if device.driver == BROWSER:
+        device.brightness = 100  # (a phone has its own light)
     device.brightness = _expect(dev.get("brightness", device.brightness), int,
                                 f"{where}.brightness")  # fmt: skip
     if not 0 <= device.brightness <= 100:
@@ -1219,6 +1228,9 @@ def _parse_device(dev: dict[str, Any], where: str) -> DeviceConfig:
     return device
 
 
+# a phone or tablet that is a panel: its driver, and what its id looks like
+BROWSER = "browser"
+PHONE_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 ARRANGEMENT_MM = 5000  # how far from the first panel's place one may stand, in millimetres
 
 
@@ -1312,7 +1324,11 @@ def _panels(value: Any) -> list[PanelConfig]:
         table = dict(_expect(table, dict, where))
         theme = _expect(table.pop("theme", ""), str, f"{where}.theme").strip()
         on = _expect(table.pop("on", True), bool, f"{where}.on")
-        follow = _expect(table.pop("follow_brightness", True), bool, f"{where}.follow_brightness")
+        # (a phone is as bright as it is set in the hand, unless it is asked for)
+        phone = _expect(table.get("driver", ""), str, f"{where}.driver") == BROWSER
+        follow = _expect(
+            table.pop("follow_brightness", not phone), bool, f"{where}.follow_brightness"
+        )
         game = _expect(table.pop("game_theme", ""), str, f"{where}.game_theme").strip()
         media = _expect(table.pop("media_theme", ""), str, f"{where}.media_theme").strip()
         alarm = _expect(table.pop("alarm_theme", ALARM_THEME), str, f"{where}.alarm_theme").strip()
@@ -1330,6 +1346,18 @@ def _panels(value: Any) -> list[PanelConfig]:
                                   game_theme=game, media_theme=media, alarm_theme=alarm,
                                   same_look=look, follow=follows, **video))  # fmt: skip
     return panels
+
+
+def _one_panel_a_phone(cfg: Config) -> None:
+    """No phone is two panels: one of them would never get to it."""
+    taken = [cfg.device.phone] if cfg.device.driver == BROWSER else []
+    for n, panel in enumerate(cfg.panels):
+        device = panel.device
+        if device.driver != BROWSER or not device.phone:
+            continue
+        if device.phone in taken:
+            raise ConfigError(f"panels[{n}].phone: {device.phone!r} is another panel already")
+        taken.append(device.phone)
 
 
 _MAXRATE = re.compile(r"^(auto|[0-9]+(\.[0-9]+)?[kKM]?)$")

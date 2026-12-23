@@ -32,6 +32,16 @@ export async function refreshThemes() {
   }
 }
 
+/** The sensors there are: asked for as the app opens, and again where a reading shows up that
+ * the list does not have (a card or a source that was not read yet, or slept, back then). */
+export async function refreshSensors() {
+  try {
+    store.set({ sensors: await endpoints.sensors() });
+  } catch {
+    // no list now: the one there is stays
+  }
+}
+
 export async function refreshPages() {
   try {
     store.set({ pages: await endpoints.pages() });

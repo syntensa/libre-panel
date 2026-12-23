@@ -40,7 +40,7 @@ HOST = {"LIBRE_PANEL_PLUGIN_HOST": sys.executable,
 
 
 # the display drivers the app has itself, which plugins cannot name theirs (plugins.rs)
-OWN_DRIVERS = ("auto", "hongtai", "turzx", "virtual")
+OWN_DRIVERS = ("auto", "browser", "hongtai", "turzx", "virtual")
 
 
 def _python_s_listing(text: str) -> str:

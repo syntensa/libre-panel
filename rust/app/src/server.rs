@@ -534,6 +534,20 @@ const ROUTES: &[Route] = &[
             Err(crate::ai::Refused::Failed(why)) => failed(x, &why),
         }
     }),
+    // Libre Panel's tools for the person's own AI assistant (mcp_setup.rs)
+    private("GET", "/api/assistants", |s, x, _, _| {
+        x.json(&crate::mcp_setup::state(&assistants_entry(s)), 200)
+    }),
+    private("POST", "/api/assistants", |s, x, _, _| {
+        let Some(payload) = x.read_json(MAX_JSON) else {
+            return;
+        };
+        let entry = assistants_entry(s);
+        match crate::mcp_setup::set_up(&s.home.settings, &entry, &payload) {
+            Ok(told) => x.json(&told, 200),
+            Err(crate::mcp_setup::Refused(why, status)) => x.error(&why, status, ""),
+        }
+    }),
     picture("GET", "/api/backup/file", |s, x, _, _| {
         // (the person's settings and own themes in one zip, to keep)
         let themes = lp_config::dirs::user_themes_dir();
@@ -707,6 +721,11 @@ const ROUTES: &[Route] = &[
         save_theme(s, x, m[0])
     }),
 ];
+
+/// How an AI assistant starts this Libre Panel's tools.
+fn assistants_entry(state: &State) -> crate::mcp_setup::Entry {
+    crate::mcp_setup::entry(&state.config_file, &state.home.config_file())
+}
 
 fn settings_of(state: &State) -> Settings<'_> {
     Settings {
@@ -1317,7 +1336,7 @@ fn theme_list(state: &State) -> Value {
 }
 
 /// The files under `folder`, each as its path from there.
-fn files_under(folder: &Path, inside: &str, found: &mut Vec<String>) {
+pub fn files_under(folder: &Path, inside: &str, found: &mut Vec<String>) {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return;
     };
@@ -1653,18 +1672,7 @@ fn theme_preview(state: &State, exchange: &mut Exchange, theme_id: &str, url: &U
     };
     let config = lp_config::load_config(&state.config_file, lp_config::platform())
         .unwrap_or_else(|_| lp_config::Config::new(None, lp_config::platform()));
-    let asked = crate::previews::Asked {
-        folder: &folder,
-        size,
-        width,
-        accent: crate::accent::accent_of(&config.accent),
-        symbols: config.symbols.clone(),
-        chosen: crate::previews::chosen_switches(&config, theme_id),
-        cards: config.cards.clone(),
-        card_opacity: config.card_opacity,
-        light: config.light_colours,
-        first_day: config.first_day.clone(),
-    };
+    let asked = crate::previews::asked_of(&config, theme_id, &folder, size, width);
     // (and how amounts of data are said, as the language: the process's)
     let key = format!(
         "{theme_id}\0{stamp:?}\0{width}\0{}\0{}\0{:?}\0{:?}\0{:?}\0{}\0{size:?}\0{}\0{}\0{}",
@@ -1777,6 +1785,21 @@ const PICTURES: [(&str, &str); 3] = [
     ("media.app_icon", "Player icon"),
     ("game.logo", "Game logo"),
 ];
+
+/// The keys of the readings that work on demand and of the pictures, whatever this computer
+/// has (for `mcp`).
+pub fn reading_keys() -> Vec<&'static str> {
+    let on_demand = ON_DEMAND.iter().map(|(key, ..)| *key);
+    on_demand
+        .chain(PICTURES.iter().map(|(key, _)| *key))
+        .collect()
+}
+
+/// The readings that work on demand and the pictures a source has, with unit and label.
+pub fn on_demand() -> Vec<(&'static str, &'static str, &'static str)> {
+    let pictures = PICTURES.iter().map(|(key, label)| (*key, "", *label));
+    ON_DEMAND.iter().copied().chain(pictures).collect()
+}
 
 /// The local time of now, and its fold.
 fn moment() -> (lp_render::Moment, bool) {
@@ -2152,7 +2175,12 @@ fn start_screen_state(state: &State, exchange: &mut Exchange, query: &str) {
         None => (String::new(), Vec::new(), 0), // (DeviceConfig(), FIRST)
     };
     let configured = crate::start_screen::model_of(&configured);
+    // (a phone has no start screen: the panel on the bus is another one)
+    let phone = place.as_ref().is_some_and(|(device, _)| device.is_phone());
     let model = configured.or_else(|| {
+        if phone {
+            return None;
+        }
         lp_devices::usb::present_model(&beside, skip)
             .and_then(|found| crate::start_screen::model_of(found.id))
     });
@@ -2558,23 +2586,25 @@ fn panel_frame(state: &State, number: i64) -> Option<(i64, i64)> {
         }
         config.for_panel(index)?
     };
-    let reported = if number <= 1 {
-        state
-            .controls
-            .upgrade()
-            .and_then(|app| app.panel.told(0).into_iter().next().flatten())
-            .map(|told| told.model)
-            .unwrap_or_default()
+    let phone = config.device.is_phone();
+    let told = if number <= 1 || phone {
+        // (a phone says what it is whichever panel it is)
+        let count = usize::try_from(number - 1).unwrap_or(0);
+        let app = state.controls.upgrade();
+        app.and_then(|app| app.panel.told(count).into_iter().nth(count).flatten())
     } else {
-        String::new()
+        None
     };
+    let reported = told.as_ref().map_or("", |told| told.model.as_str());
     // (the panel's own answer where it settles its model: lp_devices::models::set_or_said)
     let model = lp_devices::models::set_or_said(
         &config.device.model,
-        lp_devices::models::find_model(&reported),
+        lp_devices::models::find_model(reported),
     )?;
     // (as the picture stands: across the panel where rotate turns it a quarter)
-    Some(config.device.picture_size(model))
+    let size = told.and_then(|told| told.size);
+    let device = crate::phone_panel::as_held(&config.device, size);
+    Some(device.picture_size(model))
 }
 
 /// `GET /api/mirror`: what a panel can show as a monitor here (the monitors; with
@@ -2698,20 +2728,22 @@ fn player_panels(state: &State) -> Value {
     let Ok(config) = lp_config::load_config(&state.config_file, lp_config::platform()) else {
         return Value::List(vec![entry(1, String::new())]);
     };
-    let told = state
-        .controls
-        .upgrade()
-        .and_then(|app| app.panel.told(0).into_iter().next().flatten())
-        .map(|told| told.model)
+    let told = (state.controls.upgrade())
+        .map(|app| app.panel.told(config.panels.len()))
         .unwrap_or_default();
-    let model = lp_devices::models::set_or_said(
-        &config.device.model,
-        lp_devices::models::find_model(&told),
-    );
+    let says = |n: usize| {
+        let told = told.get(n).and_then(Option::as_ref);
+        lp_devices::models::find_model(told.map_or("", |told| told.model.as_str()))
+    };
+    let model = lp_devices::models::set_or_said(&config.device.model, says(0));
     let mut panels = vec![entry(1, model.map_or(String::new(), |m| m.label()))];
     for (n, panel) in config.panels.iter().enumerate() {
         if panel.on {
-            let beside = lp_devices::models::find_model(&panel.device.model);
+            // (a phone is of no model of the catalog: as it says it is)
+            let beside = match panel.device.is_phone() {
+                true => says(n + 1),
+                false => lp_devices::models::find_model(&panel.device.model),
+            };
             panels.push(entry(
                 n as i64 + 2,
                 beside.map_or(String::new(), |m| m.label()),
@@ -3142,6 +3174,9 @@ fn start_screen_action(state: &State, exchange: &mut Exchange) {
         };
         return exchange.error(&format!("panel {shown}: there is no such panel"), 400, "");
     };
+    if device.is_phone() {
+        return exchange.error(&lp_i18n::t("a phone has no start screen"), 400, "");
+    }
     // (drawn as the panel's picture stands, on the panel it is for, else the one on the bus,
     // and turned as rotate turns its frames)
     let way = || {

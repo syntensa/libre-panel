@@ -147,7 +147,7 @@ VALUES = [
 DEVICE = ["model", "driver", "brightness", "rotate", "orientation", "motion", "still",
           "video_range", "jpeg", "jpeg_quality", "dark_on_quit", "dark_on_sleep", "night",
           "dark_when_away", "night_from", "night_to", "night_brightness", "away_brightness",
-          "output", "port", "at", "nope"]  # fmt: skip
+          "output", "port", "phone", "at", "nope"]  # fmt: skip
 PANEL = ["theme", "on", "follow_brightness", "game_theme", "media_theme", "alarm_theme",
          "same_look", "follow", "video", "brightness_offset"]  # fmt: skip
 KEYS = [
@@ -284,6 +284,15 @@ SPECIAL = [
     "[[scenes]]\nname = 'A  B'\nthemes = ['a']\n[[scenes]]\nname = 'A B'\nthemes = ['a']",
     "scenes = [" + ", ".join(f"{{ name = 'S{n}', themes = ['a'] }}" for n in range(13)) + "]",
     "[[panels]]\n[[panels]]\n[[panels]]\n[[panels]]",
+    # a phone that is a panel: as bright as it is set itself, unless it is asked for
+    "[device]\ndriver = 'browser'\nphone = ' k3x9-Ab_ '\n[[panels]]\nmodel = 'turing-3.5'",
+    "[device]\ndriver = 'browser'\nphone = 'a'\nbrightness = 30",
+    "[[panels]]\ndriver = 'browser'\nphone = 'a'\n[[panels]]\ndriver = 'browser'\nphone = 'b'\n"
+    "follow_brightness = true\nbrightness = 40\n[[panels]]\ndriver = 'browser'",
+    "[device]\ndriver = 'browser'\nphone = 'a'\n[[panels]]\ndriver = 'browser'\nphone = 'a'",
+    "[device]\nphone = 'a'\n[[panels]]\ndriver = 'browser'\nphone = 'a'",
+    "[[panels]]\ndriver = 3\nfollow_brightness = 2",
+    *(f"[device]\nphone = '{phone}'" for phone in ("../x", "a b", "ä", "x" * 64, "x" * 65)),
     "[[panels]]\nvideo = { local_clip = '" + "é" * 101 + "' }",
     "video.local_clip = '" + "é" * 100 + "'",
     "cards = ['playback 5m', 'ai', 'forecast 24h', 'date 5s']",

@@ -240,12 +240,14 @@ let failures = [];
 
 function startProgram() {
   if (worker) worker.terminate();
-  coming.clear();
   waiting.length = 0;
   worker = new Worker("phone/worker.js");
   worker.onmessage = ({ data }) => {
     if (data.frame) show(data);
-    else if (data.needs) data.needs.forEach(bring);
+    else if (data.needs) {
+      waiting.push(...data.needs);
+      data.needs.forEach(nextFile);
+    }
     else if (data.stats) stats = data.stats;
     else if (data.failed) failed(data);
   };
@@ -276,31 +278,22 @@ async function failed({ failed: why }) {
 
 // -- the files the program asks for ----------------------------------------------------------------------
 
-const coming = new Set();
+/** by their SHA-256 */
 const waiting = [];
 let fetching = 0;
 
-/** A file by its SHA-256: each once, a few at a time. */
-function bring(name) {
-  if (coming.has(name)) return;
-  coming.add(name);
-  waiting.push(name);
-  nextFile();
-}
-
+/** A few at a time. */
 async function nextFile() {
   if (fetching >= AT_ONCE || !waiting.length) return;
   const name = waiting.shift();
   const whose = worker;
+  let bytes = null;
   fetching += 1;
   try {
     for (let tries = 0; tries < 3; tries++) {
       try {
         const answer = await fetch(`file/${name}`, { headers: { [HEADER]: token } });
-        if (answer.ok) {
-          const bytes = await answer.arrayBuffer();
-          if (whose === worker) worker.postMessage({ file: name, bytes }, [bytes]);
-        }
+        if (answer.ok) bytes = await answer.arrayBuffer();
         break; // (one the PC no longer names is no longer needed)
       } catch (error) {
         await wait(1000);
@@ -308,7 +301,10 @@ async function nextFile() {
     }
   } finally {
     fetching -= 1;
-    if (whose === worker) coming.delete(name);
+    if (whose === worker) {
+      if (bytes) worker.postMessage({ file: name, bytes }, [bytes]);
+      else worker.postMessage({ missed: name });
+    }
     nextFile();
   }
 }

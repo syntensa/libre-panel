@@ -286,8 +286,6 @@ def test_the_real_server_lets_the_app_in(app, own_files, isolated_home):
 def test_the_demonstration_draws_by_itself(app, own_files, size):
     """Every theme it goes through, on every shape of screen, without a warning, and nothing is
     asked for but the app's own files."""
-    if not (ROOT / "data" / "phone" / "panel.wasm.gz").is_file():
-        pytest.skip("needs the program that knows a phone's screen (data/phone/panel.wasm.gz)")
     pytest.importorskip("playwright.sync_api")
     from test_app_ux_phones import a_phone, until
 

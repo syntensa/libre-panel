@@ -10,6 +10,7 @@
 pub mod base;
 pub mod engine;
 pub mod models;
+pub mod phone;
 pub mod png;
 /// What a run with the highest rights holds back (lp-rights, which was this crate's rights.rs).
 pub use lp_rights as rights;

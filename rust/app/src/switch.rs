@@ -4,9 +4,8 @@
 
 use indexmap::IndexMap;
 use lp_config::{Config, TRANSITION_OCCASIONS};
-use lp_pixels::Image;
 use lp_py::{Dict, Value};
-use lp_render::overlays::ToastLayer;
+pub use lp_render::dress::Blend;
 use lp_render::transitions::Transition;
 use lp_render::{Moment, Reading, Renderer};
 use lp_services::host::{PluginHost, Transition as Asked};
@@ -175,84 +174,4 @@ pub fn handover(
         kind.duration *= speed(&chosen.speed);
     }
     Some(kind)
-}
-
-/// A transition under way: what it is, the frame it leaves (and which one that is), and when
-/// it began.
-pub struct Blend {
-    pub kind: Transition,
-    old: Image,
-    key: u64,
-    began: f64,
-}
-
-impl Blend {
-    /// _begin: a transition starts, from the last frame (with its toast, if the transition
-    /// asks for that); a toast it must not cover steps aside.
-    pub fn begin(
-        kind: Option<Transition>,
-        last_frame: Option<&Image>,
-        shown_frame: Option<&Image>,
-        now: f64,
-        key: u64,
-        toasts: Option<&mut ToastLayer>,
-    ) -> Option<Blend> {
-        let (kind, last) = (kind?, last_frame?);
-        let old = match (kind.from_shown, shown_frame) {
-            (true, Some(shown)) => shown,
-            _ => last,
-        };
-        if kind.toasts == "restart" {
-            if let Some(toasts) = toasts {
-                toasts.set_aside();
-            }
-        }
-        Some(Blend {
-            kind,
-            old: old.clone(),
-            key,
-            began: now,
-        })
-    }
-
-    /// switch_policy: what a switch to `theme` does while it plays ("wait", "follow" or
-    /// "restart"), and a plugin transition's failure to say, to be said once.
-    pub fn policy(
-        &mut self,
-        theme: &str,
-        mode: Option<&str>,
-        began_in: Option<&str>,
-    ) -> (&'static str, Option<String>) {
-        self.kind.on_switch(theme, mode, mode != began_in)
-    }
-
-    /// _blend: the frame the transition shows now, and whether it goes on; a broken
-    /// transition must not blank the panel (its failure is given back to be said).
-    pub fn frame(
-        &mut self,
-        frame: Image,
-        now: f64,
-        renderer: &Renderer,
-    ) -> (Image, bool, Option<String>) {
-        // (one that begins later shows the old frame until then)
-        let progress = match self.kind.duration {
-            0.0 => 1.0,
-            duration => ((now - self.began) / duration).max(0.0),
-        };
-        if progress >= 1.0 || self.old.size() != frame.size() {
-            return (frame, false, None);
-        }
-        match self
-            .kind
-            .frame(&self.old, self.key, &frame, progress, renderer)
-        {
-            Ok(out) if out.size() == frame.size() => (out, true, None),
-            Ok(out) => {
-                let (w, h) = out.size();
-                let (fw, fh) = frame.size();
-                (frame, false, Some(format!("drew {w}x{h}, not {fw}x{fh}")))
-            }
-            Err(why) => (frame, false, Some(why.0)),
-        }
-    }
 }

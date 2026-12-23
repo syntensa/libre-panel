@@ -57,7 +57,7 @@ BUILT_IN_PARTS: dict[str, tuple[str, ...]] = {
     "services": ("agents", "autopilot", "cooling", "devices", "downloads", "game", "lightring",
                  "memory", "mqtt", "notices", "power", "timer", "waveshare"),
     "editor_pages": ("autopilot", "control"),
-    "devices": ("auto", "hongtai", "turzx", "virtual"),
+    "devices": ("auto", "browser", "hongtai", "turzx", "virtual"),
 }  # fmt: skip
 
 

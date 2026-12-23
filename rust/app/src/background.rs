@@ -795,7 +795,23 @@ impl BackgroundApp {
             Err(why) => say(&format!("services not started: {}", why.msg)),
         }
         self.panel.start();
-        self.start_editor()
+        let editor = self.start_editor();
+        self.follow_assistants();
+        editor
+    }
+
+    /// Libre Panel's tools for the person's AI assistants named at their new place, where a
+    /// version unpacked elsewhere runs now (mcp_setup.rs): beside the start, and nothing where
+    /// they were never set up.
+    fn follow_assistants(&self) {
+        let settings = self.home.settings.clone();
+        if !crate::mcp_setup::was_set_up(&settings) {
+            return;
+        }
+        let entry = crate::mcp_setup::entry(&self.config_file, &self.home.config_file());
+        let own = lp_config::dirs::portable_dir(None).is_some_and(|own| own == settings);
+        let thread = std::thread::Builder::new().name("assistants".into());
+        let _ = thread.spawn(move || crate::mcp_setup::follow(&settings, &entry, own));
     }
 
     fn instance_file(&self) -> PathBuf {
@@ -898,7 +914,12 @@ impl BackgroundApp {
     /// upside_down: whether the panel's picture is turned round (rotate 180, or 270: half a
     /// turn on a quarter); None where config.toml cannot be read.
     pub fn upside_down(&self) -> Option<bool> {
-        self.config().ok().map(|config| config.device.rotate >= 180)
+        // (nor for a phone, which is turned in the hand)
+        let config = self
+            .config()
+            .ok()
+            .filter(|config| !config.device.is_phone());
+        config.map(|config| config.device.rotate >= 180)
     }
 
     /// act: one control action from the app; the new snapshot.

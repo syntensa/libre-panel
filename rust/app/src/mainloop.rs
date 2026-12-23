@@ -23,6 +23,7 @@ use lp_py::Value;
 use lp_render::alarm::AlarmEdge;
 use lp_render::overlays::{ToastLayer, TOAST_PIECE};
 use lp_render::renderer::Drawing;
+use lp_render::transitions::Transition;
 use lp_render::{Moment, Options, Renderer, Snapshot};
 use lp_services::host::{Delivery, Event, PluginHost, LEFT_OUT, NO_PANEL, OFF_IN_THEME};
 use lp_theme::versions::{self, Places};
@@ -413,6 +414,8 @@ pub struct MainLoop {
     /// counts the transitions (each breaks its old frame anew)
     blends: u64,
     connected: bool,
+    /// what a phone that is the panel was told
+    telling: crate::phone_panel::Telling,
 }
 
 fn say(message: &str) {
@@ -753,6 +756,7 @@ impl MainLoop {
             sequence_unit: 1.0,
             blends: 0,
             connected: false,
+            telling: crate::phone_panel::Telling::default(),
         }
     }
 
@@ -952,7 +956,14 @@ impl MainLoop {
     }
 
     fn fps(&self) -> i64 {
-        let streams = self.panel.as_ref().is_some_and(Display::streams);
+        // (a phone that is shown the Player or a monitor takes them as a panel's video goes)
+        let shows = self.playing || self.mirrored;
+        let shows = shows
+            && self
+                .panel
+                .as_ref()
+                .is_some_and(|p| p.phone_size().is_some());
+        let streams = shows || self.panel.as_ref().is_some_and(Display::streams);
         let mode = self.host.mode().unwrap_or_default();
         let own = self.config.modes.get(&mode).and_then(|mode| mode.fps);
         let video = (self.panel.as_ref().and_then(Display::stream_fps))
@@ -978,8 +989,9 @@ impl MainLoop {
         if policy == Some("follow") && self.host.switches() == self.switches {
             return; // (a following one uncovers the new theme)
         }
-        // a calm panel changes at once: a fade is a whole picture a frame
-        if self.calm() {
+        // a calm panel changes at once: a fade is a whole picture a frame. Under a video a
+        // phone shows nobody sees one
+        if self.calm() || self.telling.video() {
             return;
         }
         // all the panels change at once (a scene, a game, music, the rest): a slide, the wipe
@@ -1005,7 +1017,8 @@ impl MainLoop {
             self.blends as usize + now.to_bits() as usize,
             canvas.as_ref(),
         );
-        if let Some(morph) = kind.as_mut().filter(|kind| kind.name == "morph") {
+        let plays = self.phone_plays(kind.as_ref(), renderer);
+        if let Some(morph) = kind.as_mut().filter(|kind| kind.name == "morph" && !plays) {
             morph.set_before(self.parting(now));
         }
         // (over all of them: on each from the same moment)
@@ -1013,6 +1026,18 @@ impl MainLoop {
             Some(kind) if kind.on_canvas() => now + self.together(occasion, leaving),
             _ => now,
         };
+        // (between two screens a phone draws, it draws what lies between them as well)
+        if plays {
+            let kind = kind.expect("it plays");
+            let toasts = self.toasts.as_mut();
+            self.blend = Some(Blend::elsewhere(kind, begins, self.blends, toasts));
+            self.began_in = self.host.mode();
+            return;
+        }
+        if self.last_frame.is_none() && self.last_scene.is_none() {
+            // (a phone drew the screen before: drawn here once, to go on from)
+            self.last_frame = self.frame_of_the_phone(now);
+        }
         if self.last_frame.is_none() {
             // (the frame shown last went as its layers: its pixels made now, the theme's alone
             // and, where a message lay over it, as it showed)
@@ -1037,6 +1062,37 @@ impl MainLoop {
             self.blend = Some(blend);
             self.began_in = self.host.mode();
         }
+    }
+
+    /// Whether a phone that is the panel plays the transition `kind` to the screen of
+    /// `renderer` by itself: it draws that screen, and no plugin draws the transition.
+    fn phone_plays(&mut self, kind: Option<&Transition>, renderer: &Renderer) -> bool {
+        let phone = self
+            .panel
+            .as_ref()
+            .is_some_and(|panel| panel.phone_size().is_some());
+        // (a phone that shows nothing yet has nothing to go over from)
+        let shows = self.telling.shows() || self.last_frame.is_some();
+        phone
+            && shows
+            && kind.is_some_and(|kind| !kind.of_plugin())
+            && !renderer
+                .plugins
+                .as_ref()
+                .is_some_and(|plugins| plugins.draws())
+            && !self.playing
+            && !self.mirrored
+    }
+
+    /// The theme on show drawn here once, where a phone drew it until now.
+    fn frame_of_the_phone(&mut self, now: f64) -> Option<Rc<Image>> {
+        self.panel.as_ref().and_then(Display::phone_size)?;
+        let snapshot = self.snapshot.clone()?;
+        let mut renderer = self.renderer.take()?;
+        let drawn = renderer.render_shared(snapshot, now).map_err(|e| e.0);
+        let drawn = drawn.and_then(|(frame, _)| self.fitted(frame, &renderer));
+        self.renderer = Some(renderer);
+        drawn.ok()
     }
 
     /// The old screen for a morph, from the renderer that drew it (still the loop's while the
@@ -1145,6 +1201,53 @@ impl MainLoop {
         self.brightness = None;
     }
 
+    /// A phone that is the panel, followed: turned, its frames are of another size from now on;
+    /// gone, it is waited for. Whether it is there (true for any other panel).
+    fn follow_phone(&mut self) -> bool {
+        use crate::phone_panel::Is;
+        match self
+            .panel
+            .as_mut()
+            .and_then(Display::phone)
+            .map(|phone| phone.follow())
+        {
+            None | Some(Is::Here) => true,
+            Some(Is::Turned) => {
+                self.relook = true;
+                // (a transition between frames of another size: over)
+                self.blend = None;
+                true
+            }
+            Some(Is::Gone) => {
+                self.close_panel();
+                self.blend = None;
+                false
+            }
+        }
+    }
+
+    /// Whether the panel is a phone that is not there: it is waited for without a word in the
+    /// log and without trying anything, as long as it takes; the status says so.
+    fn waits_for_phone(&mut self) -> bool {
+        let device = &self.config.device;
+        if !device.is_phone() || self.asked.driver.is_some() || self.asked.output.is_some() {
+            return false;
+        }
+        let there =
+            !device.phone.is_empty() && crate::phone_line::line(&device.phone).here().is_some();
+        if there {
+            return false;
+        }
+        let why = crate::phone_panel::waits(&device.phone);
+        if self.asked.frames == Some(1) && self.beside.is_none() {
+            self.fatal = Some(why.clone());
+        }
+        if let Ok(mut status) = self.status.lock() {
+            status.detail = why;
+        }
+        true
+    }
+
     /// waits_for_panel: a panel was in use before this loop (the computer slept with it on
     /// show): one that is not there yet is waited for, as one that went away while the loop
     /// ran, not replaced by the PNG file (`driver = "auto"`).
@@ -1154,8 +1257,11 @@ impl MainLoop {
 
     /// The panel opened, where it is not; tried again a while after it failed.
     fn ensure_panel(&mut self, now: f64) -> bool {
-        if self.panel.is_some() {
+        if self.panel.is_some() && self.follow_phone() {
             return true;
+        }
+        if self.waits_for_phone() {
+            return false;
         }
         // (no new start on the way out of a Windows session)
         if now < self.retry_at || crate::winsession::ending() {
@@ -1204,6 +1310,8 @@ impl MainLoop {
                 self.failures = 0;
                 self.had_panel |= panel.on_panel();
                 self.panel = Some(panel);
+                // (a phone that came knows nothing)
+                self.telling = crate::phone_panel::Telling::default();
                 self.brightness = Some(level);
                 self.relook = true; // (its size may be the panel's)
                 true
@@ -1272,6 +1380,9 @@ impl MainLoop {
     /// panel_size: the size of the panel's picture, turned as it is mounted, and across it
     /// where `rotate` turns it a quarter (DeviceConfig::picture_size).
     fn panel_size(&self) -> Option<(i64, i64)> {
+        if let Some(size) = self.panel.as_ref().and_then(Display::phone_size) {
+            return Some(size); // (as it is held, whatever config.toml says of a panel's mount)
+        }
         self.model()
             .map(|model| self.config.device.picture_size(model))
     }
@@ -1279,6 +1390,9 @@ impl MainLoop {
     /// The way the picture is drawn, for the version of a theme: `orientation`, the other way
     /// where `rotate` turns it across the panel (DeviceConfig::picture_way).
     fn picture_way(&self) -> String {
+        if let Some((w, h)) = self.panel.as_ref().and_then(Display::phone_size) {
+            return lp_devices::models::orientation_of(w, h).to_string();
+        }
         self.config.device.picture_way(self.model()).to_string()
     }
 
@@ -1287,13 +1401,17 @@ impl MainLoop {
     /// whatever way the theme is made (a theme without a version for that way is laid out on
     /// it, or fitted into it): it then goes out turned into the panel's way.
     fn drawn_size(&self, model: &PanelModel, theme: &Theme) -> (i64, i64) {
+        if let Some(size) = self.panel.as_ref().and_then(Display::phone_size) {
+            return size;
+        }
         drawn_size_of(&self.config.device, model, theme.orientation())
     }
 
     /// How far the frames are turned clockwise as they go out: `rotate`, on a panel (the PNG
     /// file that stands in for one stays upright).
     fn turn(&self) -> i64 {
-        match self.panel.as_ref().is_some_and(Display::on_panel) {
+        let panel = self.panel.as_ref();
+        match panel.is_some_and(|panel| panel.on_panel() && panel.phone_size().is_none()) {
             true => self.config.device.rotate,
             false => 0,
         }
@@ -2125,44 +2243,22 @@ impl MainLoop {
     /// The frame as the panel shows it: the transition under way, the message on show and the
     /// alarm's edge over the theme's own.
     fn dressed_frame(&mut self, frame: Rc<Image>, renderer: &Renderer, now: f64) -> Rc<Image> {
-        let mut frame = frame;
-        if let Some(mut blend) = self.blend.take() {
-            let (shown, goes_on, failed) = blend.frame(Rc::unwrap_or_clone(frame), now, renderer);
-            frame = Rc::new(shown);
-            if let Some(why) = failed {
-                say(&format!("transition {} failed: {why}", blend.kind.name));
-            }
-            if goes_on {
-                self.blend = Some(blend);
-            }
-        }
-        // decided after the blend: the frame a hiding transition ends shows the toast
-        let hidden = self
-            .blend
-            .as_ref()
-            .is_some_and(|blend| blend.kind.toasts == "hide");
-        self.shown_frame = None;
-        // (the frame is shared: what the panel showed last is kept for the transitions and
-        // the plugins without a copy)
-        if let Some(toasts) = &mut self.toasts {
-            match toasts.draw(&frame, now, hidden, renderer) {
-                Some(with) => {
-                    self.last_frame = Some(frame);
-                    let with = Rc::new(with);
-                    self.shown_frame = Some(with.clone());
-                    frame = with;
-                }
-                None => self.last_frame = Some(frame.clone()),
-            }
-        } else {
-            self.last_frame = Some(frame.clone());
-        }
-        let crit = renderer.theme.palette.get("crit").and_then(Value::as_str);
         let still = self.config.fps <= 1 || self.calm();
-        let frame = match self.alarm.draw(&frame, now, crit, still) {
-            Ok(Some(edged)) => Rc::new(edged),
-            _ => frame,
-        };
+        let dressed = lp_render::dress::dressed(
+            frame,
+            renderer,
+            now,
+            &mut self.blend,
+            self.toasts.as_mut(),
+            &mut self.alarm,
+            still,
+        );
+        if let Some((name, why)) = dressed.failed {
+            say(&format!("transition {name} failed: {why}"));
+        }
+        self.last_frame = Some(dressed.last);
+        self.shown_frame = dressed.shown;
+        let frame = dressed.frame;
         // the colour check's picture (Settings → Panel), its video made in the range its
         // moment says
         let number = self.beside.as_ref().map_or(1, |beside| beside.n + 2) as i64;
@@ -2238,6 +2334,10 @@ impl MainLoop {
         if !there {
             if let Ok(mut status) = self.status.lock() {
                 status.state = "waiting";
+            }
+            // (a phone may be away for days: the panels beside it do not wait for it)
+            if let Some(more) = self.more.as_mut().filter(|_| self.config.device.is_phone()) {
+                more.follow(&self.config);
             }
             return Duration::from_millis(250);
         }
@@ -2401,8 +2501,11 @@ impl MainLoop {
         let snapshot = match self.snapshot.take() {
             Some(mut last) if started + SAMPLE_SLACK_S < self.next_sample => {
                 if self.hub().every_frame() {
-                    // cheap sources follow on every frame, not only with the readings
-                    let streams = self.panel.as_ref().is_some_and(|panel| panel.streams());
+                    // cheap sources follow on every frame, not only with the readings (those
+                    // of a panel with video too, where a phone draws: they are told in a few
+                    // bytes, not with a picture)
+                    let panel = self.panel.as_ref();
+                    let streams = panel.is_some_and(|p| p.streams() || p.phone_size().is_some());
                     let hub = Arc::clone(&self.hub);
                     let mut hub = hub
                         .lock()
@@ -2481,12 +2584,17 @@ impl MainLoop {
         // the messages (while the panel is away they wait at the host, the newest), and the
         // alarm's edge
         if let Some(toasts) = &mut self.toasts {
-            toasts.add(self.host.take_toasts().into_iter().map(Rc::new));
-            let go_on = self
-                .blend
-                .as_ref()
-                .is_none_or(|blend| matches!(blend.kind.toasts, "over" | "hide"));
-            toasts.advance(started, !go_on);
+            let came = self.host.take_toasts();
+            if let Some(phone) = self.panel.as_mut().and_then(Display::phone) {
+                for toast in &came {
+                    (self.telling).notice(&phone.line, toast, Some(&snapshot), started);
+                }
+            }
+            toasts.add(came.into_iter().map(Rc::new));
+            toasts.advance(
+                started,
+                lp_render::dress::holds_messages(self.blend.as_ref()),
+            );
             renderer.toast = toasts.showing(started); // (screens see a toast as it begins)
         }
         if renderer.plugins.is_some() {
@@ -2536,15 +2644,47 @@ impl MainLoop {
                 renderer.theme.height.max(1) as usize,
             ),
         };
+        // a phone gets them as a video, which is made elsewhere (phone_video.rs)
+        let instead = mirrored.is_some() || playing.is_some();
+        let video = instead && self.phone_plays_video();
+        let here = !video || self.live_watched();
+        self.follow_guest(mirrored.is_some() && here, playing.is_some() && here);
+        if video {
+            let picture = here.then(|| self.guest(&mirrored, &playing, size, renderer.fps));
+            self.tell_phone(
+                &mut renderer,
+                &snapshot,
+                size,
+                started,
+                Some(picture.flatten()),
+            );
+            self.renderer = Some(renderer);
+            return self.after_telling(started);
+        }
+        // it draws by itself what it can: it is told, and nothing is drawn here
+        if !instead && self.phone_draws(&mut renderer) {
+            self.tell_phone(&mut renderer, &snapshot, size, started, None);
+            self.renderer = Some(renderer);
+            return self.after_telling(started);
+        }
+        // (one that shows single pictures gets a monitor's in its screen's own pixels: letters
+        // of other programs are to be read on it)
+        let monitor = self
+            .panel
+            .as_mut()
+            .and_then(Display::phone)
+            .map(|p| p.monitor_size());
+        let size = match monitor.filter(|_| mirrored.is_some()) {
+            Some((w, h)) => (w as usize, h as usize),
+            None => size,
+        };
         // the frame as its layers, for the engine to compose, where nothing here needs its
         // pixels (render/scene.py; the main loop's choice of devices/turzx_video.py)
-        let layered =
-            mirrored.is_none() && playing.is_none() && self.layered_now(&renderer, size, started);
+        let layered = !instead && self.layered_now(&renderer, size, started);
         let mut scene = None;
-        let drawn = match (&mirrored, &playing) {
-            (Some(source), _) => Ok(Rc::new(self.mirror.frame(source, size, renderer.fps))),
-            (None, Some(showing)) => Ok(Rc::new(self.player.frame(showing, size, renderer.fps))),
-            (None, None) if layered => {
+        let drawn = match self.guest(&mirrored, &playing, size, renderer.fps) {
+            Some(picture) => Ok(picture),
+            None if layered => {
                 match lp_render::prof::part("render", || renderer.render_scene(snapshot, started)) {
                     Ok((Drawing::Scene(mut layers), _)) => {
                         // the message on show, as one more piece over the theme's
@@ -2564,25 +2704,15 @@ impl MainLoop {
                     Err(e) => Err(format!("not drawn: {}", e.0)),
                 }
             }
-            (None, None) => {
-                lp_render::prof::part("render", || renderer.render_shared(snapshot, started))
-                    .map_err(|e| format!("not drawn: {}", e.0))
-                    .and_then(|(frame, _)| self.fitted(frame, &renderer))
-            }
+            None => lp_render::prof::part("render", || renderer.render_shared(snapshot, started))
+                .map_err(|e| format!("not drawn: {}", e.0))
+                .and_then(|(frame, _)| self.fitted(frame, &renderer)),
         };
         // (what the frame warned of anew, a part left out among it: said once each)
         for warning in renderer.warnings_since(self.warned) {
             say(&format!("theme {}: {warning}", self.shown));
             self.warned += 1;
         }
-        if self.playing && playing.is_none() {
-            self.player.close(); // (it ended: ffmpeg stops)
-        }
-        self.playing = playing.is_some();
-        if self.mirrored && mirrored.is_none() {
-            self.mirror.close();
-        }
-        self.mirrored = mirrored.is_some();
         let (moving, due) = if let Some(scene) = scene {
             self.meter.drew(self.clock() - drawing);
             self.shown_drawn = None;
@@ -2598,8 +2728,7 @@ impl MainLoop {
             let mut drawn_as = None;
             let drawn = drawn
                 .map(|frame| {
-                    let theirs =
-                        (mirrored.is_none() && playing.is_none()).then(|| Rc::clone(&frame));
+                    let theirs = (!instead).then(|| Rc::clone(&frame));
                     let dressed = lp_render::prof::part("dress", || {
                         self.dressed_frame(frame, &renderer, started)
                     });
@@ -2736,6 +2865,196 @@ impl MainLoop {
         Duration::from_secs_f64((interval - (self.clock() - started)).max(0.0))
     }
 
+    /// Whether the app looks at the live picture.
+    fn live_watched(&self) -> bool {
+        self.status.lock().is_ok_and(|status| {
+            let asked = status.live_asked;
+            asked.is_some_and(|at| at.elapsed().as_secs_f64() < LIVE_HOLD_S)
+        })
+    }
+
+    /// What is shown instead of the theme: a picture of a monitor, of what the Player plays;
+    /// None: neither.
+    fn guest(
+        &mut self,
+        mirrored: &Option<crate::mirror::Source>,
+        playing: &Option<crate::player::Showing>,
+        size: (usize, usize),
+        fps: f64,
+    ) -> Option<Rc<Image>> {
+        match (mirrored, playing) {
+            (Some(source), _) => Some(Rc::new(self.mirror.frame(source, size, fps))),
+            (None, Some(showing)) => Some(Rc::new(self.player.frame(showing, size, fps))),
+            (None, None) => None,
+        }
+    }
+
+    /// Whether this loop draws a monitor, or the Player's pictures, from now on: where one of
+    /// them ended, its ffmpeg stops.
+    fn follow_guest(&mut self, mirrored: bool, playing: bool) {
+        if self.playing && !playing {
+            self.player.close();
+        }
+        self.playing = playing;
+        if self.mirrored && !mirrored {
+            self.mirror.close();
+        }
+        self.mirrored = mirrored;
+    }
+
+    /// Whether the panel is a phone that shows a monitor and the Player as a video. (Not while
+    /// something is shown to try it: that is drawn here.)
+    fn phone_plays_video(&mut self) -> bool {
+        let shown = crate::transition_show::asked().is_some()
+            || self.showing.is_some()
+            || crate::identify::showing();
+        let phone = self.panel.as_mut().and_then(Display::phone);
+        !shown && phone.is_some_and(|phone| phone.line.plays_video())
+    }
+
+    /// Whether the panel is a phone that draws this screen itself, now: no plugin draws in it
+    /// or over it, and nothing is shown instead of it.
+    fn phone_draws(&mut self, renderer: &mut Renderer) -> bool {
+        let Some(phone) = self.panel.as_mut().and_then(Display::phone) else {
+            return false;
+        };
+        let line = Arc::clone(&phone.line);
+        let draws = self.telling.draws(renderer);
+        // (one that began here goes on here until it is over)
+        let plays = self.blend.as_ref().is_none_or(Blend::is_elsewhere);
+        let toast = self.toasts.as_ref();
+        let toast = toast.is_some_and(|toasts| toasts.active() && toasts.drawn_by_plugin());
+        let shown = crate::transition_show::asked().is_some()
+            || self.showing.is_some()
+            || crate::identify::showing();
+        if draws && plays && !toast && !shown {
+            return true;
+        }
+        self.telling.drawn_here(&line, renderer);
+        if self.blend.as_ref().is_some_and(Blend::is_elsewhere) {
+            self.blend = None; // (the phone cannot go on with it)
+        }
+        false
+    }
+
+    /// The phone told what holds now, instead of a frame drawn and sent. (While the app looks
+    /// at the live picture, the frame is drawn here too, for it alone.) `video`: it shows one
+    /// instead, whose picture this is, where it was asked for.
+    fn tell_phone(
+        &mut self,
+        renderer: &mut Renderer,
+        snapshot: &Snapshot,
+        size: (usize, usize),
+        now: f64,
+        video: Option<Option<Rc<Image>>>,
+    ) {
+        let Some(phone) = self.panel.as_mut().and_then(Display::phone) else {
+            return;
+        };
+        phone.forget_sent();
+        let line = Arc::clone(&phone.line);
+        if self.blend.as_ref().is_some_and(|blend| blend.over(now)) {
+            self.blend = None;
+        }
+        let animate = renderer.options.animate;
+        let ways = lp_phone::messages::Ways {
+            fps: self.config.device.video.fps as f64,
+            animate,
+            still: !animate,
+            // (its own frames cost no picture on a line: graphs scroll and light drifts)
+            continuous: animate,
+            steps: self.config.graph_steps,
+            shine: (renderer.shine.borrow().kinds().into_iter())
+                .map(String::from)
+                .collect(),
+            canvas: renderer.canvas,
+        };
+        let (fonts, locale) = (self.home.fonts(), self.home.locale());
+        let told = crate::phone_panel::Now {
+            at: now,
+            snapshot,
+            size: (size.0 as i64, size.1 as i64),
+            ways,
+            blend: self.blend.as_ref(),
+            app: lp_phone::messages::App {
+                fonts: &fonts,
+                locale: &locale,
+            },
+        };
+        lp_render::prof::part("tell", || match &video {
+            Some(_) => self.telling.tell_video(&line, renderer, told),
+            None => self.telling.tell(&line, renderer, told),
+        });
+        // (what the phone shows is not known here: a screen drawn here next starts anew)
+        self.last_frame = None;
+        self.last_scene = None;
+        self.shown_frame = None;
+        self.shown_drawn = None;
+        self.frames += 1;
+        let looked_at = self.live_watched().then(|| {
+            let frame = match video {
+                Some(picture) => picture?,
+                None => {
+                    let drawn = renderer.render_shared(snapshot.clone(), now).ok()?.0;
+                    self.fitted(drawn, renderer).ok()?
+                }
+            };
+            // (as it would be shown, but for a transition: the phone alone plays that)
+            let mut none = None;
+            let toasts = self.toasts.as_mut();
+            let alarm = &mut self.alarm;
+            let still = !animate;
+            let dressed =
+                lp_render::dress::dressed(frame, renderer, now, &mut none, toasts, alarm, still);
+            Some(dressed.frame)
+        });
+        if let Ok(mut status) = self.status.lock() {
+            status.state = "showing";
+            status.sequence.clone_from(&self.sequence_at);
+            status.size = Some((size.0 as i64, size.1 as i64));
+            status.frames = self.frames;
+            status.theme.clone_from(&self.shown);
+            status.shown = looked_at.flatten().map(|frame| Arc::new((*frame).clone()));
+        }
+    }
+
+    /// The end of a step that told a phone: how long to wait before the next. Between two
+    /// rounds of readings only what changes faster is looked at (phone_panel::FRESH_S).
+    fn after_telling(&mut self, started: f64) -> Duration {
+        self.follow_link(false);
+        let says = self
+            .panel
+            .as_mut()
+            .and_then(Display::phone)
+            .map(|p| p.line.says());
+        let fps = self.config.device.video.fps;
+        if let Some(mut stats) = self.meter.tick(started, fps, false, &self.counted) {
+            // (the phone's own numbers: nothing is drawn here)
+            if let Some(says) = says {
+                stats.insert("fps".into(), Value::Float(says.fps));
+                stats.insert("render_ms".into(), Value::Float(says.frame_ms));
+            }
+            if let Ok(mut status) = self.status.lock() {
+                status.stats = Some(stats);
+            }
+        }
+        if let Some(more) = &mut self.more {
+            more.follow(&self.config);
+        }
+        let watched = self
+            .status
+            .lock()
+            .is_ok_and(|status| status.shown.is_some());
+        let message = watched || self.toasts.as_ref().is_some_and(ToastLayer::active);
+        let fresh = match (message, self.hub().every_frame()) {
+            (true, _) => crate::phone_panel::FRESH_MESSAGE_S,
+            (false, true) => crate::phone_panel::FRESH_S,
+            (false, false) => 0.5,
+        };
+        let next = (self.next_sample - started).min(fresh);
+        Duration::from_secs_f64((next - (self.clock() - started)).max(0.0))
+    }
+
     /// The loop, until `stop` is set or the frames asked for are shown. `ending`: why it
     /// ends (Libre Panel quits, the computer sleeps: the panel may go dark), asked when it
     /// ends.
@@ -2780,7 +3099,17 @@ impl MainLoop {
             Ending::Sleep => device.dark_on_sleep,
             Ending::No => false,
         };
-        if dark {
+        // (a phone is told why, whatever the panels do: its page goes dark by itself)
+        if let Some(phone) = self.panel.as_mut().and_then(Display::phone) {
+            let why = match ending {
+                Ending::Quit => Some("quit"),
+                Ending::Sleep => Some("sleep"),
+                Ending::No => None,
+            };
+            if let Some(why) = why {
+                phone.line.tell(|state| state.say_bye(why));
+            }
+        } else if dark {
             self.go_dark(ending);
         }
         if self.beside.is_some() {
@@ -2904,7 +3233,7 @@ fn darken(panel: &mut Display, size: Option<(i64, i64)>, now: f64) -> Option<Res
 
 /// shine_kinds: the kinds of moving light a panel shows (render/shine.py): those `[shine]` has
 /// on, of the ones the theme shows (`animation.shine`; all where it names none).
-fn shine_kinds<'a>(config: &'a Config, theme: &'a lp_theme::Theme) -> Vec<&'a str> {
+pub fn shine_kinds<'a>(config: &'a Config, theme: &'a lp_theme::Theme) -> Vec<&'a str> {
     let own = theme.shine.as_deref();
     config
         .shine
@@ -2940,6 +3269,10 @@ fn frames_a_second(
     }
     fps.max(1)
 }
+
+#[cfg(test)]
+#[path = "phone_tests.rs"]
+mod phone_tests;
 
 #[cfg(test)]
 mod failure_tests {

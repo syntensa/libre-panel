@@ -152,9 +152,11 @@ jobs:
   site:
     # The website (site/, docs/WEBSITE.md) in a real browser: put together as tools/check_pages.py
     # puts it together for GitHub Pages, its live panel (the renderer as WebAssembly, made by
-    # tools/web_panel.py and kept in site/live) drawing the app's themes, and every picture,
-    # link and file its pages name. Nothing of it needs a build of Rust's: a change of the
-    # website has its verdict in minutes.
+    # tools/web_panel.py and kept in data/phone, its data in site/live) drawing the app's
+    # themes, and every picture, link and file its pages name; its page that reads USB captures
+    # (site/capture), from which nothing may go anywhere; and the live panel's program as a phone
+    # that is a panel runs it. Nothing of it needs a build of Rust's: a change of the website
+    # has its verdict in minutes.
     needs: changes
     if: ${{ !inputs.quick && needs.changes.outputs.site != 'false' }}
     timeout-minutes: 20
@@ -167,7 +169,9 @@ jobs:
       # (test_pages.py imports the package and the recipes of the pictures and clips)
       - run: pip install -e ".[dev]" playwright
       - run: python -m playwright install --with-deps chromium
-      - run: python -m pytest -q -rs --durations=10 tests/test_site_live.py tests/test_pages.py
+      - run: >-
+          python -m pytest -q -rs --durations=10 tests/test_site_live.py tests/test_site_capture.py
+          tests/test_pages.py tests/test_phone_program.py
 
   engine:
     # Libre Panel's own engine (engine/, Rust; docs/ROADMAP.md): built against libx264 (Ubuntu's
@@ -190,7 +194,7 @@ jobs:
           python-version: "3.12"
       - name: libx264 (Ubuntu)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libx264-dev
+        run: bash .github/apt.sh libx264-dev
       - name: MinGW and libx264 (MSYS2, Windows)
         if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
@@ -318,8 +322,7 @@ jobs:
       - name: GTK, WebKitGTK and AppIndicator for the crates and their tests (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev \
+          bash .github/apt.sh libgtk-3-dev libwebkit2gtk-4.1-dev \
             libayatana-appindicator3-1 xvfb stalonetray
       - name: The crates' form and lints
         shell: bash
@@ -344,6 +347,15 @@ jobs:
           rustup target add wasm32-wasip1
           cargo fmt --all --check
           cargo clippy --release --locked -- -D warnings
+      # the reader of the page site/capture (rust/web/capture), the same way: that the program
+      # there was built of these sources is what tests/test_pages.py says
+      - name: The website's capture reader compiles for the browser (Linux)
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        working-directory: rust/web/capture
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo fmt --all --check
+          cargo clippy --release --locked --target wasm32-unknown-unknown -- -D warnings
 
   rust-linux:
     # Libre Panel in Rust (docs/RUST.md): the workspace's crates built (their own tests, rustfmt
@@ -371,8 +383,7 @@ jobs:
       - name: GTK and WebKitGTK for the window (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev
+          bash .github/apt.sh libgtk-3-dev libwebkit2gtk-4.1-dev
       # The dependencies as a run before compiled them (this step, its key's and the last two
       # of the job; to be left out, all four go): cargo's downloads and rust/target, keyed by
       # the job, the system, its image, the compiler and rust/Cargo.lock (not in rust-check,
@@ -414,8 +425,7 @@ jobs:
       - name: The engine for the program's panels (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libx264-dev
+          bash .github/apt.sh libx264-dev
           cargo build --release --manifest-path engine/Cargo.toml
       # (the FFmpeg the downloads carry, as the other jobs fetch it: the folder to try carries it)
       - name: The downloads a run before kept
@@ -699,8 +709,7 @@ jobs:
       - name: GTK, WebKitGTK, AppIndicator, libx264, FriBiDi and fonts (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev \
+          bash .github/apt.sh libgtk-3-dev libwebkit2gtk-4.1-dev \
             libayatana-appindicator3-1 xvfb stalonetray libx264-dev libfribidi0 fonts-dejavu-core \
             fonts-freefont-ttf fonts-tlwg-loma-otf fonts-unifont fonts-noto-color-emoji \
             fonts-wqy-zenhei fonts-inter fonts-ipafont-gothic xfonts-scalable
@@ -834,7 +843,7 @@ jobs:
           LP_GOLDEN: ${{ inputs.answers && 'record' || '' }}
           # (their cases as they were made, of what the Python app told then: tests/golden/given,
           # given/win32)
-        run: python -u -X faulthandler -m pytest -v -rfE --durations=20 tests/test_rust_app.py tests/test_rust_mqtt_out.py tests/test_rust_plugins.py tests/test_community_theme.py tests/test_check_tools.py
+        run: python -u -X faulthandler -m pytest -v -rfE --durations=20 tests/test_rust_app.py tests/test_phone_panel.py tests/test_rust_mcp.py tests/test_usb_capture.py tests/test_rust_mqtt_out.py tests/test_rust_plugins.py tests/test_community_theme.py tests/test_check_tools.py
       - name: The stacks of a comparison that hung
         if: failure()
         shell: bash
@@ -864,7 +873,7 @@ jobs:
         run: python -m pytest -q -rs --durations=20 tests/test_app_browser.py
       - name: The app in a browser, on the Rust app's server (Linux, 2 of 2)
         if: matrix.part == 'browser-2'
-        run: python -m pytest -q -rs --durations=20 tests/test_app_ux_*.py tests/test_sequence_browser.py tests/test_panel_files_browser.py tests/test_readme_media.py tests/test_android_app.py
+        run: python -m pytest -q -rs --durations=20 tests/test_app_ux_*.py tests/test_sequence_browser.py tests/test_panel_files_browser.py tests/test_site_capture.py tests/test_readme_media.py tests/test_android_app.py
       # lp-check's answers to the comparisons that passed, as tests/golden keeps them (the job
       # golden joins the parts' into one file of the run for each system)
       - name: The comparisons' answers
@@ -1090,8 +1099,7 @@ jobs:
           python-version: "3.12"
       - name: GTK, WebKitGTK, AppIndicator, libx264, Xvfb and a tray
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev \
+          bash .github/apt.sh libgtk-3-dev libwebkit2gtk-4.1-dev \
             libayatana-appindicator3-1 libx264-dev xvfb stalonetray
       # (the Pillow whose FreeType, HarfBuzz, libjpeg and libwebp go into the AppImage, the
       # archive and the wheel below: the one the comparisons draw and read with, so that a

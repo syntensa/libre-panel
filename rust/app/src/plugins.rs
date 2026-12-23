@@ -68,7 +68,10 @@ pub const BUILT_IN_PARTS: [(&str, &[&str]); 3] = [
     ),
     ("editor_pages", &["autopilot", "control"]),
     // (display.rs's DRIVERS)
-    ("devices", &["auto", "hongtai", "turzx", "virtual"]),
+    (
+        "devices",
+        &["auto", "browser", "hongtai", "turzx", "virtual"],
+    ),
 ];
 
 /// The plugin folders installed in `settings` (each with its plugin.toml), by name.

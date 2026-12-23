@@ -67,8 +67,9 @@ impl Language {
             });
         }
         let file = locale_dir.join(format!("{code}.json"));
-        let text =
-            std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        // (from memory where the catalog came over a line: lp_py::shelf)
+        let bytes = lp_py::shelf::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let text = String::from_utf8(bytes).map_err(|e| format!("{}: {e}", file.display()))?;
         match lp_py::json::loads(&text) {
             Ok(Value::Dict(catalog)) => Ok(Language {
                 code: code.into(),

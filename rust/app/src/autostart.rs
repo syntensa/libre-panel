@@ -60,22 +60,25 @@ pub fn launch_command(config: Option<&Path>) -> Vec<String> {
         let config = std::path::absolute(config).unwrap_or_else(|_| config.to_path_buf());
         options = vec!["--config".to_string(), config.display().to_string()];
     }
-    let program = std::env::current_exe().unwrap_or_default();
-    let appimage = std::env::var("APPIMAGE").unwrap_or_default();
-    let first = if crate::settings::packaged() && !appimage.is_empty() && cfg!(target_os = "linux")
-    {
-        appimage // (the .AppImage file, not its temporary mount)
-    } else {
-        let windowed = program.with_file_name(WINDOWED_EXE);
-        match cfg!(windows) && windowed.exists() {
-            true => windowed.display().to_string(),
-            false => program.display().to_string(),
-        }
-    };
-    let mut command = vec![first];
+    let mut command = vec![program()];
     command.extend(options);
     command.extend(["tray".to_string(), "--background".to_string()]);
     command
+}
+
+/// The program another program starts Libre Panel by, where it stays after an update: the
+/// `.AppImage` file, on Windows the program without a console window, else this one.
+pub fn program() -> String {
+    let program = std::env::current_exe().unwrap_or_default();
+    let appimage = std::env::var("APPIMAGE").unwrap_or_default();
+    if crate::settings::packaged() && !appimage.is_empty() && cfg!(target_os = "linux") {
+        return appimage; // (the .AppImage file, not its temporary mount)
+    }
+    let windowed = program.with_file_name(WINDOWED_EXE);
+    match cfg!(windows) && windowed.exists() {
+        true => windowed.display().to_string(),
+        false => program.display().to_string(),
+    }
 }
 
 /// subprocess.list2cmdline: a command line as the Microsoft C runtime reads it back.

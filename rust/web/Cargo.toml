@@ -1,5 +1,5 @@
-# The website's live panel (site/live): Libre Panel's renderer for a browser, WebAssembly on
-# WASI. A workspace of its own: its two shims stand in for crates a browser has no use for,
+# The website's live panel (site/live) and a phone that is a panel (data/phone): Libre
+# Panel's renderer for a browser, WebAssembly on WASI. A workspace of its own: its two shims stand in for crates a browser has no use for,
 # and the app's own build never sees them (docs/WEBSITE.md).
 [workspace]
 
@@ -23,6 +23,7 @@ lp-render = { path = "../render" }
 lp-devices = { path = "../devices" }
 lp-i18n = { path = "../i18n" }
 lp-decode = { path = "../decode" }
+lp-phone = { path = "../phone" }
 indexmap = "2"
 
 [profile.release]

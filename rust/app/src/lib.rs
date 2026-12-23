@@ -46,6 +46,8 @@ mod load;
 mod logind;
 mod logs;
 mod mainloop;
+mod mcp;
+mod mcp_setup;
 mod meter;
 mod mirror;
 mod modes;
@@ -56,6 +58,7 @@ mod osinfo;
 mod pages;
 mod panel_report;
 mod phone_line;
+mod phone_panel;
 mod phones;
 mod photos;
 mod player;
@@ -80,6 +83,7 @@ mod tools;
 mod transition_show;
 mod tray;
 mod updates;
+mod usb_capture;
 mod wayland;
 mod wayland_feed;
 mod window;
@@ -142,6 +146,10 @@ Libre Panel
                                 one, for an issue (its USB ids, interfaces and endpoints, as
                                 the system lists them; nothing is sent to a device), --all:
                                 everything on USB
+  libre-panel usb-capture FILE  what a capture of USB traffic (Wireshark's, of the maker's
+                                program talking to a panel) says of the panel's protocol, as
+                                text for an issue; nothing of a keyboard or any other device
+                                in it is shown, and no serial number
   libre-panel start-screen [look] [remove-clip] [remove-logo] [default-start] [factory]
                            [--wait [S]] [--model ID]
                                 a TURZX USB panel's own screens, the app quit first: what it
@@ -159,6 +167,10 @@ Libre Panel
                                 a TURZX USB panel's standby clip as it makes it, into OUT
   libre-panel udev-rules        the Linux udev rule for the panels' access
   libre-panel location NAME     latitude and longitude for the weather
+  libre-panel mcp               themes made in conversation: Libre Panel's tools for an AI
+                                assistant of yours (Claude Code, Claude Desktop, Codex), which
+                                starts this itself (Model Context Protocol, on its input and
+                                output; the app sets it up: Start, Themes)
   libre-panel version
 
 Options:
@@ -634,6 +646,14 @@ fn run(command: &str, args: &[String]) -> Result<(), String> {
             Some(all) => panel_report::print(all),
             None => devices_command(),
         },
+        "usb-capture" => {
+            // (a file that is no capture is refused in the person's language, where the app's
+            // own files are found)
+            if let Ok(home) = Home::find() {
+                speak(&home, &home.config_file());
+            }
+            usb_capture::command(args)?;
+        }
         "start-screen" => std::process::exit(start_screen_command(args)?),
         "udev-rules" => print!("{}", linux_setup::udev_rules_text()),
         "share" => {
@@ -647,6 +667,7 @@ fn run(command: &str, args: &[String]) -> Result<(), String> {
         // (tools/media_panel.py's: the README's clips of the panels)
         "clip" => std::process::exit(clip::command(args)?),
         "location" => std::process::exit(location_command(args)?),
+        "mcp" => mcp::command(args)?,
         // (the app's own: its capture program on Wayland, wayland.rs)
         "wayland-feed" => std::process::exit(wayland_feed::run(args)),
         "doctor" => {

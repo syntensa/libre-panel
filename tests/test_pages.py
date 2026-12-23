@@ -3,6 +3,7 @@ clips that the recipes make, links that lead somewhere, and a website that has e
 names and loads nothing from another site. And the website's live panel (site/live, made by
 tools/web_panel.py: docs/WEBSITE.md) offers what the app and its own files have."""
 
+import base64
 import gzip
 import json
 import re
@@ -125,6 +126,8 @@ def fake_repository(root: Path, recipes: dict[str, set[str]], media: bool = True
     (root / "data" / "assets" / "libre-panel.png").write_bytes(b"x")
     # (what the live panel's data names to be fetched later, as it names them: the app's own)
     shutil.copytree(ROOT / "data" / "assets" / "earth", root / "data" / "assets" / "earth")
+    # (and its program, the one the app gives a phone, with the licences of what is in it)
+    shutil.copytree(ROOT / "data" / "phone", root / "data" / "phone")
 
 
 def test_the_website_is_put_together_with_every_file_it_names(pages, recipes, tmp_path):
@@ -137,7 +140,8 @@ def test_the_website_is_put_together_with_every_file_it_names(pages, recipes, tm
                  "live/panel.wasm.gz", "live/panel.pack.gz", "live/panels.json",
                  "live/assets/earth/day.jpg", "live/assets/earth/water.png",
                  "live/licenses/LICENSE-libjpeg-turbo.md",
-                 "live/licenses/FTL-freetype.txt"):  # fmt: skip
+                 "live/licenses/FTL-freetype.txt", "capture/index.html", "de/capture/index.html",
+                 "capture/capture.js", "capture/program.js"):  # fmt: skip
         assert (site / path).is_file(), path
     assert not (site / "fonts" / "LiberationSans-Regular.ttf").exists()  # only what it uses
     assert not (site / "media" / "themes-tour.webm").exists()  # (made, but no page names it)
@@ -224,6 +228,7 @@ def test_a_website_that_misses_a_file_or_loads_from_elsewhere_is_told(pages, tmp
 # -- the live panel ----------------------------------------------------------------------------
 
 LIVE = ROOT / "site" / "live"
+PHONE = ROOT / "data" / "phone"  # (its program, which a phone that is a panel runs too)
 
 
 def offered(page: str) -> dict:
@@ -439,7 +444,7 @@ def test_the_live_panels_program_comes_with_the_licences_of_what_is_built_into_i
     licences are beside it, as the app's downloads carry them, and the notice the page's foot
     links to says so in the words those licences ask for."""
     licences = {
-        file.name: file.read_text(encoding="utf-8") for file in (LIVE / "licenses").iterdir()
+        file.name: file.read_text(encoding="utf-8") for file in (PHONE / "licenses").iterdir()
     }
     assert sorted(licences) == [
         "FTL-freetype.txt", "LICENSE-freetype.txt", "LICENSE-libjpeg-turbo.md",
@@ -450,7 +455,7 @@ def test_the_live_panels_program_comes_with_the_licences_of_what_is_built_into_i
     notice = " ".join((ROOT / "NOTICE.md").read_text(encoding="utf-8").split())
     assert "based in part on the work of the Independent JPEG Group" in notice
     assert "The FreeType Project (www.freetype.org)" in notice
-    assert "site/live/licenses" in notice
+    assert "data/phone/licenses" in notice
     for page in pages_of():
         assert "blob/main/NOTICE.md" in page
 
@@ -668,7 +673,7 @@ def pages_of() -> list[str]:
 def test_the_numbers_the_pages_state_are_those_of_the_files():
     listed = json.loads((LIVE / "panels.json").read_text(encoding="utf-8"))
     models, makers = len(listed), len({model["vendor"] for model in listed})
-    program = (LIVE / "panel.wasm.gz").stat().st_size
+    program = (PHONE / "panel.wasm.gz").stat().st_size
     both = program + (LIVE / "panel.pack.gz").stat().st_size
     english, german = pages_of()
     assert f"<b>{models}</b><span>panel models from {makers} makers</span>" in english
@@ -715,3 +720,84 @@ def test_the_panel_finder_lists_the_catalog_as_it_is():
     for model in listed:
         assert model["width"] >= model["height"] > 0, model  # (as it lies: landscape)
         assert model["label"] and model["vendor"], model
+
+
+# -- the page that reads a USB capture (site/capture) ----------------------------------------------
+
+CAPTURE = ("site/capture/index.html", "site/de/capture/index.html")
+
+
+def capture_words(page: str) -> dict:
+    text = (ROOT / page).read_text(encoding="utf-8")
+    return json.loads(re.search(r'id="capture-words">(.*?)</script>', text, re.S)[1])
+
+
+def test_the_capture_page_forbids_itself_every_connection():
+    """Both pages carry the same rule for themselves: nothing from elsewhere, no connection, no
+    form sent; and nothing in them that the rule would stop (a script or a style in the page
+    itself). That a browser holds to it: tests/test_site_capture.py."""
+    rules = set()
+    for name in CAPTURE:
+        text = (ROOT / name).read_text(encoding="utf-8")
+        (rule,) = re.findall(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">', text)
+        rules.add(rule)
+        # the rule stands before anything it is for
+        assert text.index("Content-Security-Policy") < text.index("<link")
+        assert not re.search(r"<style|\sstyle=|\son[a-z]+=", text)
+        for script in re.findall(r"<script\b[^>]*>", text):
+            assert " src=" in script or 'type="application/json"' in script, script
+    (rule,) = rules
+    given = {part.split()[0]: part.split()[1:] for part in rule.split("; ")}
+    assert given["default-src"] == given["connect-src"] == given["form-action"] == ["'none'"]
+    assert given["script-src"] == ["'self'", "'wasm-unsafe-eval'"]
+    assert not re.search(r"https?:|\*|data:|'unsafe-(?:inline|eval)'", rule)
+
+
+def test_the_capture_page_says_the_same_in_both_languages():
+    """The same parts in the same order, and a word in each language for all its program can
+    say: every protocol, every kind of device left out, every reason to refuse a file."""
+    parts = []
+    for name in CAPTURE:
+        text = (ROOT / name).read_text(encoding="utf-8")
+        parts.append(re.findall(r'<(\w+)|\b(?:id|class)="([^"]*)"', text))
+    assert parts[0] == parts[1]
+    english, german = map(capture_words, CAPTURE)
+    assert list(english) == list(german)
+    for key, text in english.items():
+        if isinstance(text, str):
+            marks = [sorted(re.findall(r"\{\w+\}", each)) for each in (text, german[key])]
+            assert marks[0] == marks[1], key
+    source = ROOT / "rust" / "usbtrace" / "src"
+    protocols = re.findall(r'^ +id: "([\w-]+)",$', (source / "proto" / "mod.rs").read_text("utf-8"),
+                           re.M)  # fmt: skip
+    assert len(protocols) >= 20 and set(german["protocols"]) == set(protocols)
+    others = re.findall(r'Other::\w+ => "([a-z-]+)",', (source / "survey.rs").read_text("utf-8"))
+    refused = re.findall(r'Refusal::\w+(?:\(_\))? => "([a-z-]+)",',
+                         (source / "file.rs").read_text("utf-8"))  # fmt: skip
+    for words in (english, german):
+        assert set(words["others"]) == set(others) and len(others) >= 16
+        assert set(words["refused"]) == set(refused) and len(refused) >= 8
+
+
+def test_the_capture_page_s_program_is_made_of_the_reader_as_it_is_now():
+    """site/capture/program.js is rust/usbtrace, built: where the reader or the catalog of the
+    panels changed, ``python tools/web_capture.py`` makes it anew (docs/WEBSITE.md)."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.syspath_prepend(str(TOOLS))
+        import web_capture
+    assert web_capture.stands(web_capture.PROGRAM), "run: python tools/web_capture.py"
+    text = web_capture.PROGRAM.read_text(encoding="utf-8")
+    program = gzip.decompress(base64.b64decode(re.search(r'captureProgram = "([^"]+)"', text)[1]))
+    assert program[:4] == b"\0asm" and f": {len(program)} bytes;" in text
+    # it asks the browser for nothing: no imports (section 2 of a program of WebAssembly)
+    at, sections = 8, []
+    while at < len(program):
+        kind, size, shift, at = program[at], 0, 0, at + 1
+        while True:
+            byte = program[at]
+            size, shift, at = size | (byte & 127) << shift, shift + 7, at + 1
+            if byte < 128:
+                break
+        sections.append(kind)
+        at += size
+    assert 10 in sections and 2 not in sections

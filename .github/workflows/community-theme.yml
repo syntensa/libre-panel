@@ -83,8 +83,7 @@ jobs:
       - name: Build Libre Panel
         working-directory: rust
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libdbus-1-dev pkg-config
+          bash ../.github/apt.sh libdbus-1-dev pkg-config
           cargo build --release --locked -p libre-panel
       - uses: actions/upload-artifact@v4
         with:

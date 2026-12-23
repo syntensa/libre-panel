@@ -302,6 +302,9 @@ pub struct Renderer {
     /// what each slideshow with a picture that moves shows (_shows): the picture's place in
     /// it, when it began and when it ends
     pub(crate) shows: HashMap<String, (i64, f64, f64)>,
+    /// each slideshow's pictures as another process lists them, by widget id: its folders are
+    /// not read here then (a phone has the pictures one by one, not the folder)
+    pub slides_given: HashMap<String, Vec<String>>,
     /// each slideshow's pictures, and when its folders were read (_slide_lists)
     pub(crate) slide_lists: HashMap<String, (std::time::Instant, Vec<String>)>,
     /// what of a list is drawn now (_list_piece's part): all of it, its text or its levels
@@ -498,6 +501,7 @@ impl Renderer {
             moves: HashMap::new(),
             began: HashMap::new(),
             shows: HashMap::new(),
+            slides_given: HashMap::new(),
             slide_lists: HashMap::new(),
             list_part: std::cell::Cell::new(list::ListPart::All),
             rotors: HashMap::new(),
@@ -718,6 +722,34 @@ impl Renderer {
                 })
                 .collect()
         })
+    }
+
+    /// Its slots.
+    pub(crate) fn slots(&self) -> impl Iterator<Item = &Slot> {
+        self.slots.values()
+    }
+
+    /// The warnings after the first `n` taken back: what they said is no fault of the theme's
+    /// (a file that is on its way to a phone).
+    pub fn unwarn(&mut self, n: usize) {
+        self.warnings.borrow_mut().truncate(n);
+    }
+
+    /// What was made of files that were not there (pictures, letters of fonts that came
+    /// meanwhile) forgotten: the next frame reads them again. What moves goes on as it was.
+    pub fn read_again(&mut self) {
+        self.cache.clear();
+        self.pictures = RefCell::new(Kept::new(image::IMAGE_BYTES));
+        self.animations = Kept::new(image::ANIMATION_BYTES);
+        self.moves.clear();
+        self.pair_kept.clear();
+        self.fonts.borrow_mut().clear();
+        self.digit_bands.borrow_mut().clear();
+        self.glyphs = RefCell::new(crate::text::Glyphs::default());
+        self.facet_glyphs.borrow_mut().clear();
+        self.facet_patches = RefCell::new(Kept::new(crate::text::PATCH_BYTES));
+        self.level_bars.clear();
+        self.strips.clear();
     }
 
     /// A warning of what draws for it (the plugins'), with its own.
@@ -1147,7 +1179,7 @@ impl Renderer {
                 return Ok(None);
             }
         };
-        let data = match std::fs::read(&path) {
+        let data = match lp_py::shelf::read(&path) {
             Ok(data) => data,
             Err(e) => {
                 warn(&lp_theme::model::os_error_of(&e, &path).1);
@@ -1211,6 +1243,11 @@ impl Renderer {
         self.behind = [None, None];
         self.underlays.clear();
         Ok(())
+    }
+
+    /// The picture under the theme ([`set_backdrop`](Renderer::set_backdrop)).
+    pub fn backdrop(&self) -> Option<&Image> {
+        self.backdrop.as_ref()
     }
 
     /// _gradient_ground: the theme's background gradient, the panel's size, worked out in

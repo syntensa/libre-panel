@@ -1,12 +1,15 @@
 """Make the website's live panel: Libre Panel's renderer for a browser, and what it shows.
 
-    python tools/web_panel.py [--freetype DIR] [--jpeg DIR] [--out site/live]
+    python tools/web_panel.py [--freetype DIR] [--jpeg DIR] [--out DIR]
                               [--only program|data|catalog]
 
 The website's panel is no clip: the page runs the crates that draw a panel's frames, built as
-WebAssembly (rust/web, docs/WEBSITE.md). This makes its three files in site/live:
+WebAssembly (rust/web, docs/WEBSITE.md). A phone or tablet that is a panel of the app runs the
+same program (data/phone). This makes three files, the first in data/phone, which the app's
+downloads carry, the others in site/live (``--out``: all of them in that folder):
 
-- panel.wasm.gz: the program. FreeType and libjpeg-turbo's decoder, which the app loads as
+- panel.wasm.gz: the program, one for both: the website's build puts it beside the other two
+  (tools/check_pages.py). FreeType and libjpeg-turbo's decoder, which the app loads as
   libraries where it runs, are compiled into it from their sources (the releases the app's
   downloads carry, fetched from their own sites and checked; ``--freetype`` and ``--jpeg``
   name folders that have them already). Their licences go beside it, into licenses/, as the
@@ -52,6 +55,9 @@ from lp_check import ask  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "rust" / "web"
+# where the program is kept, with the licences of what is in it, and where the rest is
+PHONE = ROOT / "data" / "phone"
+SITE = ROOT / "site" / "live"
 
 # FreeType as the app's downloads carry it (Pillow 13's): its sources, from its own site.
 FREETYPE = "2.14.3"
@@ -484,34 +490,36 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--freetype", type=Path, help="FreeType's sources, unpacked")
     parser.add_argument("--jpeg", type=Path, help="libjpeg-turbo's sources, unpacked")
-    parser.add_argument("--out", type=Path, default=ROOT / "site" / "live")
+    parser.add_argument("--out", type=Path, help="put all of it here, not where it belongs")
     parser.add_argument(
         "--only", choices=("program", "data", "catalog"), help="make only this part"
     )
     args = parser.parse_args(argv)
-    args.out.mkdir(parents=True, exist_ok=True)
+    phone, site = args.out or PHONE, args.out or SITE
+    for folder in (phone, site):
+        folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         if args.only in (None, "program"):
             made = build_program(work, args.freetype, args.jpeg)
             program = made.pop("panel.wasm")
-            (args.out / "panel.wasm.gz").write_bytes(squeezed(program))
+            (phone / "panel.wasm.gz").write_bytes(squeezed(program))
             print(f"panel.wasm.gz: {len(program)} bytes of program")
-            (args.out / "licenses").mkdir(exist_ok=True)
+            (phone / "licenses").mkdir(exist_ok=True)
             for name, text in made.items():
-                (args.out / name).write_bytes(text)
+                (phone / name).write_bytes(text)
         if args.only in (None, "data"):
             files = data_files(work)
-            (args.out / "panel.pack.gz").write_bytes(squeezed(pack(files)))
+            (site / "panel.pack.gz").write_bytes(squeezed(pack(files)))
             print(f"panel.pack.gz: {len(files)} files, {sum(map(len, files.values()))} bytes")
         if args.only in (None, "data", "catalog"):
             panels = catalog()
             text = json.dumps(panels, ensure_ascii=False, separators=(",", ":"))
-            (args.out / "panels.json").write_text(text + "\n", encoding="utf-8")
+            (site / "panels.json").write_text(text + "\n", encoding="utf-8")
             print(f"panels.json: {len(panels)} panels")
-    for name in ("panel.wasm.gz", "panel.pack.gz", "panels.json"):
-        if (args.out / name).is_file():
-            print(f"{name}: {(args.out / name).stat().st_size} bytes to load")
+    for file in (phone / "panel.wasm.gz", site / "panel.pack.gz", site / "panels.json"):
+        if file.is_file():
+            print(f"{file.name}: {file.stat().st_size} bytes to load")
     shutil.rmtree(WEB / "target" / "wasm32-wasip1" / "release" / "incremental", ignore_errors=True)
     return 0
 

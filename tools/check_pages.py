@@ -12,6 +12,7 @@ no document, no test or tool), so that a clip a page stopped showing goes instea
 in every clone. The first form imports the recipes (it needs the package and Pillow); the
 second needs nothing but Python, for the website's workflow. The website's live panel
 (site/live, made by tools/web_panel.py: docs/WEBSITE.md) is part of site/ and checked with it;
+its program, which a phone that is a panel of the app runs too, is taken from data/phone;
 what its data names to be fetched later (the earth's maps) is the app's own, taken from data/.
 """
 
@@ -48,6 +49,8 @@ _PANELS = re.compile(r'\bdata-panels="([^"]*)"')
 LIVE_FILES = ("panel.js", "panel.wasm.gz", "panel.pack.gz")
 # The live panel's data, and the file in it that lists what the page fetches later.
 PACK, LATER = "panel.pack.gz", "later.json"
+# Its program, with the licences of the libraries in it: the one the app gives a phone.
+PROGRAM, LICENCES = "data/phone/panel.wasm.gz", "data/phone/licenses"
 _CSS_URL = re.compile(r'url\(\s*["\']?([^"\')]+)["\']?\s*\)')
 _MD_LINK = re.compile(r"\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
@@ -311,7 +314,7 @@ def build(root: Path, out: Path) -> None:
     """The website as it is published: site/, in images/ and media/ the pictures and clips its
     pages name (of docs/images and docs/media, not the others: :func:`check_site` says which
     one a page names that is not there), the icon and the fonts the stylesheet names, and
-    beside the live panel's data what it names to be fetched later.
+    beside the live panel's data its program and what the data names to be fetched later.
     Raises FileNotFoundError when docs/media, a font or one of those is missing."""
     if out.exists():
         shutil.rmtree(out)
@@ -338,6 +341,8 @@ def build(root: Path, out: Path) -> None:
     for licence in (root / FONTS).glob("OFL-*.txt"):
         shutil.copy2(licence, out / "fonts" / licence.name)
     for live in sorted(pack.parent for pack in out.rglob(PACK)):
+        shutil.copy2(root / PROGRAM, live / Path(PROGRAM).name)
+        shutil.copytree(root / LICENCES, live / Path(LICENCES).name)
         for path in later(live / PACK):
             (live / path).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(root / "data" / path, live / path)

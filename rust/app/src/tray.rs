@@ -309,6 +309,12 @@ fn theme_name(app: &BackgroundApp, id: &str) -> String {
 fn panel_model(config: &Config, state: &Dict) -> (Option<&'static PanelModel>, Option<String>) {
     let target = text_of(state, "target");
     let there = MODELS.iter().find(|m| target.starts_with(&m.label()));
+    // (a phone is in no list: as its loop says it is)
+    let phone = config
+        .device
+        .is_phone()
+        .then(|| find_model(&text_of(state, "model")));
+    let there = there.or(phone.flatten());
     let model = set_or_said(&config.device.model, there);
     let report = match config.services.options.get("memory") {
         Some(memory) => match memory.get("report_theme") {

@@ -587,7 +587,7 @@ fn checked(archive: &Archive) -> Answer<(String, IndexMap<String, Info>)> {
 }
 
 /// _what_it_says: whether a picture, a video or a font is the kind its name says.
-fn what_it_says(rel: &str, content: &[u8]) -> bool {
+pub fn what_it_says(rel: &str, content: &[u8]) -> bool {
     let suffix = lp_py::lower(lp_services::paths::Path::new(false, rel).suffix());
     let Some((_, starts)) = MAGIC.iter().find(|(kind, _)| *kind == suffix) else {
         return false;
@@ -602,7 +602,7 @@ fn what_it_says(rel: &str, content: &[u8]) -> bool {
 }
 
 /// _slug: a name made of a text: small letters, digits, ".", "_" and "-", at most 64.
-fn slug(text: &str) -> String {
+pub fn slug(text: &str) -> String {
     let lowered = lp_py::lower(text);
     let mut out = String::new();
     let mut gap = false;
@@ -630,7 +630,7 @@ fn taken(name: &str, themes: &Path, places: &Places) -> bool {
 }
 
 /// _free_name: `wanted`, or with the first number after it that makes it free (`lumen-2`).
-fn free_name(wanted: &str, themes: &Path, places: &Places) -> String {
+pub fn free_name(wanted: &str, themes: &Path, places: &Places) -> String {
     let (mut name, mut n) = (wanted.to_string(), 1);
     while taken(&name, themes, places) {
         n += 1;

@@ -11,7 +11,7 @@
 //! (packaging/zones.py), given when the app starts ([`set_own_tzdata`]).
 
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 /// Python's TZPATH as it is built (sysconfig's TZPATH; Windows has none).
 pub const TZPATH: &[&str] = if cfg!(windows) {
@@ -165,8 +165,34 @@ fn package_file(root: &Path, key: &str) -> Option<PathBuf> {
         .then_some(file)
 }
 
+/// Zones' files this process was given (a phone's program, which has no folder of them), by
+/// their keys.
+static GIVEN: Mutex<Vec<(String, crate::shelf::Bytes)>> = Mutex::new(Vec::new());
+
+/// The file of the zone `key` given to this process, before any it could find itself.
+pub fn give(key: &str, bytes: crate::shelf::Bytes) {
+    let mut given = GIVEN.lock().unwrap_or_else(|e| e.into_inner());
+    given.retain(|(known, _)| known != key);
+    given.push((key.to_string(), bytes));
+}
+
+/// The file of the zone `key` this process was given.
+pub(crate) fn told_of(key: &str) -> Option<crate::shelf::Bytes> {
+    let given = GIVEN.lock().unwrap_or_else(|e| e.into_inner());
+    let found = given.iter().find(|(known, _)| known == key)?;
+    Some(crate::shelf::Bytes::clone(&found.1))
+}
+
+/// The file of the zone `key` as the process finds it, to give it to another.
+pub fn file_of(key: &str) -> Option<PathBuf> {
+    find_tzfile(key).or_else(|| tzdata_file(key))
+}
+
 /// timezones.zone(key) is not None: a zone of that name is there to load.
 pub fn exists(key: &str) -> bool {
+    if told_of(key).is_some() {
+        return true;
+    }
     exists_in(search_path(), tzdata(), key)
 }
 

@@ -130,15 +130,16 @@ px; nothing else is changed but the clouds made grey and the water a mask. The g
 by Libre Panel's own code; the idea came from Earth3D (mitchcamza, MIT,
 <https://github.com/mitchcamza/Earth3D>), none of whose code, shaders or maps are used.
 
-**FreeType** and **libjpeg-turbo**, in the website's live panel — the program the website
-loads to draw its panel (`site/live/panel.wasm.gz`, docs/WEBSITE.md) has FreeType 2.14.3 and the
+**FreeType** and **libjpeg-turbo**, in the program for browsers — the program that draws the
+website's live panel, and the panel on a phone or tablet that is a panel of the app
+(`data/phone/panel.wasm.gz`, docs/WEBSITE.md), has FreeType 2.14.3 and the
 decoder of libjpeg-turbo 3.2.0 compiled into it, of their unchanged sources, where the app
 loads them as libraries. Portions of this software are copyright © 2026 The FreeType Project
 (www.freetype.org). All rights reserved; used under the FreeType Project License. This software
 is based in part on the work of the Independent JPEG Group; libjpeg-turbo is Copyright ©
 2009-2026 D. R. Commander and others, under the IJG License and the Modified (3-clause) BSD
-License. Their licences are beside the program on the website and in the repository
-(`site/live/licenses`), as the app's downloads carry them in `licenses`.
+License. Their licences are beside the program on the website, in the app's files and in the
+repository (`data/phone/licenses`), as the app's downloads carry them in `licenses`.
 
 **Pillow** — the Python Imaging Library (PIL) is Copyright © 1997-2011 by Secret Labs AB and
 Copyright © 1995-2011 by Fredrik Lundh and contributors; Pillow, the friendly PIL fork, is

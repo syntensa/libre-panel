@@ -30,7 +30,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
-from phone_pc import PAGE, Pc
+from phone_pc import Pc
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -588,9 +588,8 @@ def test_libre_panel_itself_lets_the_app_in(fresh, isolated_home):
 
         phone = until(here, lambda: f"it is not there: {phones()} {nodes()}", 60)
         assert phone["name"] == shell("getprop ro.product.model").strip()
-        if (PAGE / "panel.wasm.gz").is_file():
-            small = lambda: screen().resize((160, 160)).getcolors(160 * 160)  # noqa: E731
-            until(lambda: len(small()) > 600, "the panel is not drawn", 90)
+        small = lambda: screen().resize((160, 160)).getcolors(160 * 160)  # noqa: E731
+        until(lambda: len(small()) > 600, "the panel is not drawn", 90)
         phones(action="remove", id=phone["id"])
         assert node(WORDS["unpaired"], "wrong", timeout=60)
 

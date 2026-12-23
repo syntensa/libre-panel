@@ -1001,7 +1001,7 @@ None, so a page says what is missing instead of failing.
 A display driver moves the app's frames to a kind of panel Libre Panel does not drive itself.
 It is a `Display` of `libre_panel.devices`, registered under `libre_panel.devices`;
 `[device] driver` (or that of a `[[panels]]` table) names it, and Settings → Panel offers it
-beside the app's own drivers (`auto`, `turzx`, `virtual`; their names and `hongtai` are taken).
+beside the app's own drivers (`auto`, `turzx`, `virtual`; their names, `browser` and `hongtai` are taken).
 
 ```python
 from libre_panel.devices import DeviceError, Display, FrameError

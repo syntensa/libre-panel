@@ -12,6 +12,7 @@ pub mod cooling_advice;
 pub mod cooling_data;
 pub mod cooling_text;
 pub mod demo;
+pub mod demo_states;
 pub mod devices;
 pub mod devices_windows;
 pub mod downloads;

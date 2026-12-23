@@ -240,7 +240,7 @@ fn say(message: &str) {
 
 /// The themes installed from the list, as the themes folder keeps them (none where it keeps no
 /// list, or one that cannot be read).
-fn installed(themes: &Path) -> Dict {
+pub fn installed(themes: &Path) -> Dict {
     let text = std::fs::read_to_string(themes.join(INSTALLED)).unwrap_or_default();
     match lp_py::json::loads(&text) {
         Ok(Value::Dict(kept)) => kept,

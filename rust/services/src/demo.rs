@@ -903,6 +903,12 @@ pub fn clip_readings(when: f64, seconds: f64, period: Option<f64>, local: &Zone)
     out
 }
 
+/// The unit and the period of the wave behind `key`; None for a reading that is none.
+pub fn wave_of(key: &str) -> Option<(&'static str, f64)> {
+    let found = waves().into_iter().find(|wave| wave.0 == key)?;
+    Some((found.2, found.5))
+}
+
 /// wave_histories: each wave's history at `t` (demo_history), by its key.
 pub fn wave_histories(t: f64, samples: usize) -> Vec<(String, Vec<f64>)> {
     waves()
