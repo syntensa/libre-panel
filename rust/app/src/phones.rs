@@ -273,10 +273,10 @@ struct Inner {
 
 /// Writes a phone's video, the PC's own pictures as a stream (its screen, the Player), into the
 /// answer of `GET /video`: until there is no more, or the writer fails, as it does once the phone
-/// is gone, removed or asks for a newer one. The phone's id says whose.
-pub type Video = fn(phone: &str, out: &mut dyn Write);
-/// (None until there is one: the page then shows single pictures)
-const VIDEO: Option<Video> = None;
+/// is gone, removed or asks for a newer one. The phone's id says whose, the request's query how
+/// large it is to be.
+pub type Video = fn(phone: &str, query: &str, out: &mut dyn Write);
+const VIDEO: Option<Video> = Some(crate::phone_video::answer);
 
 /// Whether the first panel is a real one that is there: `[device]` is then no phone's.
 pub type RealPanel = Box<dyn Fn(&Config) -> bool + Send + Sync>;
@@ -1925,7 +1925,7 @@ fn answered(
                     wire,
                     seated,
                 };
-                video(&phone, &mut out);
+                video(&phone, &request.query, &mut out);
             }
             let _ = wire.stream.shutdown(Shutdown::Write);
             return None;
@@ -1966,6 +1966,13 @@ fn answered(
             }
             None => Answer::refused(400, "", "expected a table"),
         },
+        ("POST", "/video") => match request.json() {
+            Some(told) => {
+                crate::phone_video::seen(&phone, &told);
+                Answer::json(200, &dict([]))
+            }
+            None => Answer::refused(400, "", "expected a table"),
+        },
         _ => Answer::refused(404, "", "not found"),
     })
 }
@@ -1978,7 +1985,9 @@ fn live(shared: &Arc<Shared>, phone: &str, screen: Screen, wire: &mut Wire, seat
     let times = &shared.times;
     // (counted first: a visit this one ends finds the phone still there)
     let number = shared.came(phone, screen);
-    let visit = phone_line::line(phone).arrived(screen);
+    let line = phone_line::line(phone);
+    line.can_stream(crate::phone_video::can());
+    let visit = line.arrived(screen);
     let answer = Answer {
         status: 200,
         kind: "application/x-ndjson",
@@ -2063,7 +2072,7 @@ mod tests {
     }
 
     /// A video of one picture, until its writer says that nobody is there any more.
-    fn pictures(phone: &str, out: &mut dyn Write) {
+    fn pictures(phone: &str, _query: &str, out: &mut dyn Write) {
         let _ = out.write_all(format!("a picture for {phone}\n").as_bytes());
         // (then one that rests: nothing changes, and it only looks whether somebody is there)
         while out.flush().is_ok() {
@@ -3190,9 +3199,8 @@ mod tests {
         let here = plain("files");
         here.code();
         for (name, place, kind) in FILES {
-            let later = ["panel.wasm.gz", "video.js"];
-            if later.contains(&name) && !here.data.join(place).exists() {
-                continue; // (the program: built elsewhere; the video: to come)
+            if name == "panel.wasm.gz" && !here.data.join(place).exists() {
+                continue; // (the program: built elsewhere)
             }
             let path = if name.is_empty() {
                 "/".to_string()

@@ -2650,6 +2650,9 @@ impl MainLoop {
         let here = !video || self.live_watched();
         self.follow_guest(mirrored.is_some() && here, playing.is_some() && here);
         if video {
+            if let Some(phone) = self.panel.as_mut().and_then(Display::phone) {
+                crate::phone_video::is_panel(phone.id(), number);
+            }
             let picture = here.then(|| self.guest(&mirrored, &playing, size, renderer.fps));
             self.tell_phone(
                 &mut renderer,

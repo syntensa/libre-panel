@@ -188,7 +188,6 @@ impl Line {
 
     /// Whether a video stream for it can be made on this computer (phone_video.rs; true until
     /// it says otherwise): where not, the loop sends a monitor and the Player as pictures.
-    #[allow(dead_code)] // (phone_video.rs says it)
     pub fn can_stream(&self, can: bool) {
         self.lock().no_stream = !can;
     }

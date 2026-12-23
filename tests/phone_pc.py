@@ -135,7 +135,7 @@ class Pc:
             path = ROOT / "data" / "fonts" / name
         elif name == "wasi.js" and not self.program:
             path = ROOT / "tests" / "phone_program.js"
-        elif name == "video.js" and not path.is_file():
+        elif name == "video.js":
             path = ROOT / "tests" / "phone_video.js"
         if not path.is_file():
             return self.answer(handler, 404, b"{}")

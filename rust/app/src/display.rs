@@ -519,7 +519,7 @@ impl Display {
             lp_config::BROWSER => {
                 let line = crate::phone_line::line(&device.phone);
                 let quality = (device.jpeg_quality, device.jpeg != "4:2:0");
-                let phone = Phone::open(line, quality)
+                let phone = Phone::open(&device.phone, line, quality)
                     .ok_or_else(|| crate::phone_panel::waits(&device.phone))?;
                 Panel::Phone(Box::new(phone))
             }

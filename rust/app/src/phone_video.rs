@@ -43,10 +43,6 @@
 //! The stream is constrained baseline, one reference frame, no picture out of order; BT.709 in
 //! limited range, and it says so. It ends where the answer ends; a page that is still to show it
 //! asks again.
-//!
-//! (Nothing calls it before the phone's server, its page and the panel's loop are joined with
-//! it; the next line goes then.)
-#![allow(dead_code)]
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};

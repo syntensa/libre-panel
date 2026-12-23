@@ -397,7 +397,7 @@ def test_a_page_out_of_sight_draws_nothing_and_leaves():
 
 def test_a_page_that_shows_no_stream_says_so_at_once():
     """So the PC sends single pictures, and the program hears nothing of a stream."""
-    with Pc() as pc, a_phone() as page:
+    with Pc(constants={"STREAMS": False}) as pc, a_phone() as page:
         started(page, pc)
         pc.look()
         shows(page, (200, 40, 60))
