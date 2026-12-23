@@ -1010,6 +1010,11 @@ pub fn run(options: Options) -> Result<(), String> {
                 }
                 shared.wake.notify_all();
             }
+            Record::Programs { .. } | Record::Next { .. } => {
+                break Err(
+                    "a watched stream's record, but a panel here (see `encode --live`)".into(),
+                )
+            }
         }
     };
     {

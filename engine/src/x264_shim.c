@@ -10,6 +10,8 @@ typedef struct lp_x264 {
     x264_param_t param;
     x264_picture_t picture;
     int force_key;
+    x264_image_t made; /* the last picture as the decoder has it (x264's own planes) */
+    int near_method, near_range; /* the preset's search for where a block was */
 } lp_x264;
 
 static void say(char *err, int len, const char *text, const char *what) {
@@ -86,6 +88,8 @@ lp_x264 *lp_x264_open(int width, int height, int fps, int qp, int keyint,
     e->encoder = x264_encoder_open(p);
     if (!e->encoder) { say(err, err_len, "x264 did not open", NULL); free(e); return NULL; }
     x264_encoder_parameters(e->encoder, p);
+    e->near_method = p->analyse.i_me_method;
+    e->near_range = p->analyse.i_me_range;
     x264_picture_init(&e->picture);
     e->picture.img.i_csp = X264_CSP_I420;
     e->picture.img.i_plane = 3;
@@ -117,6 +121,7 @@ int lp_x264_encode(lp_x264 *e, uint8_t *y, uint8_t *u, uint8_t *v, int stride_y,
     if (size > 0 && count > 0) {
         *out = nal[0].p_payload;  /* (x264 keeps a picture's NAL units one after the other) */
         *keyframe = done.b_keyframe;
+        e->made = done.img;
     } else {
         *out = NULL;
         *keyframe = 0;
@@ -125,6 +130,30 @@ int lp_x264_encode(lp_x264 *e, uint8_t *y, uint8_t *u, uint8_t *v, int stride_y,
 }
 
 void lp_x264_keyframe(lp_x264 *e) { e->force_key = 1; }
+
+/* The last picture's planes as the decoder has them, its blue and red side by side (NV12, as
+   x264 keeps them), and their strides; its height in whole macroblocks is returned (0: no
+   picture yet, or planes of another kind). */
+int lp_x264_made(const lp_x264 *e, const uint8_t **y, const uint8_t **uv, int *stride_y,
+                 int *stride_uv) {
+    if (e->made.i_plane != 2 || (e->made.i_csp & X264_CSP_MASK) != X264_CSP_NV12) return 0;
+    *y = e->made.plane[0];
+    *uv = e->made.plane[1];
+    *stride_y = e->made.i_stride[0];
+    *stride_uv = e->made.i_stride[1];
+    return (e->param.i_height + 15) & ~15;
+}
+
+/* Where x264 looks for a block in the picture before: far rows away (its uneven hexagons go
+   half their range up and down), or 0, as the preset has it. From the next picture on. */
+int lp_x264_search(lp_x264 *e, int far) {
+    int method = far > 0 ? X264_ME_UMH : e->near_method;
+    int range = far > 0 ? 2 * far + 16 : e->near_range;
+    if (e->param.analyse.i_me_method == method && e->param.analyse.i_me_range == range) return 0;
+    e->param.analyse.i_me_method = method;
+    e->param.analyse.i_me_range = range;
+    return x264_encoder_reconfig(e->encoder, &e->param);
+}
 
 void lp_x264_close(lp_x264 *e) {
     if (!e) return;

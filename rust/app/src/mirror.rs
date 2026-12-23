@@ -281,6 +281,22 @@ pub fn capture_of(
     found.map_err(|capture::CaptureError(why)| MirrorError(why))
 }
 
+/// How large the picture of `source` is on the desktop now, in pixels: a monitor's or a part's
+/// of one; None for a window (ffmpeg finds its size) and on Wayland (the desktop says it).
+pub fn size_of(source: &Source) -> Option<(i64, i64)> {
+    let place = capture::platform();
+    if place == "wayland" || source.kind == "window" {
+        return None;
+    }
+    let monitor = if source.kind == "virtual" {
+        extend::virtual_monitor(place)
+    } else {
+        capture::find_monitor(&source.id, place)
+    }?;
+    let (_, _, w, h) = capture::crop(source.region, monitor.width, monitor.height);
+    Some((w, h))
+}
+
 /// fitted: ffmpeg's filter fitting the captured pictures into a frame of width x height.
 pub fn fitted(fit: &str, width: usize, height: usize) -> String {
     match fit {

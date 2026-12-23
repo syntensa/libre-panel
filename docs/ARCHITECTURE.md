@@ -31,7 +31,7 @@ Windows, and the plugin host, in which Python plugins run.
 | `rust/usbtrace` | The reader of USB captures: which panel protocol one holds and what is new in it, for `libre-panel usb-capture` and, as WebAssembly, for the website's page; the standard library alone, nothing kept of devices that are no panel. |
 | `rust/phone` | `lp-phone`, a phone or tablet as a panel: the messages that tell it what to draw, and what draws of them; in the app, and in the phone's browser as part of `rust/web`. The messages are described at the head of the crate. |
 | `rust/web` | `lp-web`, the program for browsers, the website's live panel and a phone that is a panel: the crates that draw a panel's frames, built as WebAssembly, in a Cargo workspace of its own that the app's build never sees; `tools/web_panel.py` makes `data/phone/panel.wasm.gz` and `site/live` of it ([WEBSITE.md](WEBSITE.md)). | `rust/web/capture` is another, the reader of USB captures for the page `site/capture`, made by `tools/web_capture.py`. |
-| `engine/` | Libre Panel's engine for the TURZX USB panels (the program `libre-panel-engine`, a crate outside the `rust/` workspace): compositing, YUV, H.264, USB. |
+| `engine/` | Libre Panel's engine for the TURZX USB panels (the program `libre-panel-engine`, a crate outside the `rust/` workspace): compositing, YUV, H.264, USB. It also encodes the stream for a phone that shows a monitor or the *Player* (`encode --live`: `live.rs`, `seen.rs`). |
 | `sensorhost/` | The sensor service on Windows (C#): LibreHardwareMonitor with the rights its sensors need. |
 | `data/` | The app's pages (`editor`, `pages`: ES modules, no build step; the app's own with Preact and htm), the page of a phone that is a panel (`phone`), the themes, fonts, translations (`locale/<lang>.json`) and `assets` (the udev rules, the earth's maps, NOTICE.md's copy). |
 | `src/libre_panel` | The plugin host and the plugin API (Python): plugins run there, in a process of their own ([Plugins](PLUGINS.md)). The tests also ask some of its modules (`config`, `cards`, `devices/models`) what the Rust crates must match. |
@@ -70,6 +70,18 @@ The panel's loop is `rust/app/src/mainloop.rs`. For every frame:
    `Driver` trait (`rust/devices/src/driver.rs`, opened by its protocol in `other`), a plugin's
    driver (`PluginDisplay`, `rust/app/src/plugins.rs`), or a TURZX panel: `turzx.rs` and
    `engine.rs` hand it to the program `libre-panel-engine panel` (`engine/src/panel.rs`).
+
+### A monitor on a phone
+
+A phone that is a panel draws its themes itself; the computer's own pictures (a monitor or a
+window, the *Player*'s videos) go to it as a stream of H.264. `phone_video.rs` (`rust/app`) starts
+the engine with the capture's command (`libre-panel-engine encode --live`), so the pixels go from
+ffmpeg straight into the encoder; the app only asks for the next picture and passes it on. The
+engine (`engine/src/live.rs`, `seen.rs`) compares each frame with the one before, encodes the
+blocks that changed, and lets what is at rest become finer. The phone's page (`data/phone/video.js`)
+says of every picture when it was shown, and the next is asked for only then: so nothing queues up on
+a slow network, and frames are left out before they are encoded. The stream's format is in
+`phone_video.rs`'s head.
 
 ### Where to start
 
