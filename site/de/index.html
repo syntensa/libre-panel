@@ -168,7 +168,7 @@
       </ul>
     </div>
     <script type="application/json" id="live-offer">{"themes": {"lumen-v2": "Lumen v2", "lumen": "Lumen", "arena-v2": "Arena v2", "arena": "Arena", "encore-v2": "Encore v2", "encore": "Encore", "nimbus": "Nimbus", "almanac": "Almanac", "studio": "Studio", "terra": "Terra", "agents": "Agents", "contrast": "Hoher Kontrast", "slate": "Slate", "libre-default": "Libre Default", "orbit": "Orbit", "pico": "Pico", "lumen-companion": "Lumen Companion"}, "panels": [{"id": "bar", "label": "9,2\"-Leiste", "model": "turing-9.2-usb", "orientation": "landscape", "themes": ["lumen-v2", "lumen", "arena-v2", "encore-v2", "nimbus", "almanac", "studio", "terra", "agents", "contrast"], "more": ["arena", "encore", "lumen-companion"]}, {"id": "wide", "label": "12,3\"", "model": "turing-12.3-usb", "orientation": "landscape", "themes": ["lumen-v2", "lumen", "arena-v2", "encore-v2", "nimbus", "almanac", "studio", "terra", "agents", "contrast"], "more": ["arena", "encore"]}, {"id": "end", "label": "Leiste hochkant", "model": "turing-9.2-usb", "orientation": "portrait", "themes": ["lumen-v2", "lumen", "arena-v2", "encore-v2", "nimbus", "almanac", "studio", "terra", "contrast"], "more": ["arena", "encore"]}, {"id": "five", "label": "5\"", "model": "turing-5", "orientation": "landscape", "themes": ["lumen-v2", "slate", "libre-default", "lumen", "arena-v2", "encore-v2", "nimbus", "almanac", "studio", "terra", "contrast"], "more": []}, {"id": "small", "label": "3,5\"", "model": "turing-3.5", "orientation": "landscape", "themes": ["libre-default", "lumen-v2", "lumen", "arena-v2", "encore-v2", "nimbus", "almanac", "studio", "terra", "contrast"], "more": ["slate"]}, {"id": "round", "label": "2,1\" rund", "model": "turing-2.1-usb", "orientation": "landscape", "themes": ["lumen-v2", "encore-v2", "nimbus", "almanac", "terra", "orbit", "arena-v2", "studio", "contrast"], "more": ["lumen"]}, {"id": "stick", "label": "0,96\"", "model": "weact-0.96", "orientation": "landscape", "themes": ["pico", "lumen-v2", "lumen", "arena-v2", "encore-v2", "nimbus", "almanac", "studio", "terra"], "more": []}], "transitions": [{"id": "morph"}, {"id": "light"}, {"id": "cascade"}, {"id": "comet"}, {"id": "portal"}, {"id": "shatter"}, {"id": "tiles"}, {"id": "iris"}, {"id": "fade"}, {"id": ""}], "narrow": "five"}</script>
-    <script type="application/json" id="live-words">{"loading": "Der Renderer von Libre Panel wird geladen (3,0 MB) …", "showing": "{theme} · {panel} · {width} × {height}", "paused": "Angehalten · {theme} · {panel}", "fetching": "{theme}: lädt seine Bilder ({megabytes} MB) …", "waiting": "Das Live-Panel wartet auf dich: Mit Abspielen startet es (3,0 MB).", "failed": "Das ließ sich hier nicht öffnen. Das Panel zeigt weiter, was es zeigt.", "stat": "{ms} ms pro Bild · {fps} fps", "demo": "Demo", "picture": "{theme} auf dem Live-Panel, {panel}"}</script>
+    <script type="application/json" id="live-words">{"loading": "Der Renderer von Libre Panel wird geladen (3,1 MB) …", "showing": "{theme} · {panel} · {width} × {height}", "paused": "Angehalten · {theme} · {panel}", "fetching": "{theme}: lädt seine Bilder ({megabytes} MB) …", "waiting": "Das Live-Panel wartet auf dich: Mit Abspielen startet es (3,1 MB).", "failed": "Das ließ sich hier nicht öffnen. Das Panel zeigt weiter, was es zeigt.", "stat": "{ms} ms pro Bild · {fps} fps", "demo": "Demo", "picture": "{theme} auf dem Live-Panel, {panel}"}</script>
   </section>
 
   <section class="live-only" id="how" aria-labelledby="how-title">
@@ -179,7 +179,7 @@
         <p>Die meisten Seiten zeigen eine Aufnahme. Diese hier führt das Programm aus: den Renderer, der dein Panel zeichnet, mit den Themes und Schriften der App, gebaut für den Browser.</p>
       </div>
       <ol class="hows reveal">
-        <li><b>Jetzt gezeichnet, Bild für Bild</b>Der Rust-Code, der das echte Panel zeichnet, übersetzt nach WebAssembly: 1,6 MB für das Programm, 3,0 MB mit den Themes, den Schriften, den Bildern der Lüfter und den Werten der Demo. Kein Server zeichnet es für dich.</li>
+        <li><b>Jetzt gezeichnet, Bild für Bild</b>Der Rust-Code, der das echte Panel zeichnet, übersetzt nach WebAssembly: 1,7 MB für das Programm, 3,1 MB mit den Themes, den Schriften, den Bildern der Lüfter und den Werten der Demo. Kein Server zeichnet es für dich.</li>
         <li><b>Für jedes Panel neu gesetzt</b>Wähle das runde, den Stick oder eine Leiste hochkant: Das Theme setzt sich für dieses Panel neu, wie auf deinem Schreibtisch. Wechsle das Theme, und was beide zeigen, fliegt an seinen neuen Platz.</li>
         <li><b>Auf deinem Rechner gemessen</b>Die Zahl neben LIVE ist die Zeit, die dein Browser für ein Bild gebraucht hat. Es zeichnet nur, solange du es siehst, und ruht nach jedem Bild: Das Zeichnen nimmt nie mehr als ein Drittel eines Prozessorkerns.</li>
       </ol>
@@ -209,8 +209,11 @@
           <a class="explorer-tab" role="tab" id="tab-ai" href="#ai" aria-controls="ai" aria-selected="false" tabindex="-1"><b>KI-Aktivität</b><small>Was Claude Code und Codex gerade tun</small></a>
           <p class="explorer-group" role="presentation">Deine Panels</p>
           <a class="explorer-tab" role="tab" id="tab-several" href="#several" aria-controls="several" aria-selected="false" tabindex="-1"><b>Mehrere Panels zugleich</b><small>Bis zu vier Panels, in einem Takt</small></a>
+          <a class="explorer-tab" role="tab" id="tab-phones" href="#phones" aria-controls="phones" aria-selected="false" tabindex="-1"><b>Handy oder Tablet</b><small>Ein altes wird zum Panel</small></a>
           <a class="explorer-tab" role="tab" id="tab-sizes" href="#sizes" aria-controls="sizes" aria-selected="false" tabindex="-1"><b>Jedes Panel</b><small>Von 0,96 bis 12,3 Zoll</small></a>
           <a class="explorer-tab" role="tab" id="tab-start-screen" href="#start-screen" aria-controls="start-screen" aria-selected="false" tabindex="-1"><b>Startbildschirm</b><small>Der eigene Start des Panels, im Look von Libre Panel</small></a>
+          <p class="explorer-group" role="presentation">Ganz deins</p>
+          <a class="explorer-tab" role="tab" id="tab-conversation" href="#conversation" aria-controls="conversation" aria-selected="false" tabindex="-1"><b>Im Gespräch</b><small>Sag deinem KI-Assistenten, was du willst</small></a>
         </div>
         <div class="explorer-panels">
           <article class="feature is-on" id="video-mode" role="tabpanel" aria-labelledby="tab-video-mode">
@@ -483,6 +486,24 @@
               </div>
             </div>
           </article>
+          <article class="feature" id="phones" role="tabpanel" aria-labelledby="tab-phones">
+            <figure class="media">
+              <img src="../images/phones.png" width="2000" height="1000" loading="lazy" decoding="async" alt="Ein Tablet mit Lumen v2 (was läuft, die Uhrzeit mit der Last, die Lüfter und leuchtende Ringe für CPU, GPU und RAM) und ein Handy hochkant mit Terra (die Erde, die sich dreht, vier Uhren und der Mond), beide als Panel des PCs">
+            </figure>
+            <div class="feature-copy">
+              <span class="label">Handy oder Tablet</span>
+              <h3>Ein altes Handy oder ein Tablet als Panel</h3>
+              <p>Es zeigt die Bildschirme von Libre Panel in seinem Browser, im Vollbild, quer oder hochkant. Scanne den Code in den Einstellungen, und es ist da: Installiert wird darauf nichts.</p>
+              <details class="more">
+                <summary>Mehr<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+                <ul class="points">
+                  <li><b>Es zeichnet die Bildschirme selbst</b>Mit dem Programm, das auch das Live-Panel auf dieser Seite zeichnet. Darum gleiten sie dort wie auf einem Panel im Videomodus, während der PC nur die Messwerte schickt.</li>
+                  <li><b>Ein Panel wie jedes andere</b>Mit eigenem Theme, dem Licht, den Hinweisen, dem Look, deinem Monitor oder dem Player darauf. Bis zu vier Panels insgesamt.</li>
+                  <li><b>Nur in deinem Heimnetz</b>Aus, bis du das erste koppelst. Was es zeigt, geht unverschlüsselt an das gekoppelte Gerät und an kein anderes, und nichts davon ins Internet. <a href="https://github.com/syntensa/libre-panel/blob/main/docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel">Was genau</a> (englisch).</li>
+                </ul>
+              </details>
+            </div>
+          </article>
           <article class="feature" id="sizes" role="tabpanel" aria-labelledby="tab-sizes">
             <figure class="media">
               <video loop muted playsinline preload="none" width="1066" height="774" data-lazy data-poster="../media/small-panel.png" aria-label="Libre Default auf einem 3,5-Zoll-Panel: leuchtende Ringe für CPU und Arbeitsspeicher füllen sich, ein CPU-Verlauf scrollt, und die Karte in der Ecke wechselt vom laufenden Titel zum Wetter">
@@ -546,6 +567,24 @@
               <details class="more">
                 <summary>Mehr<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
                 <p>Beides erscheint, bevor irgendeine App mit dem Panel spricht. Einstellungen → Panel → Startbildschirm zeigt die Looks und was auf deinem Panel liegt, schreibt Bootlogo und Standby-Clip und entfernt ein Bootlogo wieder: Das Werkslogo bleibt auf dem Panel und kommt zurück. Einem 9,2"-Panel ging mit 0.9.1 der Platz für seinen Startbildschirm aus, und es startet seitdem immer wieder neu; deshalb wird auf einem Panel nichts mehr gelöscht, um Platz zu schaffen. Das 8,8" bekommt den Platz des 9,2"; auf die anderen Panels der Familie, deren Platz nicht bekannt ist, schreibt es nur, wenn du es nach einer deutlichen Warnung auf eigenes Risiko ausprobierst, und bittet dich danach, das Ergebnis zu teilen.</p>
+              </details>
+            </div>
+          </article>
+          <article class="feature" id="conversation" role="tabpanel" aria-labelledby="tab-conversation">
+            <figure class="media">
+              <img src="../images/in-conversation.png" width="1920" height="480" loading="lazy" decoding="async" alt="Tube Radio, ein Theme, das ein KI-Assistent gemacht hat: eine bernsteinfarbene Skala für den Prozessor, die Uhrzeit auf einer beleuchteten Leiste mit Zeigern für Speicher, Grafik und Laufwerk und ein grünes magisches Auge">
+            </figure>
+            <div class="feature-copy">
+              <span class="label">Gestalten im Gespräch</span>
+              <h3>Sag, wie dein Panel aussehen soll</h3>
+              <p>Sag es dem KI-Assistenten, den du schon nutzt. Er macht das Theme, sieht sich das Bild an, verbessert es und zeigt es auf dem Panel. Libre Panel enthält keine KI und sendet selbst nichts.</p>
+              <details class="more">
+                <summary>Mehr<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+                <ul class="points">
+                  <li><b>Das Theme im Bild</b>Ist so entstanden, aus den Worten „wie ein altes Röhrenradio, Bernstein auf Schwarz, mit dem Prozessor als Skala“.</li>
+                  <li><b>Claude Code, Codex und Claude Desktop</b>Start → Themes richtet sie mit einem Klick ein. Jeder andere Assistent, der MCP spricht, nimmt den Befehl <code>libre-panel mcp</code>.</li>
+                  <li><b>Was er darf</b>Themes machen, deine eigenen ändern und eines aufs Panel legen. Er kann kein Theme löschen und keine andere Einstellung ändern, und die letzten zehn Fassungen eines Themes bleiben erhalten. Was er liest, geht an seinen Hersteller wie alles, was du ihm sagst. <a href="https://github.com/syntensa/libre-panel/blob/main/docs/THEMES.md#design-with-your-ai-assistant">Was genau</a> (englisch).</li>
+                </ul>
               </details>
             </div>
           </article>
@@ -776,7 +815,7 @@
         </div>
         <p class="finder-count" aria-live="polite"></p>
         <ul class="finder-list"></ul>
-        <p class="finder-none" hidden>Unter diesem Namen ist hier noch kein Panel. <a href="https://github.com/syntensa/libre-panel/issues/new?template=panel_support.yml">Ein Panel melden</a></p>
+        <p class="finder-none" hidden>Unter diesem Namen ist hier noch kein Panel. <a href="https://github.com/syntensa/libre-panel/issues/new?template=panel_support.yml">Ein Panel melden</a> oder <a href="capture/">finde heraus, welches Protokoll es spricht</a></p>
       </div>
       <script type="application/json" id="finder-words">{"supported": "Verifiziert", "unverified": "Unverifiziert", "port": "COM-Port", "round": "rund", "all": "{all} Modelle", "some": "{found} von {all} Modellen"}</script>
       <details class="fold fold-plain" id="makers" open>
@@ -1016,6 +1055,9 @@ libre-panel doctor             <span class="c"># das Panel prüfen, Bericht schr
               <li><b>KI-Aktivität</b>Aus, bis du sie einschaltest und Claude Code oder Codex einrichtest.
                 Ihre Hooks geben, was sie tun, nur auf diesem PC an Libre Panel weiter; für die Nutzung des
                 Abos fragt Libre Panel die Programme, die mit deiner Anmeldung ihre eigenen Server fragen.</li>
+              <li><b>Handys und Tablets als Panels</b>Aus, bis du eines koppelst. Dann steht ihre Seite jedem
+                Gerät in deinem Heimnetz offen, und was ein Panel zeigt, geht unverschlüsselt an das gekoppelte
+                Gerät und an kein anderes. Ins Internet geht davon nichts, und ein Handy kann nichts ändern.</li>
               <li><b>Die optionalen Dienste</b>Behalten, was sie lernen, auf diesem PC, in einer Datei, die du
                 öffnen oder löschen kannst. Die Konfiguration von FanControl wird gelesen, nie geschrieben.
                 Kein Titel, kein Fenstertitel und kein Dateiname wird gelesen.</li>
@@ -1131,6 +1173,7 @@ libre-panel doctor             <span class="c"># das Panel prüfen, Bericht schr
         <li><a href="https://github.com/syntensa/libre-panel/blob/main/CHANGELOG.md">Changelog</a></li>
         <li><a href="https://github.com/syntensa/libre-panel/discussions">Discussions</a></li>
         <li><a href="https://github.com/syntensa/libre-panel/issues/new?template=panel_support.yml">Panel melden</a></li>
+        <li><a href="capture/">USB-Mitschnitt lesen</a></li>
         <li><a href="../" hreflang="en" lang="en">English</a></li>
       </ul>
     </div>

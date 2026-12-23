@@ -161,6 +161,18 @@ install.
 <sub>The panel's own boot logo and standby clip, in Libre Panel's look.</sub>
 </td>
 </tr>
+<tr>
+<td width="50%" valign="top">
+<a href="https://syntensa.github.io/libre-panel/#phones"><img src="docs/images/tile-phones.png" width="100%" alt="A tablet with Lumen v2 and a phone with Terra, the turning earth, each a panel of the PC"></a><br>
+<b>Phone or tablet</b><br>
+<sub>An old one becomes a panel, in its browser. Scan the code: nothing to install.</sub>
+</td>
+<td width="50%" valign="top">
+<a href="https://syntensa.github.io/libre-panel/#conversation"><img src="docs/images/tile-in-conversation.png" width="100%" alt="Tube Radio, a theme an AI assistant made of a sentence: an amber dial for the processor and a lit scale with needles"></a><br>
+<b>Design in conversation</b><br>
+<sub>Tell your AI assistant what the panel should look like; it makes the theme.</sub>
+</td>
+</tr>
 </table>
 
 <p align="center"><sub>Every picture is Libre Panel itself, with demo values. A tile opens its clip on the website.</sub></p>
@@ -269,6 +281,26 @@ other. On Windows (with the open-source Virtual Display Driver, set up from the 
 Linux with X11 and Wayland. A TURZX panel in video mode gets it straight as its video stream.
 
 [The clip, on the website](https://syntensa.github.io/libre-panel/#app)
+
+### A phone or tablet as a panel
+
+An old phone or a tablet shows Libre Panel's screens in its browser, full screen, lying or
+upright. *Settings → Panel → Phone or tablet as a panel* shows a code to scan; nothing is
+installed on it. The device draws the screens itself, so they glide there as on a panel in video
+mode while the PC only sends the readings. It is a panel like any other, with its own theme, the
+light, the messages and your monitor or the Player on it. Off until you pair the first one
+([how](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel)).
+
+[On the website](https://syntensa.github.io/libre-panel/#phones)
+
+### Design in conversation
+
+Tell the AI assistant you already use (Claude Code, Codex, Claude Desktop) what your panel should
+look like. It makes the theme, looks at the picture, corrects it and shows it on the panel; one
+click in *Start → Themes* sets it up. Libre Panel contains no AI and sends nothing itself
+([how](docs/THEMES.md#design-with-your-ai-assistant)).
+
+[On the website](https://syntensa.github.io/libre-panel/#conversation)
 
 ### The Player
 
@@ -596,6 +628,14 @@ every start.
   temperatures, loads, fans and the game's frame rate go to your own broker, under the computer's
   name; no title, game or address unless you add it
   ([what exactly](docs/CONFIGURATION.md#readings-to-mqtt-and-home-assistant)).
+- **Phones and tablets as panels** are off until you pair one. Then their page is open to every
+  device in your home network, and what a panel shows, titles of music too, goes unencrypted to
+  the paired device and to no other; nothing of it goes to the internet. A phone can look and
+  change nothing ([what exactly](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel)).
+- **An AI assistant** that designs themes starts Libre Panel's tools as a program on this PC; what
+  it reads there goes to its maker, as everything you tell it does: the panel, your themes and
+  their pictures with made-up readings
+  ([what exactly](docs/THEMES.md#design-with-your-ai-assistant)).
 - **The optional services** keep what they learn on this PC: the memory and the round report
   in a SQLite file you can open or delete; the cooling analysis reads FanControl's
   configuration and never writes it. No track title, window title or file name is read.
@@ -642,7 +682,9 @@ as a virtual COM port (`COM3`, `/dev/ttyACM0`). *Start* in the app names the pan
 *Another panel* lets you choose. When in doubt, `libre-panel doctor` asks and checks. The
 [hardware list](docs/HARDWARE.md) has every model. Yours is not found? *Status → Diagnose → My
 panel is not found* (or `libre-panel devices --report`) says what the project needs to know
-[to add it](docs/HARDWARE.md#my-panel-is-not-in-the-list).
+[to add it](docs/HARDWARE.md#my-panel-is-not-in-the-list). Even better:
+[a USB capture of its maker's program](https://syntensa.github.io/libre-panel/capture/), read in
+your browser.
 </details>
 
 <details>

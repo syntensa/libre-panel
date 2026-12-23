@@ -161,6 +161,18 @@ rot pulsiert, wie auf dem echten. Ohne Installation.
 <sub>Das eigene Bootlogo und der Standby-Clip des Panels, im Look von Libre Panel.</sub>
 </td>
 </tr>
+<tr>
+<td width="50%" valign="top">
+<a href="https://syntensa.github.io/libre-panel/de/#phones"><img src="docs/images/tile-phones.png" width="100%" alt="Ein Tablet mit Lumen v2 und ein Handy mit Terra, der Erde, die sich dreht, beide als Panel des PCs"></a><br>
+<b>Handy oder Tablet</b><br>
+<sub>Ein altes wird zum Panel, in seinem Browser. Code scannen, nichts installieren.</sub>
+</td>
+<td width="50%" valign="top">
+<a href="https://syntensa.github.io/libre-panel/de/#conversation"><img src="docs/images/tile-in-conversation.png" width="100%" alt="Tube Radio, ein Theme, das ein KI-Assistent aus einem Satz gemacht hat: eine bernsteinfarbene Skala für den Prozessor und eine beleuchtete Leiste mit Zeigern"></a><br>
+<b>Gestalten im Gespräch</b><br>
+<sub>Sag deinem KI-Assistenten, wie das Panel aussehen soll; er macht das Theme.</sub>
+</td>
+</tr>
 </table>
 
 <p align="center"><sub>Jedes Bild ist Libre Panel selbst, mit Demo-Werten. Eine Kachel öffnet ihren Clip auf der Website.</sub></p>
@@ -277,6 +289,27 @@ Virtual Display Driver, aus der App eingerichtet) und unter Linux mit X11 und Wa
 TURZX-Panel im Videomodus bekommt ihn direkt als Videostrom.
 
 [Der Clip, auf der Website](https://syntensa.github.io/libre-panel/de/#app)
+
+### Ein Handy oder Tablet als Panel
+
+Ein altes Handy oder ein Tablet zeigt die Bildschirme von Libre Panel in seinem Browser, im
+Vollbild, quer oder hochkant. *Einstellungen → Panel → Handy oder Tablet als Panel* zeigt einen
+Code zum Scannen; installiert wird darauf nichts. Das Gerät zeichnet die Bildschirme selbst,
+darum gleiten sie dort wie auf einem Panel im Videomodus, während der PC nur die Messwerte
+schickt. Es ist ein Panel wie jedes andere, mit eigenem Theme, dem Licht, den Hinweisen und
+deinem Monitor oder dem Player darauf. Aus, bis du das erste koppelst
+([so geht es](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel), englisch).
+
+[Auf der Website](https://syntensa.github.io/libre-panel/de/#phones)
+
+### Gestalten im Gespräch
+
+Sag dem KI-Assistenten, den du schon nutzt (Claude Code, Codex, Claude Desktop), wie dein Panel
+aussehen soll. Er macht das Theme, sieht sich das Bild an, verbessert es und zeigt es auf dem
+Panel; ein Klick in *Start → Themes* richtet das ein. Libre Panel enthält keine KI und sendet
+selbst nichts ([so geht es](docs/THEMES.md#design-with-your-ai-assistant), englisch).
+
+[Auf der Website](https://syntensa.github.io/libre-panel/de/#conversation)
 
 ### Der Player
 
@@ -617,6 +650,15 @@ Anfragen mit einem geheimen Token, der bei jedem Start neu ist.
   Temperaturen, Auslastung und Lüfter dieses PCs und die Bildrate des Spiels an deinen eigenen
   Broker, unter dem Namen des Computers; kein Titel, kein Spiel und keine Adresse, außer du
   fügst sie hinzu ([was genau](docs/CONFIGURATION.md#readings-to-mqtt-and-home-assistant)).
+- **Handys und Tablets als Panels** sind aus, bis du eines koppelst. Dann steht ihre Seite jedem
+  Gerät in deinem Heimnetz offen, und was ein Panel zeigt, auch Musiktitel, geht unverschlüsselt
+  an das gekoppelte Gerät und an kein anderes; ins Internet geht davon nichts. Ein Handy kann nur
+  zusehen und nichts ändern
+  ([was genau](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel)).
+- **Ein KI-Assistent**, der Themes gestaltet, startet die Werkzeuge von Libre Panel als Programm
+  auf diesem PC; was er dort liest, geht an seinen Hersteller wie alles, was du ihm sagst: das
+  Panel, deine Themes und ihre Bilder mit erfundenen Messwerten
+  ([was genau](docs/THEMES.md#design-with-your-ai-assistant)).
 - **Die optionalen Dienste** behalten, was sie lernen, auf diesem PC: Gedächtnis und
   Rundenbericht in einer SQLite-Datei, die du öffnen oder löschen kannst; die Kühlungsanalyse
   liest die Konfiguration von FanControl und schreibt sie nie. Kein Titel, kein Fenstertitel
@@ -667,7 +709,9 @@ das gefundene Panel; unter *Anderes Panel* wählst du selbst. Im Zweifel fragt u
 `libre-panel doctor`. Die [Hardware-Liste](docs/HARDWARE.md) kennt jedes Modell. Deins wird nicht
 gefunden? *Zustand → Diagnose → Mein Panel wird nicht gefunden* (oder `libre-panel devices
 --report`) sagt, was das Projekt wissen muss, um
-[es aufzunehmen](docs/HARDWARE.md#my-panel-is-not-in-the-list).
+[es aufzunehmen](docs/HARDWARE.md#my-panel-is-not-in-the-list). Noch besser:
+[ein USB-Mitschnitt des Herstellerprogramms](https://syntensa.github.io/libre-panel/de/capture/),
+gelesen in deinem Browser.
 </details>
 
 <details>
