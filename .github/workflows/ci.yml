@@ -864,7 +864,7 @@ jobs:
         run: python -m pytest -q -rs --durations=20 tests/test_app_browser.py
       - name: The app in a browser, on the Rust app's server (Linux, 2 of 2)
         if: matrix.part == 'browser-2'
-        run: python -m pytest -q -rs --durations=20 tests/test_app_ux_*.py tests/test_sequence_browser.py tests/test_panel_files_browser.py tests/test_readme_media.py
+        run: python -m pytest -q -rs --durations=20 tests/test_app_ux_*.py tests/test_sequence_browser.py tests/test_panel_files_browser.py tests/test_readme_media.py tests/test_android_app.py
       # lp-check's answers to the comparisons that passed, as tests/golden keeps them (the job
       # golden joins the parts' into one file of the run for each system)
       - name: The comparisons' answers

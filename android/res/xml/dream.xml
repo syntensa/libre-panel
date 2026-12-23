@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What stands beside the screensaver in the device's settings: the way into the app -->
+<dream xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="librepanel.app.PanelActivity" />

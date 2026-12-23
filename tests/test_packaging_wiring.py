@@ -51,7 +51,8 @@ def test_the_release_fetches_before_it_builds_and_checks_the_built_folder():
     release.yml calls ci.yml, and publishes only once all of it passed."""
     release = read(".github", "workflows", "release.yml")
     assert "uses: ./.github/workflows/ci.yml" in job(release, "app")
-    assert "needs: [test, app]" in job(release, "github-release")
+    assert "needs: [test, app, android]" in job(release, "github-release")
+    assert "needs.app.result == 'success'" in job(release, "github-release")
     ci = read(".github", "workflows", "ci.yml")
     assert "\n  workflow_call:\n" in ci[: ci.index("\njobs:")]
     rust = job(ci, "rust-windows")
@@ -335,6 +336,32 @@ def test_ci_runs_every_test_that_needs_a_browser_where_there_is_one():
         assert any(Path(name).match(Path(pattern).name) for pattern in listed), name
 
 
+def test_the_android_app_is_signed_only_with_the_maintainers_key():
+    """The key is the maintainer's: no workflow makes one, and only the job that signs sees it,
+    after the tries in the emulators, never for a pull request. Without it the release goes out
+    without an APK, and the log says so (docs/ANDROID.md)."""
+    android = read(".github", "workflows", "android.yml")
+    signed = job(android, "signed")
+    others = android.replace(signed, "")
+    assert others.count("secrets.") == 0 and "pull_request" not in others
+    assert "needs: [build, device]" in signed
+    assert "inputs.signed && github.event_name != 'pull_request'" in signed
+    assert "::notice::No key for the Android app" in signed
+    assert "genkey" not in android and 'rm -f "$ANDROID_KEYSTORE"' in signed
+    release = read(".github", "workflows", "release.yml")
+    publish = job(release, "github-release")
+    assert "needs.android" not in publish.split("steps:")[0]  # (it waits, and goes on without)
+    assert "::notice::no signed APK for Android" in publish
+    assert "artifacts/*.apk" in publish and ".aab" not in publish
+    # the platform and the build tools are those android/build.py is made for
+    build = load("android_build_wiring", ROOT / "android" / "build.py")
+    platform, tools = build.SDK[36]
+    assert f'PLATFORM: "platforms;{platform}"' in android
+    assert f'BUILD_TOOLS: "build-tools;{tools}"' in android
+    ignored = read(".gitignore")
+    assert "\nandroid/build/\n" in ignored and "\npictures/\n" in ignored
+
+
 def test_a_release_candidate_is_never_for_everyone():
     """A pre-release is a draft that only those who may write to the repository see, by hand as
     by tag; a run keeps none of its files (on a public repository anyone signed in to GitHub
@@ -345,7 +372,8 @@ def test_a_release_candidate_is_never_for_everyone():
     assert 'artifacts/* --repo "$GITHUB_REPOSITORY" --draft' in publish  # Run workflow
     assert 'echo "::error::$TAG is published already"' in publish  # never one made public
     forget = workflow[workflow.index("  forget-the-files:") :]
-    assert "if: always()" in forget and "needs: [test, app, github-release]" in forget
+    assert "if: always()" in forget
+    assert "needs: [test, app, android, github-release]" in forget
     assert 'gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"' in forget
 
 

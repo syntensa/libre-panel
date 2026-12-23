@@ -81,9 +81,23 @@ jobs:
     with:
       fresh: true
 
+  android:
+    # The app for Android (docs/ANDROID.md): built, tried in emulators, and signed where the
+    # repository has the maintainer's key; where it has none, or a try failed, the release goes
+    # out without an APK, and this job's log says why. Nothing of the PC's downloads waits for more
+    # than its end.
+    needs: test
+    if: ${{ needs.test.outputs.published != 'true' }}
+    uses: ./.github/workflows/android.yml
+    with:
+      signed: true
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+
   github-release:
     timeout-minutes: 15
-    needs: [test, app]
+    needs: [test, app, android]
     if: >-
       !cancelled() && needs.test.result == 'success' && needs.test.outputs.published != 'true' &&
       (needs.app.result == 'success' || (inputs.from_run && needs.app.result == 'skipped')) &&
@@ -125,6 +139,23 @@ jobs:
           path: artifacts
           run-id: ${{ inputs.from_run || github.run_id }}
           github-token: ${{ github.token }}
+      - name: The Android app, where the job `android` signed one
+        # (the bundle for Google Play stays out: nobody can install it, docs/ANDROID.md)
+        id: apk
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: android-signed
+          path: android-signed
+      - name: The APK among the files, or why there is none
+        run: |
+          version="${TAG#v}"
+          if [ -f "android-signed/libre-panel-$version.apk" ]; then
+            mkdir -p artifacts
+            mv "android-signed/libre-panel-$version.apk" artifacts/
+          else
+            echo "::notice::no signed APK for Android from this run: the release has none"
+          fi
       - name: The files under the names the app's "Update to" looks for
         # (updates.py and rust/app's updates: -windows-x64-setup.exe, -windows-x64-portable.zip,
         # -x86_64.AppImage, -linux-x64.tar.gz; CI's AppImage says "rust" in its name)
@@ -208,6 +239,7 @@ jobs:
             artifacts/*.AppImage
             artifacts/*.tar.gz
             artifacts/*.whl
+            artifacts/*.apk
       - name: Publish the release with all files
         env:
           GH_TOKEN: ${{ github.token }}
@@ -247,7 +279,7 @@ jobs:
     # anyone signed in to GitHub may download a run's files, a release candidate's too.) After
     # the release, whether it ran or not.
     if: always()
-    needs: [test, app, github-release]
+    needs: [test, app, android, github-release]
     timeout-minutes: 5
     runs-on: ubuntu-latest
     permissions:

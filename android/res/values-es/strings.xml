@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connect_lead">Este dispositivo se convierte en un panel de tu PC. En el PC, abre Libre Panel, Ajustes, Panel, «Móvil o tableta como panel», y escribe la dirección y el código que muestra.</string>
+    <string name="address">Dirección</string>
+    <string name="code">Código</string>
+    <string name="connect">Conectar</string>
+    <string name="connecting">Conectando…</string>
+    <string name="demo">Demostración sin PC</string>
+    <string name="about">Acerca de esta aplicación</string>
+    <string name="wrong_address">No es una dirección de una red doméstica. El PC la muestra, por ejemplo 192.168.178.20:8766.</string>
+    <string name="unknown_name">Aquí no se conoce nada con ese nombre. Escribe la dirección con sus números, como la muestra el PC.</string>
+    <string name="away">El PC no responde. ¿Está encendido y en la misma red wifi que este dispositivo?</string>
+    <string name="unpaired">Este dispositivo ya no está vinculado. Crea un código nuevo en el PC.</string>
+    <string name="trying">El PC no responde. Reintentando…</string>
+    <string name="too_old">La parte de Android que muestra páginas web (Android System WebView) es aquí demasiado antigua para dibujar el panel. Actualízala.</string>
+    <string name="update">Actualizar</string>
+    <string name="menu_hint">«Atrás» abre el menú.</string>
+    <string name="menu_connect">Conectar con otro PC</string>
+    <string name="menu_end_demo">Terminar la demostración</string>
+    <string name="menu_saver">Como salvapantallas…</string>
+    <string name="menu_home">Como pantalla de inicio…</string>
+    <string name="menu_home_off">Ya no como pantalla de inicio</string>
+    <string name="menu_settings">Ajustes de este dispositivo</string>
+    <string name="saver_why">Android puede mostrar el panel por sí solo mientras este dispositivo se carga. En la página siguiente, elige Libre Panel como salvapantallas y cuándo debe aparecer.</string>
+    <string name="home_why">Para un dispositivo que solo va a ser un panel: lo muestra en cuanto arranca, en lugar de su pantalla de inicio. Elige Libre Panel en la página siguiente. Este menú lo deshace.</string>
+    <string name="go_on">Siguiente</string>
+    <string name="cancel">Cancelar</string>
+    <string name="close">Cerrar</string>
+    <string name="local_why">La aplicación llega a tu PC por tu red doméstica. Android te pregunta ahora si puede hacerlo.</string>
+    <string name="local_no">Android impide a la aplicación acceder a tu red doméstica. Permítelo en los ajustes de este dispositivo, en Permisos.</string>
+    <string name="local_settings">Abrir los ajustes</string>
+    <string name="about_text">Muestra las pantallas de Libre Panel como un panel de tu PC. Software libre (GPL-3.0-or-later), sin publicidad. No recopila nada y solo habla con tu PC.</string>
+    <string name="version">Versión %1$s</string>
+    <string name="website">Sitio web</string>
+    <string name="privacy">Privacidad</string>
+    <string name="licences">Licencias</string>
+    <string name="dream_unpaired">Abre la aplicación Libre Panel y conéctala con tu PC. El panel aparecerá aquí.</string>
+</resources>

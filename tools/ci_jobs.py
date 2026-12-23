@@ -51,6 +51,11 @@ RULES: dict[str, frozenset[str]] = {
     "site/live/": WEBSITE,
     "tests/test_pages.py": WEBSITE,
     "tests/test_site_live.py": WEBSITE,
+    # the app for Android has a workflow of its own (android.yml), which builds it and tries it
+    # in emulators; here only what runs on any Python (tests/test_android_app.py)
+    "android/": TESTS,
+    "tests/test_android_app.py": TESTS,
+    "tests/test_android_device.py": TESTS,
     # writing that tests/test_pages.py checks the links of and nothing builds from
     "docs/": TESTS,
     "CHANGELOG.md": TESTS,

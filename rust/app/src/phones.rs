@@ -20,12 +20,14 @@
 //! - **What goes out** is what the panel's loop tells the phone ([`crate::phone_line`]): one
 //!   answer that does not end, a message a line, and the files those messages name.
 //!
-//! The routes: `GET /` and `GET /phone/<file>`, the page's own files, and `POST /pair`
-//! (`{code, name}` to `{id, token, name}`) are for everybody; the others want the token in
-//! `X-Libre-Panel-Phone`. `GET /live?width=&height=&ratio=` is the answer that does not end,
-//! `GET /file/<sha256>` a file one of its messages named, `POST /screen` (`{width, height,
-//! ratio}`) and `POST /told` (`{fps, frame_ms, warnings}`, `video: false` where the page plays
-//! no stream) what the page says of itself, `GET /video` the PC's own pictures as a stream
+//! The routes: `GET /` and `GET /phone/<file>`, the page's own files, `POST /pair`
+//! (`{code, name}` to `{id, token, name}`) and `GET /here?phone=&ask=` (whether this is the PC
+//! that let a phone in, [`Shared::proof`]: the app for Android asks it before it shows anybody
+//! its token) are for everybody; the others want the token in `X-Libre-Panel-Phone`.
+//! `GET /live?width=&height=&ratio=` is the answer that does not end, `GET /file/<sha256>` a
+//! file one of its messages named, `POST /screen` (`{width, height, ratio}`) and `POST /told`
+//! (`{fps, frame_ms, warnings}`, `video: false` where the page plays no stream) what the page
+//! says of itself, `GET /video` the PC's own pictures as a stream
 //! ([`Video`]).
 
 use std::collections::HashMap;
@@ -1066,6 +1068,17 @@ impl Shared {
         found
     }
 
+    /// What proves to a phone that this is the PC that let it in, and not another one that has its
+    /// address by now: the SHA-256 of what is kept of its token, a colon and the 32 hex digits the
+    /// phone drew for this one question (`ask`). None where the phone is not known. It tells
+    /// nobody anything that would let them in.
+    fn proof(&self, id: &str, ask: &str) -> Option<String> {
+        let drawn = ask.len() == 32 && ask.bytes().all(|b| b.is_ascii_hexdigit());
+        let inner = self.lock();
+        let phone = inner.phones.iter().find(|one| drawn && one.id == id)?;
+        Some(sha256(format!("{}:{ask}", phone.token).as_bytes()))
+    }
+
     /// The phone is there: the number of its visit.
     fn came(&self, id: &str, screen: Screen) -> u64 {
         let mut inner = self.lock();
@@ -1867,9 +1880,20 @@ fn answered(
             Err((status, reason, why)) => Answer::refused(status, reason, &why),
         });
     }
-    let Some(phone) = shared.phone_of(request.header(HEADER)) else {
+    let stranger = || {
         let why = t("This phone is not paired, or was removed. Make a code on the PC.");
-        return Some(Answer::refused(403, "token", &why));
+        Some(Answer::refused(403, "token", &why))
+    };
+    if (method, path) == ("GET", "/here") {
+        let query = crate::http::parse_qs(&request.query);
+        let of = |key: &str| crate::http::first(&query, key);
+        return match shared.proof(of("phone"), of("ask")) {
+            Some(proof) => Some(Answer::json(200, &dict([("here", text(&proof))]))),
+            None => stranger(),
+        };
+    }
+    let Some(phone) = shared.phone_of(request.header(HEADER)) else {
+        return stranger();
     };
     seated.is(&phone);
     let line = || phone_line::line(&phone);
@@ -2930,6 +2954,36 @@ mod tests {
         });
         assert_eq!(here.state()["problem"], text(""));
         assert_eq!(here.ask("GET", "/", "", "").0, 200);
+    }
+
+    #[test]
+    fn a_phone_can_tell_its_pc_from_another() {
+        let here = plain("proof");
+        let (id, token) = here.paired();
+        let drawn = "00112233445566778899aabbccddeeff";
+        let ask = |phone: &str, drawn: &str| {
+            let (status, told) =
+                here.ask("GET", &format!("/here?phone={phone}&ask={drawn}"), "", "");
+            let told = lp_py::json::loads(&told).unwrap();
+            (status, told.as_dict().unwrap().clone())
+        };
+        let proof = sha256(format!("{}:{drawn}", sha256(token.as_bytes())).as_bytes());
+        assert_eq!(
+            ask(&id, drawn),
+            (200, Dict::from_iter([("here".into(), text(&proof))]))
+        );
+        // another question has another answer, and a phone that is not known none
+        assert_ne!(ask(&id, &drawn.replace('0', "1")).1["here"], text(&proof));
+        for (phone, drawn) in [
+            ("0123456789abcdef", drawn),
+            (id.as_str(), ""),
+            (&id, "00:11"),
+            ("", drawn),
+        ] {
+            let (status, told) = ask(phone, drawn);
+            assert_eq!((status, &told["reason"]), (403, &text("token")));
+            assert!(!told.contains_key("here"));
+        }
     }
 
     #[test]

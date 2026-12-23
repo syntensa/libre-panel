@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connect_lead">Это устройство станет панелью вашего ПК. На ПК откройте Libre Panel, «Настройки», «Панель», «Телефон или планшет как панель» и введите показанные адрес и код.</string>
+    <string name="address">Адрес</string>
+    <string name="code">Код</string>
+    <string name="connect">Подключить</string>
+    <string name="connecting">Подключение…</string>
+    <string name="demo">Демонстрация без ПК</string>
+    <string name="about">О приложении</string>
+    <string name="wrong_address">Это не адрес домашней сети. Его показывает ПК, например 192.168.178.20:8766.</string>
+    <string name="unknown_name">Под этим именем здесь ничего не найдено. Введите адрес цифрами, как его показывает ПК.</string>
+    <string name="away">ПК не отвечает. Он включён и в той же сети Wi-Fi, что и это устройство?</string>
+    <string name="unpaired">Это устройство больше не привязано. Создайте новый код на ПК.</string>
+    <string name="trying">ПК не отвечает. Новая попытка…</string>
+    <string name="too_old">Часть Android, которая показывает веб-страницы (Android System WebView), здесь слишком старая, чтобы рисовать панель. Обновите её.</string>
+    <string name="update">Обновить</string>
+    <string name="menu_hint">«Назад» открывает меню.</string>
+    <string name="menu_connect">Подключить к другому ПК</string>
+    <string name="menu_end_demo">Завершить демонстрацию</string>
+    <string name="menu_saver">Как заставка…</string>
+    <string name="menu_home">Как главный экран…</string>
+    <string name="menu_home_off">Больше не главный экран</string>
+    <string name="menu_settings">Настройки этого устройства</string>
+    <string name="saver_why">Android может сам показывать панель, пока устройство заряжается. На следующей странице выберите Libre Panel как заставку и когда ей появляться.</string>
+    <string name="home_why">Для устройства, которое будет только панелью: оно показывает её сразу после включения вместо главного экрана. Выберите Libre Panel на следующей странице. Это меню позволяет всё вернуть.</string>
+    <string name="go_on">Далее</string>
+    <string name="cancel">Отмена</string>
+    <string name="close">Закрыть</string>
+    <string name="local_why">Приложение обращается к вашему ПК в домашней сети. Сейчас Android спросит, можно ли ему это.</string>
+    <string name="local_no">Android не пускает приложение в вашу домашнюю сеть. Разрешите это в настройках устройства, в разделе «Разрешения».</string>
+    <string name="local_settings">Открыть настройки</string>
+    <string name="about_text">Показывает экраны Libre Panel как панель вашего ПК. Свободная программа (GPL-3.0-or-later) без рекламы. Ничего не собирает и связывается только с вашим ПК.</string>
+    <string name="version">Версия %1$s</string>
+    <string name="website">Сайт</string>
+    <string name="privacy">Конфиденциальность</string>
+    <string name="licences">Лицензии</string>
+    <string name="dream_unpaired">Откройте приложение Libre Panel и подключите его к ПК. Тогда панель появится здесь.</string>
+</resources>

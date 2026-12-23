@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connect_lead">この端末がPCのパネルになります。PCでLibre Panelの「設定」→「パネル」→「スマートフォンやタブレットをパネルに」を開き、表示されたアドレスとコードを入力してください。</string>
+    <string name="address">アドレス</string>
+    <string name="code">コード</string>
+    <string name="connect">接続</string>
+    <string name="connecting">接続中…</string>
+    <string name="demo">PCなしのデモ</string>
+    <string name="about">このアプリについて</string>
+    <string name="wrong_address">家庭内ネットワークのアドレスではありません。PCに表示されるもの（例: 192.168.178.20:8766）を入力してください。</string>
+    <string name="unknown_name">この名前では何も見つかりません。PCに表示される数字のアドレスを入力してください。</string>
+    <string name="away">PCが応答しません。PCの電源は入っていて、この端末と同じWi-Fiに接続していますか？</string>
+    <string name="unpaired">この端末のペアリングは解除されました。PCで新しいコードを作成してください。</string>
+    <string name="trying">PCが応答しません。再試行しています…</string>
+    <string name="too_old">ウェブページを表示するAndroidの部品（Android System WebView）が古く、パネルを描けません。更新してください。</string>
+    <string name="update">更新</string>
+    <string name="menu_hint">「戻る」でメニューが開きます。</string>
+    <string name="menu_connect">別のPCに接続</string>
+    <string name="menu_end_demo">デモを終了</string>
+    <string name="menu_saver">スクリーンセーバーとして使う…</string>
+    <string name="menu_home">ホーム画面として使う…</string>
+    <string name="menu_home_off">ホーム画面をやめる</string>
+    <string name="menu_settings">この端末の設定</string>
+    <string name="saver_why">この端末の充電中に、Androidがパネルを自動で表示できます。次の画面でスクリーンセーバーにLibre Panelを選び、表示するタイミングを決めてください。</string>
+    <string name="home_why">パネル専用にする端末向けです。起動するとホーム画面の代わりにパネルを表示します。次の画面でLibre Panelを選んでください。このメニューから元に戻せます。</string>
+    <string name="go_on">次へ</string>
+    <string name="cancel">キャンセル</string>
+    <string name="close">閉じる</string>
+    <string name="local_why">このアプリは家庭内ネットワークのPCに接続します。Androidが許可を求めます。</string>
+    <string name="local_no">Androidがアプリの家庭内ネットワークへの接続を止めています。この端末の設定の「権限」で許可してください。</string>
+    <string name="local_settings">設定を開く</string>
+    <string name="about_text">Libre Panelの画面をPCのパネルとして表示します。広告のない自由ソフトウェア（GPL-3.0-or-later）です。何も収集せず、あなたのPC以外とは通信しません。</string>
+    <string name="version">バージョン %1$s</string>
+    <string name="website">ウェブサイト</string>
+    <string name="privacy">プライバシー</string>
+    <string name="licences">ライセンス</string>
+    <string name="dream_unpaired">アプリLibre Panelを開いてPCに接続すると、ここにパネルが表示されます。</string>
+</resources>

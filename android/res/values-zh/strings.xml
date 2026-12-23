@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connect_lead">此设备将成为电脑的面板。在电脑上打开 Libre Panel →“设置”→“面板”→“手机或平板作为面板”，然后输入显示的地址和配对码。</string>
+    <string name="address">地址</string>
+    <string name="code">配对码</string>
+    <string name="connect">连接</string>
+    <string name="connecting">正在连接…</string>
+    <string name="demo">无需电脑的演示</string>
+    <string name="about">关于此应用</string>
+    <string name="wrong_address">这不是家庭网络中的地址。电脑上会显示该地址，例如 192.168.178.20:8766。</string>
+    <string name="unknown_name">此处找不到该名称。请按电脑上显示的数字地址输入。</string>
+    <string name="away">电脑没有响应。它是否已开机，并与此设备在同一 Wi-Fi 中？</string>
+    <string name="unpaired">此设备已不再配对。请在电脑上生成新配对码。</string>
+    <string name="trying">电脑没有响应。正在重试…</string>
+    <string name="too_old">Android 中用于显示网页的组件（Android System WebView）版本过旧，无法绘制面板。请更新它。</string>
+    <string name="update">更新</string>
+    <string name="menu_hint">按“返回”打开菜单。</string>
+    <string name="menu_connect">连接到另一台电脑</string>
+    <string name="menu_end_demo">结束演示</string>
+    <string name="menu_saver">用作屏保…</string>
+    <string name="menu_home">用作主屏幕…</string>
+    <string name="menu_home_off">不再用作主屏幕</string>
+    <string name="menu_settings">此设备的设置</string>
+    <string name="saver_why">此设备充电时，Android 可以自动显示面板。请在下一页将 Libre Panel 选为屏保，并选择何时启动。</string>
+    <string name="home_why">适用于只作面板的设备：启动后立即显示面板，取代主屏幕。请在下一页选择 Libre Panel。可在此菜单中恢复原状。</string>
+    <string name="go_on">下一步</string>
+    <string name="cancel">取消</string>
+    <string name="close">关闭</string>
+    <string name="local_why">此应用通过家庭网络连接您的电脑。Android 现在会询问是否允许。</string>
+    <string name="local_no">Android 阻止此应用访问家庭网络。请在此设备设置的“权限”中允许。</string>
+    <string name="local_settings">打开设置</string>
+    <string name="about_text">将 Libre Panel 的画面显示为电脑的面板。自由软件（GPL-3.0-or-later），无广告。不收集任何信息，只与您的电脑通信。</string>
+    <string name="version">版本 %1$s</string>
+    <string name="website">网站</string>
+    <string name="privacy">隐私</string>
+    <string name="licences">许可证</string>
+    <string name="dream_unpaired">打开 Libre Panel 应用并连接电脑，面板就会显示在这里。</string>
+</resources>

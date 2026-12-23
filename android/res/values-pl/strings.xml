@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connect_lead">To urządzenie stanie się panelem Twojego komputera. Na komputerze otwórz Libre Panel, Ustawienia, Panel, „Telefon lub tablet jako panel”, i wpisz podany adres i kod.</string>
+    <string name="address">Adres</string>
+    <string name="code">Kod</string>
+    <string name="connect">Połącz</string>
+    <string name="connecting">Łączenie…</string>
+    <string name="demo">Pokaz bez komputera</string>
+    <string name="about">O tej aplikacji</string>
+    <string name="wrong_address">To nie jest adres w sieci domowej. Pokazuje go komputer, na przykład 192.168.178.20:8766.</string>
+    <string name="unknown_name">Pod tą nazwą nic tu nie znaleziono. Wpisz adres w postaci liczb, tak jak pokazuje go komputer.</string>
+    <string name="away">Komputer nie odpowiada. Czy jest włączony i w tej samej sieci Wi-Fi co to urządzenie?</string>
+    <string name="unpaired">To urządzenie nie jest już sparowane. Utwórz nowy kod na komputerze.</string>
+    <string name="trying">Komputer nie odpowiada. Kolejna próba…</string>
+    <string name="too_old">Część Androida wyświetlająca strony (Android System WebView) jest tu zbyt stara, by rysować panel. Zaktualizuj ją.</string>
+    <string name="update">Zaktualizuj</string>
+    <string name="menu_hint">„Wstecz” otwiera menu.</string>
+    <string name="menu_connect">Połącz z innym komputerem</string>
+    <string name="menu_end_demo">Zakończ pokaz</string>
+    <string name="menu_saver">Jako wygaszacz ekranu…</string>
+    <string name="menu_home">Jako ekran główny…</string>
+    <string name="menu_home_off">Już nie jako ekran główny</string>
+    <string name="menu_settings">Ustawienia tego urządzenia</string>
+    <string name="saver_why">Android może sam pokazywać panel, gdy urządzenie się ładuje. Na następnej stronie wybierz Libre Panel jako wygaszacz ekranu i ustaw, kiedy ma się pojawiać.</string>
+    <string name="home_why">Dla urządzenia, które ma być tylko panelem: pokazuje go zaraz po uruchomieniu zamiast ekranu głównego. Na następnej stronie wybierz Libre Panel. To menu pozwala to cofnąć.</string>
+    <string name="go_on">Dalej</string>
+    <string name="cancel">Anuluj</string>
+    <string name="close">Zamknij</string>
+    <string name="local_why">Aplikacja łączy się z komputerem w Twojej sieci domowej. Android zapyta teraz, czy jej wolno.</string>
+    <string name="local_no">Android nie dopuszcza aplikacji do Twojej sieci domowej. Zezwól na to w ustawieniach urządzenia, w Uprawnieniach.</string>
+    <string name="local_settings">Otwórz ustawienia</string>
+    <string name="about_text">Pokazuje ekrany Libre Panel jako panel Twojego komputera. Wolne oprogramowanie (GPL-3.0-or-later), bez reklam. Niczego nie zbiera i łączy się tylko z Twoim komputerem.</string>
+    <string name="version">Wersja %1$s</string>
+    <string name="website">Strona internetowa</string>
+    <string name="privacy">Prywatność</string>
+    <string name="licences">Licencje</string>
+    <string name="dream_unpaired">Otwórz aplikację Libre Panel i połącz ją z komputerem. Panel pojawi się tutaj.</string>
+</resources>

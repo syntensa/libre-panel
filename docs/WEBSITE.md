@@ -179,6 +179,9 @@ beginning, and the clip stands in where it cannot run.
 ## Changing the page
 
 - Words: in both `site/index.html` and `site/de/index.html`.
+- `site/android-privacy.html` and `site/de/android-privacy.html` are pages of their own: the
+  privacy page of the app for Android, which the app and Google Play link to
+  ([ANDROID.md](ANDROID.md)). Whatever the app keeps or sends is said there, in both.
 - A picture or clip: one a recipe makes (`tools/readme_images.py`, `tools/readme_media.py`),
   named in both pages; `python tools/check_pages.py` says what is missing. The site takes
   from `docs/images` and `docs/media` only what its pages name (docs/RELEASING.md). A file

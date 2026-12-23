@@ -167,6 +167,12 @@ class Pc:
             return self.answer(handler, 404, b"{}")
         if path == "/" or path.startswith("/phone/"):
             return self.page(handler, path.removeprefix("/phone/").strip("/"))
+        if path == "/here" and self.token is not None:  # (whether it is the PC that knows it)
+            asked = {k: v[0] for k, v in parse_qs(url.query).items()}
+            if asked["phone"] == "1":
+                kept = hashlib.sha256(self.token.encode()).hexdigest()
+                proof = hashlib.sha256(f"{kept}:{asked['ask']}".encode()).hexdigest()
+                return self.answer(handler, 200, json.dumps({"here": proof}).encode())
         if self.token is None or handler.headers.get(HEADER) != self.token:
             return self.answer(handler, 403, b'{"reason": "token", "error": "no"}')
         if path == "/video":

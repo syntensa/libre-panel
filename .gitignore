@@ -32,3 +32,7 @@ rust/target/
 # the sensor service's .NET program, built with dotnet in sensorhost/ (never committed)
 sensorhost/bin/
 sensorhost/obj/
+
+# the app for Android and what its tests on a device keep (never committed)
+android/build/
+pictures/
