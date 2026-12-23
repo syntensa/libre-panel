@@ -17,14 +17,7 @@ from test_android_device import (  # noqa: F401
     shows,
 )  # fmt: skip
 
-MISSED = "const MISSED = 100;"
-VARIANTS = {
-    "as it is now": [],
-    "looks after 60": [(MISSED, "const MISSED = 60;")],
-    "looks after 160": [(MISSED, "const MISSED = 160;")],
-    "begins with 1-30": [("const LASTS = TICKS / 60;", "const LASTS = TICKS / 30;")],
-    "as it is now, again": [],
-}
+VARIANTS = {f"pass {n}": [] for n in range(1, 7)}
 
 SAMPLER = """(() => {
   globalThis.FILM = []; let before = "";

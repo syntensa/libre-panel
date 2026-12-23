@@ -18,6 +18,9 @@
 const PAUSES = [150, 500, 1500, 3000];
 /** A picture that came and is not on the screen after so long: this player holds it back. */
 const HELD_BACK = 700;
+/** The same for a film, whose player is helped along first (Pieces.missed), which on a slow
+ * device takes half a second. */
+const HELD_BACK_FILM = 2500;
 /** What is asked for: as it is best, then less, where this device's decoder fails at it. */
 const WISHES = [
   { fps: 60, most: 1920 },
@@ -282,8 +285,8 @@ function lay(element, place, size) {
 
 /** What both ways to show it have in common: its element, laid out anew as the screen turns. */
 class Shows {
-  constructor(place, drew, broke, element) {
-    Object.assign(this, { place, drew, broke, element, size: null, there: false, over: false, last: 0, late: 0 });
+  constructor(place, drew, broke, element, patience) {
+    Object.assign(this, { place, drew, broke, element, patience, size: null, there: false, over: false, last: 0, late: 0 });
     this.turned = new ResizeObserver(() => this.size && lay(element, place, this.size));
     this.turned.observe(place);
   }
@@ -292,7 +295,7 @@ class Shows {
    * no good for a screen (it would show the last letter typed with the next one). */
   came(picture) {
     this.newest = picture;
-    this.late ||= setTimeout(() => this.isLate(picture), HELD_BACK);
+    this.late ||= setTimeout(() => this.isLate(picture), this.patience);
   }
 
   isLate(picture) {
@@ -300,7 +303,7 @@ class Shows {
     if (this.over || this.last >= this.newest.number) return;
     if (this.last < picture.number && !document.hidden) return this.broke("it holds pictures back");
     const { newest } = this;
-    const wait = Math.max(newest.came + HELD_BACK - performance.now(), 50);
+    const wait = Math.max(newest.came + this.patience - performance.now(), 50);
     this.late = setTimeout(() => this.isLate(newest), wait);
   }
 
@@ -345,7 +348,7 @@ class Shows {
 /** Each picture through the browser's decoder onto a canvas, at once. */
 class Decoded extends Shows {
   constructor(place, drew, broke) {
-    super(place, drew, broke, document.createElement("canvas"));
+    super(place, drew, broke, document.createElement("canvas"), HELD_BACK);
     this.paint = this.element.getContext("2d", { alpha: false, desynchronized: true });
     this.under = new Map();
     this.evenly = new Evenly((frame, picture) => this.draw(frame, picture));
@@ -470,7 +473,7 @@ const MISSED = 100;
 class Pieces extends Shows {
   constructor(place, drew, broke) {
     const video = document.createElement("video");
-    super(place, drew, broke, video);
+    super(place, drew, broke, video, HELD_BACK_FILM);
     Object.assign(video, { muted: true, playsInline: true, disableRemotePlayback: true, autoplay: true });
     video.style.objectFit = "fill";
     this.waiting = [];
@@ -549,7 +552,7 @@ class Pieces extends Shows {
       this.waits = setTimeout(() => this.missed(), MISSED);
       return;
     }
-    this.lasts = Math.min(this.lasts * 2, LASTS_LONG);
+    this.lasts = Math.min(this.lasts * 3, LASTS_LONG);
     video.currentTime = time + 0.001;
   }
 
