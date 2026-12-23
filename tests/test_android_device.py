@@ -134,12 +134,13 @@ def decoder_kept_out():
 
 
 def light(window):
-    """How light the window of that name asks the screen to be; None: as the person set it."""
-    for each in re.split(r"(?=Window #\d+ )", shell("dumpsys window windows")):
-        if NAME in each.partition("\n")[0] and window in each.partition("\n")[0]:
-            found = re.search(r"sbrt=([\d.]+)", each)
-            return float(found[1]) if found else None
-    raise AssertionError(f"no window {window}")
+    """How light the windows of that name ask the screen to be (one of them does: Android 17 has
+    two of a screensaver); None: as the person set it."""
+    ours = [each for each in re.split(r"(?=Window #\d+ )", shell("dumpsys window windows"))
+            if NAME in each.partition("\n")[0] and window in each.partition("\n")[0]]  # fmt: skip
+    assert ours, f"no window {window}"
+    asked = [found for each in ours if (found := re.search(r"sbrt=([\d.]+)", each))]
+    return float(asked[0][1]) if asked else None
 
 
 def fills(pc, words=0):

@@ -310,7 +310,7 @@ def test_the_rust_code_is_checked_beside_the_builds_and_no_check_is_dropped():
         assert command not in build, command
     tests = step("The crates' own tests")
     assert "if: ${{ !cancelled() }}" in tests and "working-directory: rust\n" in tests
-    assert "run: cargo test --release\n" in tests and "cargo test" not in build
+    assert "run: cargo test --release --no-fail-fast\n" in tests and "cargo test" not in build
     web = step("The website's panel compiles for the browser (Linux)")
     assert "if: ${{ !cancelled() && runner.os == 'Linux' }}" in web
     assert "working-directory: rust/web" in web

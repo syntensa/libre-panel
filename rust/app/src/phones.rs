@@ -3023,6 +3023,7 @@ mod tests {
         comes("it is there", || {
             here.phones.shared.lock().met.contains_key(&id)
         });
+        assert_eq!(next_line(&mut live).unwrap(), NO_VIDEO);
         let config = here.text();
         let told = here
             .act(&format!("{{\"action\": \"pair\", \"id\": \"{id}\"}}"))
@@ -3061,7 +3062,6 @@ mod tests {
         assert_eq!(told["id"], text(&id));
         let new = told["token"].as_str().unwrap();
         assert_eq!(here.text(), config); // (its panel, its theme and its name stay)
-        assert_eq!(next_line(&mut live).unwrap(), NO_VIDEO);
         assert_eq!(next_line(&mut live), None);
         assert_eq!(here.ask("POST", "/told", &with_token(&old), "{}").0, 403);
         assert_eq!(here.ask("POST", "/told", &with_token(new), "{}").0, 200);
