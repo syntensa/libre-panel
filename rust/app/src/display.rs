@@ -19,9 +19,11 @@ use lp_devices::serial::{ports, SerialPort};
 use lp_devices::turzx::{Setup, Turzx, Video};
 use lp_pixels::Image;
 
+use crate::phone_panel::Phone;
+
 /// The drivers this build has; config.toml's `driver` names one, or one a plugin brings.
 /// (A plugin cannot take these names: plugins.rs BUILT_IN_PARTS.)
-pub const DRIVERS: [&str; 4] = ["auto", "virtual", "turzx", "hongtai"];
+pub const DRIVERS: [&str; 5] = ["auto", "virtual", "turzx", "hongtai", lp_config::BROWSER];
 /// While frames go into the PNG file, a panel is looked for this often.
 const PROBE_S: f64 = 5.0;
 
@@ -36,6 +38,8 @@ enum Panel {
         model: Option<&'static PanelModel>,
     },
     Turzx(Turzx),
+    /// a phone or tablet, whose browser is the panel (phone_panel.rs)
+    Phone(Box<Phone>),
     /// a serial panel or another maker's USB screen, and the frame it was sent last
     Other {
         driver: Box<dyn Driver>,
@@ -512,6 +516,13 @@ impl Display {
             "virtual" => file(),
             "turzx" => any_panel(device, settings, brightness)?,
             "hongtai" => hongtai(device)?,
+            lp_config::BROWSER => {
+                let line = crate::phone_line::line(&device.phone);
+                let quality = (device.jpeg_quality, device.jpeg != "4:2:0");
+                let phone = Phone::open(line, quality)
+                    .ok_or_else(|| crate::phone_panel::waits(&device.phone))?;
+                Panel::Phone(Box::new(phone))
+            }
             "auto" => match any_panel(device, settings, brightness) {
                 Ok(panel) => panel,
                 Err(why) if had_panel => return Err(why), // (as the panel said it)
@@ -597,7 +608,24 @@ impl Display {
             Panel::File { .. } => None,
             Panel::Hongtai { model, .. } => *model,
             Panel::Turzx(panel) => panel.model(),
+            Panel::Phone(phone) => Some(phone.model()),
             Panel::Other { driver, .. } => driver.model(),
+        }
+    }
+
+    /// The phone this panel is, where it is one.
+    pub fn phone(&mut self) -> Option<&mut Phone> {
+        match &mut self.panel {
+            Panel::Phone(phone) => Some(phone),
+            _ => None,
+        }
+    }
+
+    /// The size of a phone's frames as it is held now.
+    pub fn phone_size(&self) -> Option<(i64, i64)> {
+        match &self.panel {
+            Panel::Phone(phone) => Some(phone.size()),
+            _ => None,
         }
     }
 
@@ -678,6 +706,7 @@ impl Display {
                 None => format!("panel on {port}"),
             },
             Panel::Turzx(panel) => panel.describe(),
+            Panel::Phone(phone) => phone.model().label(),
             Panel::Other { driver, .. } => driver.describe(),
         }
     }
@@ -723,6 +752,7 @@ impl Display {
             Panel::Turzx(panel) => panel
                 .show_changed(frame, Some(now), changed)
                 .map_err(failed),
+            Panel::Phone(phone) => phone.show(frame).map_err(Failed::Frame),
             Panel::Other { driver, previous } => {
                 // app.py's loop: a streaming display every frame whole; a slow one the parts
                 // that changed, each on its own; the others the box around what changed
@@ -958,7 +988,7 @@ impl Display {
     pub fn picture(&self) -> String {
         match &self.panel {
             Panel::Other { driver, .. } => driver.picture(),
-            Panel::Hongtai { .. } => "JPEG".into(),
+            Panel::Hongtai { .. } | Panel::Phone(_) => "JPEG".into(),
             _ => "RGB565".into(),
         }
     }
@@ -970,6 +1000,7 @@ impl Display {
         match &self.panel {
             Panel::Hongtai { display, .. } => display.brightness_in_picture(),
             Panel::Other { driver, .. } => driver.brightness_in_picture(),
+            Panel::Phone(_) => true,
             Panel::File { .. } | Panel::Turzx(_) => false,
         }
     }
@@ -1002,6 +1033,10 @@ impl Display {
                 display.set_brightness(percent).map_err(|e| e.to_string())
             }
             Panel::Turzx(panel) => panel.set_brightness(percent).map_err(|e| e.to_string()),
+            Panel::Phone(phone) => {
+                phone.line.tell(|state| state.set_light(percent));
+                Ok(())
+            }
             Panel::Other { driver, .. } => driver.set_brightness(percent).map_err(|e| e.0),
         }
     }
@@ -1023,6 +1058,7 @@ impl Display {
             Panel::File { .. } => lp_devices::base::Counters::default(),
             Panel::Hongtai { display, .. } => display.counters(),
             Panel::Turzx(panel) => panel.counters(),
+            Panel::Phone(phone) => phone.counters(),
             Panel::Other { driver, .. } => driver.counters(),
         }
     }
@@ -1051,14 +1087,14 @@ impl Display {
             Panel::Turzx(panel) => notes.extend(panel.notes()),
             Panel::Hongtai { display, .. } => notes.extend(display.notes()),
             Panel::Other { driver, .. } => notes.extend(driver.notes()),
-            Panel::File { .. } => {}
+            Panel::File { .. } | Panel::Phone(_) => {}
         }
         notes
     }
 
     pub fn close(&mut self) {
         match &mut self.panel {
-            Panel::File { .. } => {}
+            Panel::File { .. } | Panel::Phone(_) => {}
             Panel::Hongtai { display, .. } => display.close(),
             Panel::Turzx(panel) => panel.close(),
             Panel::Other { driver, .. } => driver.close(),

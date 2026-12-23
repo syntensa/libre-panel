@@ -39,6 +39,12 @@ const KEEP_ASPECT: [&str; 3] = ["gauge", "image", "fan"];
 /// a version made for a shorter side is for such panels only
 pub const TINY_SIDE: i64 = 300;
 const ROUND_ON_RECT: f64 = 0.2;
+/// How far apart the shapes of a version and of the panel may be, as a factor.
+const SHAPE_MOST: f64 = 1.5;
+/// The same on a phone or tablet: the versions that stand on end are made for
+/// bars four times as high as wide, and no phone is that long. Drawn as they are they would
+/// fill the middle third of it.
+const SHAPE_MOST_PHONE: f64 = 3.5;
 /// Pairs past which Python's set or list of them would not fit a computer (MemoryError): a grid
 /// of more cells than that comes only of a size no panel has.
 const MOST_PAIRS: u64 = 1 << 26;
@@ -583,12 +589,20 @@ fn smaller(size: &Size) -> &BigInt {
 
 /// nearest_version: the version whose shape is nearest to `size`'s, within SHAPE_MOST.
 pub fn nearest_version(folder: &Path, size: (i64, i64)) -> Result<Option<String>> {
-    let shape_most = 1.5f64.ln();
+    nearest(folder, size, false)
+}
+
+/// The same for a `phone` too: of the versions that stand as it is held, the nearest one, from
+/// further off; none that is made for a round panel.
+fn nearest(folder: &Path, size: (i64, i64), phone: bool) -> Result<Option<String>> {
+    let shape_most = if phone { SHAPE_MOST_PHONE } else { SHAPE_MOST }.ln();
+    let stands = |made: &Size| made.0 != made.1 && (made.0 < made.1) == (size.0 < size.1);
     let tiny = size.0.min(size.1) < TINY_SIDE;
     let mut fits = Vec::new();
     for (name, made) in versions_of(folder)? {
         if (tiny || *smaller(&made) >= BigInt::from(TINY_SIDE))
             && shape_gap(size, &made)? <= shape_most
+            && (!phone || stands(&made))
         {
             fits.push((name, made));
         }
@@ -747,6 +761,21 @@ fn laid_out_data(file: &Path, width: i64, height: i64, model: &str, env: &Env) -
     adapt_theme(&data, model, orientation, "scale", &w, &h, env)
 }
 
+/// Whether frames of `size` for `model` are a phone's or tablet's; "custom" (a preview of what
+/// a panel shows, a copy made of it): where one that was here has frames of that size.
+fn for_a_phone(size: (i64, i64), model: &str) -> bool {
+    use lp_devices::phone;
+    phone::found(model).is_some() || (model == "custom" && phone::shows(size))
+}
+
+/// The largest size of the shape `made` in `size`, both sides even; None where it is `made`.
+fn within(size: (i64, i64), made: (i64, i64)) -> Option<(i64, i64)> {
+    let scale = (size.0 as f64 / made.0 as f64).min(size.1 as f64 / made.1 as f64);
+    let even = |side: i64| 2 * lp_py::round(side as f64 * scale / 2.0) as i64;
+    let size = (even(made.0), even(made.1));
+    (size != made && size.0 > 0 && size.1 > 0).then_some(size)
+}
+
 /// laid_out: `theme` for a panel whose frames are `size`: as it is where it is made for that
 /// size, else its version made for the nearest shape laid out on `size`.
 pub fn laid_out(
@@ -787,10 +816,17 @@ pub fn laid_out_anew(
     if own && versions_of(folder)?.len() < 2 {
         return Ok(None);
     }
-    let Some(name) = nearest_version(folder, size)? else {
-        return Ok(None);
+    let phone = for_a_phone(size, model);
+    let (made, size, model) = match nearest(folder, size, phone)? {
+        Some(name) => (py_parent(folder).join(&name), size, model),
+        // (one that lies on a phone that stands: as it is, as large as it gets there. Drawn at
+        // its own size and scaled its letters would be soft: a phone's screen is a fine one)
+        None if phone => match within(size, (theme.width, theme.height)) {
+            Some(size) => (folder.to_path_buf(), size, "custom"),
+            None => return Ok(None),
+        },
+        None => return Ok(None),
     };
-    let made = py_parent(folder).join(&name);
     let file = made.join(THEME_FILENAME);
     if std::fs::metadata(&file).is_err() {
         return Ok(None);

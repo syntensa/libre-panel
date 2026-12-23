@@ -1,7 +1,8 @@
 //! The theme a panel shows when config.toml names none (theme/defaults.py): Lumen on a bar (the
-//! 8.8" and 9.2", 1920x480) and on a round panel Lumen has a version for (480x480: Libre
-//! Default's corners would be cut off there), Libre Default on every other panel and where the
-//! panel is not known. The panel a config is for, and the theme of its normal page, go with
+//! 8.8" and 9.2", 1920x480), on a round panel Lumen has a version for (480x480: Libre
+//! Default's corners would be cut off there) and on a phone or tablet (Lumen fills it lying and
+//! standing; Libre Default is made for a panel that lies, and would be a band across the middle
+//! of one that stands), Libre Default on every other panel and where the panel is not known. The panel a config is for, and the theme of its normal page, go with
 //! the config (docs/RUST.md, R9).
 
 use lp_devices::models::PanelModel;
@@ -38,7 +39,8 @@ fn round_lumen(model: Option<&PanelModel>, places: &Places) -> bool {
 
 /// default_theme: the theme a config without a `theme` shows on `model`.
 pub fn default_theme(model: Option<&PanelModel>, places: &Places) -> &'static str {
-    if is_bar(model) || round_lumen(model, places) {
+    let phone = model.is_some_and(|model| model.protocol == lp_devices::phone::PROTOCOL);
+    if phone || is_bar(model) || round_lumen(model, places) {
         BAR_THEME
     } else {
         DEFAULT_THEME

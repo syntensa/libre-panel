@@ -152,10 +152,11 @@ jobs:
   site:
     # The website (site/, docs/WEBSITE.md) in a real browser: put together as tools/check_pages.py
     # puts it together for GitHub Pages, its live panel (the renderer as WebAssembly, made by
-    # tools/web_panel.py and kept in site/live) drawing the app's themes, and every picture,
-    # link and file its pages name; and its page that reads USB captures (site/capture), from
-    # which nothing may go anywhere. Nothing of it needs a build of Rust's: a change of the
-    # website has its verdict in minutes.
+    # tools/web_panel.py and kept in data/phone, its data in site/live) drawing the app's
+    # themes, and every picture, link and file its pages name; its page that reads USB captures
+    # (site/capture), from which nothing may go anywhere; and the live panel's program as a phone
+    # that is a panel runs it. Nothing of it needs a build of Rust's: a change of the website
+    # has its verdict in minutes.
     needs: changes
     if: ${{ !inputs.quick && needs.changes.outputs.site != 'false' }}
     timeout-minutes: 20
@@ -168,7 +169,9 @@ jobs:
       # (test_pages.py imports the package and the recipes of the pictures and clips)
       - run: pip install -e ".[dev]" playwright
       - run: python -m playwright install --with-deps chromium
-      - run: python -m pytest -q -rs --durations=10 tests/test_site_live.py tests/test_site_capture.py tests/test_pages.py
+      - run: >-
+          python -m pytest -q -rs --durations=10 tests/test_site_live.py tests/test_site_capture.py
+          tests/test_pages.py tests/test_phone_program.py
 
   engine:
     # Libre Panel's own engine (engine/, Rust; docs/ROADMAP.md): built against libx264 (Ubuntu's

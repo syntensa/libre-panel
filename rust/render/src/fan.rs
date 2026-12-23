@@ -554,8 +554,8 @@ pub fn pictures_dir(fonts_dir: &Path) -> PathBuf {
 /// each a 255th of a level (fan._plane).
 fn plane(dir: &Path, name: &str) -> Result<(usize, Vec<f32>, Vec<f32>)> {
     let path = dir.join(name);
-    let data =
-        std::fs::read(&path).map_err(|e| Failed(format!("[Errno 2] {e}: '{}'", path.display())))?;
+    let data = lp_py::shelf::read(&path)
+        .map_err(|e| Failed(format!("[Errno 2] {e}: '{}'", path.display())))?;
     let image = lp_decode::open(&data, Mode::RGBA).map_err(|e| Failed(e.to_string()))?;
     let (w, h) = image.size();
     if w != h || w == 0 || w > MOST_SIDE {
@@ -646,23 +646,26 @@ pub fn layers(dir: &Path, look: &'static Look, k: usize) -> Result<Arc<Layers>> 
         let angles = fan_looks::angles(look, POSITIONS);
         let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
         let share = angles.len().div_ceil(cores.clamp(1, 8));
-        let drawn = std::thread::scope(|scope| {
-            let workers: Vec<_> = angles
-                .chunks(share)
-                .map(|some| {
-                    scope.spawn(move || {
-                        some.iter()
-                            .map(|&angle| fan_looks::rotor(look, k, angle))
-                            .collect::<Vec<_>>()
-                    })
-                })
-                .collect();
-            workers
-                .into_iter()
-                .map(|worker| worker.join())
-                .collect::<std::result::Result<Vec<_>, _>>()
-        })
-        .map_err(|_| Failed(format!("the rotor of {} failed", look.name)))?;
+        let some_of = |some: &[f64]| {
+            some.iter()
+                .map(|&angle| fan_looks::rotor(look, k, angle))
+                .collect::<Vec<_>>()
+        };
+        let drawn = if cfg!(target_family = "wasm") {
+            vec![some_of(&angles)] // (a browser's program has no threads)
+        } else {
+            std::thread::scope(|scope| {
+                let workers: Vec<_> = angles
+                    .chunks(share)
+                    .map(|some| scope.spawn(move || some_of(some)))
+                    .collect();
+                workers
+                    .into_iter()
+                    .map(|worker| worker.join())
+                    .collect::<std::result::Result<Vec<_>, _>>()
+            })
+            .map_err(|_| Failed(format!("the rotor of {} failed", look.name)))?
+        };
         for position in drawn.into_iter().flatten() {
             planes.extend(position);
         }

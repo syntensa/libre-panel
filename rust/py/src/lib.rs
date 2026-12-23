@@ -17,6 +17,7 @@ pub mod num;
 pub mod random;
 pub mod re;
 pub mod regex;
+pub mod shelf;
 pub mod strftime;
 pub mod toml;
 pub mod value;

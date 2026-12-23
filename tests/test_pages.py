@@ -126,6 +126,8 @@ def fake_repository(root: Path, recipes: dict[str, set[str]], media: bool = True
     (root / "data" / "assets" / "libre-panel.png").write_bytes(b"x")
     # (what the live panel's data names to be fetched later, as it names them: the app's own)
     shutil.copytree(ROOT / "data" / "assets" / "earth", root / "data" / "assets" / "earth")
+    # (and its program, the one the app gives a phone, with the licences of what is in it)
+    shutil.copytree(ROOT / "data" / "phone", root / "data" / "phone")
 
 
 def test_the_website_is_put_together_with_every_file_it_names(pages, recipes, tmp_path):
@@ -226,6 +228,7 @@ def test_a_website_that_misses_a_file_or_loads_from_elsewhere_is_told(pages, tmp
 # -- the live panel ----------------------------------------------------------------------------
 
 LIVE = ROOT / "site" / "live"
+PHONE = ROOT / "data" / "phone"  # (its program, which a phone that is a panel runs too)
 
 
 def offered(page: str) -> dict:
@@ -441,7 +444,7 @@ def test_the_live_panels_program_comes_with_the_licences_of_what_is_built_into_i
     licences are beside it, as the app's downloads carry them, and the notice the page's foot
     links to says so in the words those licences ask for."""
     licences = {
-        file.name: file.read_text(encoding="utf-8") for file in (LIVE / "licenses").iterdir()
+        file.name: file.read_text(encoding="utf-8") for file in (PHONE / "licenses").iterdir()
     }
     assert sorted(licences) == [
         "FTL-freetype.txt", "LICENSE-freetype.txt", "LICENSE-libjpeg-turbo.md",
@@ -452,7 +455,7 @@ def test_the_live_panels_program_comes_with_the_licences_of_what_is_built_into_i
     notice = " ".join((ROOT / "NOTICE.md").read_text(encoding="utf-8").split())
     assert "based in part on the work of the Independent JPEG Group" in notice
     assert "The FreeType Project (www.freetype.org)" in notice
-    assert "site/live/licenses" in notice
+    assert "data/phone/licenses" in notice
     for page in pages_of():
         assert "blob/main/NOTICE.md" in page
 
@@ -670,7 +673,7 @@ def pages_of() -> list[str]:
 def test_the_numbers_the_pages_state_are_those_of_the_files():
     listed = json.loads((LIVE / "panels.json").read_text(encoding="utf-8"))
     models, makers = len(listed), len({model["vendor"] for model in listed})
-    program = (LIVE / "panel.wasm.gz").stat().st_size
+    program = (PHONE / "panel.wasm.gz").stat().st_size
     both = program + (LIVE / "panel.pack.gz").stat().st_size
     english, german = pages_of()
     assert f"<b>{models}</b><span>panel models from {makers} makers</span>" in english

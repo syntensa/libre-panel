@@ -528,6 +528,18 @@ impl Zone {
         Zone::from_posix("UTC0").expect("UTC0")
     }
 
+    /// A zone of one offset from UTC (seconds east of it), ever.
+    pub fn fixed(offset: i64) -> Zone {
+        Zone {
+            transitions: Vec::new(),
+            after: Vec::new(),
+            types: vec![Type { offset, dst: false }],
+            rule: None,
+            glibc: true,
+            system: false,
+        }
+    }
+
     /// The computer's zone as the C runtime has it (on Windows: the UCRT's localtime_s, as
     /// Python's _PyTime_localtime asks it), each moment asked of it.
     pub fn system() -> Zone {
@@ -755,6 +767,9 @@ pub fn named(key: &str) -> Option<Zone> {
         if key.is_empty() || !crate::zoneinfo::valid_key(key) {
             return None;
         }
+        if let Some(bytes) = crate::zoneinfo::told_of(key) {
+            return Zone::from_tzif(&bytes);
+        }
         let path =
             crate::zoneinfo::find_tzfile(key).or_else(|| crate::zoneinfo::tzdata_file(key))?;
         Zone::from_tzif(&std::fs::read(path).ok()?)
@@ -763,10 +778,33 @@ pub fn named(key: &str) -> Option<Zone> {
     zone
 }
 
+/// The zone this process is told is the computer's: a phone's program draws in the time zone
+/// of the computer it is a panel of, not in the phone's own.
+static TOLD: std::sync::atomic::AtomicPtr<Zone> =
+    std::sync::atomic::AtomicPtr::new(std::ptr::null_mut());
+
+/// The computer's zone is one of `offset` from now on (seconds east of UTC): what the computer
+/// says its clock has now. (Each offset's zone stays: there are two a year.)
+pub fn tell_local(offset: i64) {
+    use std::sync::atomic::Ordering;
+    let known = local().is_some_and(|zone| {
+        !TOLD.load(Ordering::Acquire).is_null() && zone.offset(0) == Some(offset)
+    });
+    if !known {
+        let zone = Box::leak(Box::new(Zone::fixed(offset)));
+        TOLD.store(zone, Ordering::Release);
+    }
+}
+
 /// The computer's zone, as the C library finds it (once): on Windows the C runtime's own (it
 /// reads TZ itself); None where Rust does not know it.
 pub fn local() -> Option<&'static Zone> {
     static ZONE: OnceLock<Option<Zone>> = OnceLock::new();
+    let told = TOLD.load(std::sync::atomic::Ordering::Acquire);
+    if !told.is_null() {
+        // SAFETY: a zone tell_local leaked: it stays
+        return Some(unsafe { &*told });
+    }
     ZONE.get_or_init(|| {
         if cfg!(windows) {
             return Some(Zone::system());

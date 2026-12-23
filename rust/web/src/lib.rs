@@ -1,4 +1,5 @@
-//! lp-web: Libre Panel's renderer for the website's live panel (site/live, docs/WEBSITE.md).
+//! lp-web: Libre Panel's renderer for the website's live panel (site/live, docs/WEBSITE.md)
+//! and, with what it draws told over the home network, for a phone that is a panel (live.rs).
 //!
 //! The crates that draw a panel's frames (lp-theme, lp-render and what they stand on), as
 //! they are, built for a browser: WebAssembly on WASI, whose files the page keeps in memory
@@ -9,6 +10,8 @@
 //! load the visitor sets.
 //!
 //! One panel a program: the page runs it in a worker of its own.
+
+mod live;
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -559,6 +562,11 @@ pub extern "C" fn lp_level() -> f64 {
 /// frames and tells the page, and the tests hold every theme the page offers to it.
 #[no_mangle]
 pub extern "C" fn lp_warnings() -> i32 {
+    if live::on() {
+        let warnings = live::warnings();
+        let listed: Vec<String> = warnings.iter().map(|warning| quoted(warning)).collect();
+        return answered(Ok(format!("[{}]", listed.join(", "))));
+    }
     answered(on_stage(|stage| {
         let warnings = stage
             .shown
@@ -572,6 +580,9 @@ pub extern "C" fn lp_warnings() -> i32 {
 
 #[no_mangle]
 pub extern "C" fn lp_width() -> usize {
+    if live::on() {
+        return live::size().0;
+    }
     on_stage(|stage| {
         Ok(stage
             .shown
@@ -583,6 +594,9 @@ pub extern "C" fn lp_width() -> usize {
 
 #[no_mangle]
 pub extern "C" fn lp_height() -> usize {
+    if live::on() {
+        return live::size().1;
+    }
     on_stage(|stage| {
         Ok(stage
             .shown
@@ -660,14 +674,94 @@ fn frame(stage: &mut Stage, now: f64, local_ms: f64) -> Result<*const u8, String
 }
 
 /// The frame at `now` (seconds of a clock that only goes on), the time on it `local_ms` (see
-/// [`moment`]): its pixels as RGBA, lp_width by lp_height; null where it fails (lp_said: why).
+/// [`moment`]; a phone shows the computer's time instead): its pixels as RGBA, lp_width by
+/// lp_height; null where it fails (lp_said: why) or, on a phone, where there is nothing to
+/// show yet (lp_said: nothing).
 #[no_mangle]
 pub extern "C" fn lp_frame(now: f64, local_ms: f64) -> *const u8 {
-    match on_stage(|stage| frame(stage, now, local_ms)) {
+    let drawn = match live::on() {
+        true => live::frame(now),
+        false => on_stage(|stage| frame(stage, now, local_ms)),
+    };
+    match drawn {
+        // (nothing to show yet: nothing said)
+        Ok(pixels) if pixels.is_null() => {
+            say(String::new());
+            pixels
+        }
         Ok(pixels) => pixels,
         Err(why) => {
             say(why);
             std::ptr::null()
         }
     }
+}
+
+// -- a phone that is a panel (live.rs) -------------------------------------------------------
+
+/// The program started for a phone, which is told what to draw: `{"language"}` (the words
+/// come with the first look).
+///
+/// # Safety
+/// `ptr` and `len` name a text in a block of lp_alloc.
+#[no_mangle]
+pub unsafe extern "C" fn lp_live_start(ptr: *const u8, len: usize) -> i32 {
+    answered(given(ptr, len).and_then(|_| live::start()))
+}
+
+/// One message of the app's, come at `now` (seconds of the clock lp_frame is asked with).
+/// lp_said: a JSON list of the names of the files it takes before all that was told holds;
+/// until then the panel goes on as it was.
+///
+/// # Safety
+/// `ptr` and `len` name a text in a block of lp_alloc.
+#[no_mangle]
+pub unsafe extern "C" fn lp_live(ptr: *const u8, len: usize, now: f64) -> i32 {
+    let line = String::from_utf8_lossy(std::slice::from_raw_parts(ptr, len));
+    answered(live::message(&line, now))
+}
+
+/// The bytes of a file that was asked for (copied), by its name. lp_said: the names of those
+/// still missing, as after a message.
+///
+/// # Safety
+/// Both pointers with their lengths name blocks of lp_alloc.
+#[no_mangle]
+pub unsafe extern "C" fn lp_file(
+    name: *const u8,
+    name_len: usize,
+    ptr: *const u8,
+    len: usize,
+) -> i32 {
+    let name = String::from_utf8_lossy(std::slice::from_raw_parts(name, name_len));
+    answered(live::file(&name, std::slice::from_raw_parts(ptr, len)))
+}
+
+/// The seconds until the next frame is worth drawing: 0 while something moves or something
+/// new was told.
+#[no_mangle]
+pub extern "C" fn lp_due() -> f64 {
+    live::due()
+}
+
+/// Whether the frame drawn last is another picture than the one before it (1), or the same
+/// (0): the page need not put it on its canvas again.
+#[no_mangle]
+pub extern "C" fn lp_changed() -> i32 {
+    i32::from(live::changed())
+}
+
+/// What the last lp_frame drew, where a video may be on show (the message `video`): 0, all
+/// there is to see; 1, what lies over the video (its alpha counts); 2, nothing does (the frame
+/// is clear all over).
+#[no_mangle]
+pub extern "C" fn lp_over() -> i32 {
+    live::over()
+}
+
+/// The frames a second the page draws, where it is another number than the look was told: the
+/// turning fans go by it.
+#[no_mangle]
+pub extern "C" fn lp_fps(fps: f64) {
+    live::set_fps(fps);
 }

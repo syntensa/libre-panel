@@ -505,7 +505,7 @@ impl<'a> Doctor<'a> {
             &format!("Rust build, engine {engine}"),
         );
         self.sensors_step();
-        if !self.find_and_open() && !self.find_serial() {
+        if self.phone_step() || (!self.find_and_open() && !self.find_serial()) {
             return Ok(self.report.clone());
         }
         let checked = self.checks();
@@ -533,6 +533,44 @@ impl<'a> Doctor<'a> {
             let detail = crate::logs::without_folders(&detail, Some(&home.to_string_lossy()));
             self.step("temperature and power readings", result, &detail);
         }
+    }
+
+    /// Where the panel of config.toml is a phone: how it is doing, as far as it is known here.
+    /// Nothing is opened, and no other panel is looked for. (Another program than the app, the
+    /// doctor in a terminal, has no line to it.)
+    fn phone_step(&mut self) -> bool {
+        let Some(device) = self
+            .options
+            .device
+            .as_ref()
+            .filter(|device| device.is_phone())
+        else {
+            return false;
+        };
+        let line = (!device.phone.is_empty()).then(|| crate::phone_line::line(&device.phone));
+        let there = line.as_ref().and_then(|line| line.here());
+        let model = there.and_then(|screen| {
+            lp_devices::phone::model_of(screen.width, screen.height, screen.ratio)
+        });
+        let (result, detail) = match (model, line) {
+            (Some((model, _)), Some(line)) => {
+                let says = line.says();
+                let mut detail = format!(
+                    "{}; it draws {:.0} frames a second, {:.1} ms each",
+                    model.label(),
+                    says.fps,
+                    says.frame_ms
+                );
+                for warning in says.warnings.iter().take(5) {
+                    detail += &format!("; it says: {warning}");
+                }
+                self.report.model = Some(model);
+                ("ok", detail)
+            }
+            _ => ("info", crate::phone_panel::waits(&device.phone)),
+        };
+        self.step("the panel is a phone or tablet", result, &detail);
+        true
     }
 
     fn find_and_open(&mut self) -> bool {

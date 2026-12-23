@@ -914,7 +914,12 @@ impl BackgroundApp {
     /// upside_down: whether the panel's picture is turned round (rotate 180, or 270: half a
     /// turn on a quarter); None where config.toml cannot be read.
     pub fn upside_down(&self) -> Option<bool> {
-        self.config().ok().map(|config| config.device.rotate >= 180)
+        // (nor for a phone, which is turned in the hand)
+        let config = self
+            .config()
+            .ok()
+            .filter(|config| !config.device.is_phone());
+        config.map(|config| config.device.rotate >= 180)
     }
 
     /// act: one control action from the app; the new snapshot.

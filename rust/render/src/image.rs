@@ -483,6 +483,9 @@ impl Renderer {
     /// half minute.
     pub(crate) fn slides(&mut self, w: &Dict) -> Found<Vec<String>> {
         let id = widget::text(w, "id").to_string();
+        if let Some(given) = self.slides_given.get(&id) {
+            return Ok(given.clone());
+        }
         if let Some((at, found)) = self.slide_lists.get(&id) {
             if at.elapsed() < SLIDES_KEPT {
                 return Ok(found.clone());
@@ -569,6 +572,44 @@ impl Renderer {
             .collect()
     }
 
+    /// Whether a widget of the theme shows a video: its pictures come from ffmpeg, which runs
+    /// where the frame is drawn.
+    pub fn shows_video(&mut self) -> bool {
+        let slides = self.image_slides();
+        let mut names = slides
+            .iter()
+            .filter_map(|(_, found)| found.as_ref().ok())
+            .flatten();
+        names.any(|name| is_video(name))
+    }
+
+    /// The slideshows' pictures that may move, by name, and whether they do (as far as a
+    /// frame looks: each show's up to the first that does), for who has the pictures one by
+    /// one and could not look into all of them ([`know_moves`](Renderer::know_moves)).
+    pub fn pictures_that_move(&mut self) -> Vec<(String, bool)> {
+        let mut found = Vec::new();
+        for (_, pictures) in self.image_slides() {
+            let pictures = pictures.unwrap_or_default();
+            for rel in pictures.iter().filter(|_| pictures.len() > 1) {
+                let moves = self.moves(rel).unwrap_or(false);
+                if ends_with_any(rel, &MOVING_SUFFIXES) {
+                    found.push((rel.clone(), moves));
+                }
+                if moves {
+                    break;
+                }
+            }
+        }
+        found
+    }
+
+    /// Whether each of these pictures moves, as [`pictures_that_move`] told it elsewhere.
+    ///
+    /// [`pictures_that_move`]: Renderer::pictures_that_move
+    pub fn know_moves(&mut self, told: impl IntoIterator<Item = (String, bool)>) {
+        self.moves.extend(told);
+    }
+
     /// _moving: whether a slideshow's picture moves (a video, a picture of more than one
     /// frame: Image.open's n_frames), kept; one that is not there, outside the theme, one
     /// Pillow fails at with an OSError or a ValueError, or of a kind the decoder does not read
@@ -583,7 +624,7 @@ impl Renderer {
             let root = self.theme.root.clone().filter(|_| !rel.contains('\0'));
             let data = root
                 .and_then(|root| lp_theme::model::resolve_asset(&root, &Value::from(rel)).ok())
-                .and_then(|path| std::fs::read(path).ok());
+                .and_then(|path| lp_py::shelf::read(path).ok());
             if let Some(data) = data {
                 found = match lp_decode::n_frames(&data) {
                     Ok(count) => count > 1,
@@ -795,7 +836,7 @@ impl Renderer {
         let data = (!rel.contains('\0'))
             .then_some(&root)
             .and_then(|root| lp_theme::model::resolve_asset(root, &Value::from(rel)).ok())
-            .and_then(|path| std::fs::read(path).ok());
+            .and_then(|path| lp_py::shelf::read(path).ok());
         let found = match data.map(|data| read_animation(&data, &finish)) {
             Some(Read::Frames(animation)) => Some(Rc::new(animation)),
             Some(Read::Failed(e)) => return Err(Drawn::Failed(e)),

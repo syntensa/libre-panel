@@ -460,6 +460,40 @@ impl Slot {
         Ok(slot)
     }
 
+    /// The readings and pictures its rules and its frame's colour go by, each told to `add`
+    /// ([`Renderer::drawn_of`](crate::renderer::Renderer::drawn_of)).
+    pub(crate) fn reads(&self, add: &mut dyn FnMut(&str)) {
+        for rule in &self.rules {
+            for need in crate::snapshot::needs_of(rule) {
+                add(crate::snapshot::need_key(need));
+            }
+        }
+        for kind in self.kinds.iter().map(String::as_str) {
+            let keys: &[&str] = if PLAYBACK.contains(&kind) {
+                &[
+                    "media.title",
+                    "media.artist",
+                    "media.playing",
+                    "media.cover",
+                ]
+            } else if WEATHER.contains(&kind) {
+                &[
+                    "weather.temperature",
+                    "weather.code",
+                    "weather.day",
+                    "weather.is_day",
+                ]
+            } else if kind == "ai" {
+                &["ai.claude.busy", "ai.codex.busy"]
+            } else if kind == "download" {
+                &["downloads"]
+            } else {
+                &[]
+            };
+            keys.iter().for_each(|key| add(key));
+        }
+    }
+
     /// The style as the theme has it, over the defaults.
     fn style(theme: &lp_theme::Theme) -> Dict {
         let mut style = lp_theme::model::style_defaults();

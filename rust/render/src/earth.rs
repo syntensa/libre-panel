@@ -217,7 +217,7 @@ struct Map {
 
 fn read(dir: &Path, name: &str, mode: Mode, width: usize) -> Result<Map> {
     let failed = |e: String| Failed(e);
-    let data = std::fs::read(dir.join(name)).map_err(|e| Failed(e.to_string()))?;
+    let data = lp_py::shelf::read(dir.join(name)).map_err(|e| Failed(e.to_string()))?;
     let kind = if mode == Mode::L { Kind::L } else { Kind::RGB };
     let picture = lp_decode::decode_draft(&data, Some((Some(kind), (width, width / 2))))
         .map_err(|e| failed(e.msg))?;

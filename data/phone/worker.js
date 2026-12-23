@@ -21,6 +21,8 @@ let timer = 0;
 /** a frame is with the page: the next one waits for it, so that none queues up */
 let drawing = false;
 let last = -Infinity;
+/** what the page shows is to a video under it (Program's `over`; null: it has no frame yet) */
+let shown = null;
 /** the buffer of the last frame, back from the page */
 let spare = null;
 
@@ -30,6 +32,12 @@ let rate = 2;
 let costs = [];
 let settled = false;
 let roomSince = 0;
+
+/** The rate from now on, which the program is told as well: what glides goes by it. */
+function pace(next) {
+  rate = next;
+  if (program) program.fps(RATES[rate]);
+}
 
 const middle = (numbers) => [...numbers].sort((a, b) => a - b)[numbers.length >> 1] || 0;
 
@@ -42,19 +50,19 @@ function measured(ms, now) {
   const cost = middle(costs);
   if (!settled) {
     // (the first time: at once to what fits)
-    rate = RATES.findIndex((each) => cost * each <= ROOM);
-    if (rate < 0) rate = RATES.length - 1;
+    const fits = RATES.findIndex((each) => cost * each <= ROOM);
+    pace(fits < 0 ? RATES.length - 1 : fits);
     settled = true;
     roomSince = now;
     return;
   }
   while (rate < RATES.length - 1 && cost * RATES[rate] > MOST) {
-    rate += 1;
+    pace(rate + 1);
     roomSince = now;
   }
   if (!rate || cost * RATES[rate - 1] > ROOM) roomSince = now;
   else if (now - roomSince > CALM) {
-    rate -= 1;
+    pace(rate - 1);
     roomSince = now;
   }
 }
@@ -78,6 +86,10 @@ function step() {
     const frame = program.frame(now / 1000, local);
     if (!frame) return; // (nothing to show yet: the next message asks again)
     last = now;
+    // (the very picture the page has: not copied and put there once more)
+    const over = program.over();
+    if (over === shown && !program.changed()) return plan();
+    shown = over;
     const { width, height, pixels } = frame;
     if (!spare || spare.byteLength !== pixels.length) spare = new ArrayBuffer(pixels.length);
     new Uint8Array(spare).set(pixels);
@@ -90,7 +102,7 @@ function step() {
 }
 
 function failed(error) {
-  program = early = null;
+  program = early = shown = null;
   clearTimeout(timer);
   postMessage({ failed: String((error && error.message) || error) });
 }
@@ -103,7 +115,8 @@ function take(data) {
     if (needs.length) postMessage({ needs });
     plan();
   } else if (data.file) {
-    program.file(data.file, new Uint8Array(data.bytes));
+    const needs = program.file(data.file, new Uint8Array(data.bytes));
+    if (needs.length) postMessage({ needs });
     plan();
   }
 }
@@ -113,6 +126,7 @@ onmessage = async ({ data }) => {
     if (data.start) {
       const opened = await openProgram(data.start);
       program = opened;
+      pace(rate);
       const first = early;
       early = null;
       first.forEach(take);

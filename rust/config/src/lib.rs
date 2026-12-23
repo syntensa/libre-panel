@@ -103,6 +103,10 @@ pub const ENGINE_ENCODERS: [&str; 3] = ["auto", "x264", "card"];
 pub const PIXELS: [&str; 3] = ["auto", "rgb", "card"];
 /// The sources of the configs Libre Panel once wrote: read as "the defaults", which have grown.
 const OLD_DEFAULT_PROVIDERS: [&str; 1] = ["psutil"];
+/// The driver of a phone or tablet that is a panel, and the most characters
+/// of its id.
+pub const BROWSER: &str = lp_devices::phone::PROTOCOL;
+pub const PHONE_ID: usize = 64;
 const EARLIER_LINUX_PROVIDERS: [&str; 3] = ["load", "audio", "psutil"];
 
 /// What reading a config raises in Python: the exception's class (ConfigError for what is
@@ -220,6 +224,9 @@ pub struct DeviceConfig {
     pub away_brightness: i64,
     pub output: String,
     pub port: String,
+    /// With the driver "browser": which phone this panel is, by the id it was given when it
+    /// was paired.
+    pub phone: String,
     /// Where the panel stands beside the others: x and y in millimetres.
     pub at: Option<(i64, i64)>,
     pub video: VideoConfig,
@@ -250,6 +257,7 @@ impl Default for DeviceConfig {
             away_brightness: 0,
             output: "libre-panel-frame.png".into(),
             port: String::new(),
+            phone: String::new(),
             at: None,
             video: VideoConfig::default(),
             beside: Vec::new(),
@@ -266,6 +274,11 @@ impl Default for DeviceConfig {
 /// other way's size, each theme in its version for that way) and turned into the panel's way
 /// as it goes.
 impl DeviceConfig {
+    /// Whether this panel is a phone or tablet: its browser shows the frames.
+    pub fn is_phone(&self) -> bool {
+        self.driver == BROWSER
+    }
+
     /// Whether the picture stands across the way the panel is mounted: a quarter turn on a
     /// panel that is not square.
     pub fn across(&self, model: Option<&lp_devices::models::PanelModel>) -> bool {
@@ -902,6 +915,12 @@ fn table_of<'a>(data: &'a Table, key: &str, empty: &'a Table) -> Result<&'a Tabl
     data.get(key).map_or(Ok(empty), |v| dict_of(v, key))
 }
 
+/// Whether `id` can be a paired phone's: letters, digits, - and _.
+pub fn is_phone_id(id: &str) -> bool {
+    let known = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    (1..=PHONE_ID).contains(&id.len()) && id.chars().all(known)
+}
+
 /// `" ".join(text.split())`: the words of a text, a space between them.
 fn words(text: &str) -> String {
     text.split(lp_py::isspace)
@@ -1274,6 +1293,18 @@ fn parse_device(dev: &Table, at: &str, driver: &str, output: &str) -> Result<Dev
         )));
     }
     device.driver = text(dev, "driver", driver, &format!("{at}.driver"))?;
+    let phone = text(dev, "phone", "", &format!("{at}.phone"))?;
+    device.phone = lp_py::strip(&phone).to_string();
+    if !(device.phone.is_empty() || is_phone_id(&device.phone)) {
+        return Err(config_error(format!(
+            "{at}.phone: the id a phone was given when it was paired (letters, digits, - and _)"
+        )));
+    }
+    if device.is_phone() {
+        // (a phone has its own light, which nothing here reaches: at less than 100 its
+        // pictures are darkened, and that is for the night)
+        device.brightness = 100;
+    }
     device.brightness = whole(
         dev,
         "brightness",
@@ -1489,7 +1520,9 @@ fn panels(value: Option<&Toml>) -> Result<Vec<PanelConfig>> {
         let on = |key: &str, default: bool| flag(table, key, default, &format!("{at}.{key}"));
         let theme = stripped("theme", "")?;
         let shown = on("on", true)?;
-        let follow_brightness = on("follow_brightness", true)?;
+        // (a phone is as bright as it is set in the hand, unless it is asked for)
+        let phone = text(table, "driver", "", &format!("{at}.driver"))? == BROWSER;
+        let follow_brightness = on("follow_brightness", !phone)?;
         let game_theme = stripped("game_theme", "")?;
         let media_theme = stripped("media_theme", "")?;
         let alarm_theme = stripped("alarm_theme", ALARM_THEME)?;
@@ -1526,6 +1559,26 @@ fn panels(value: Option<&Toml>) -> Result<Vec<PanelConfig>> {
         });
     }
     Ok(found)
+}
+
+/// No phone is two panels: one of them would never get to it.
+fn one_panel_a_phone(cfg: &Config) -> Result<()> {
+    let first = (std::iter::once(&cfg.device)).filter(|device| device.is_phone());
+    let mut taken: Vec<&str> = first.map(|device| device.phone.as_str()).collect();
+    for (n, panel) in cfg.panels.iter().enumerate() {
+        let device = &panel.device;
+        if !device.is_phone() || device.phone.is_empty() {
+            continue;
+        }
+        if taken.contains(&device.phone.as_str()) {
+            return Err(config_error(format!(
+                "panels[{n}].phone: {} is another panel already",
+                lp_py::repr(&device.phone)
+            )));
+        }
+        taken.push(&device.phone);
+    }
+    Ok(())
 }
 
 /// _scenes: `[[scenes]]`.
@@ -1854,6 +1907,7 @@ pub fn parse_config(data: &Table, path: Option<&Path>, platform: &str) -> Result
     cfg.phones.port = u16::try_from(port).unwrap_or(PHONES_PORT);
 
     cfg.panels = panels(data.get("panels"))?;
+    one_panel_a_phone(&cfg)?;
     cfg.device.beside = cfg
         .panels
         .iter()
@@ -1997,5 +2051,51 @@ mod tests {
             why("[modes.game.themes]\n'Elden Ring' = 5"),
             "modes.game.themes.Elden Ring: expected a text, got a whole number"
         );
+    }
+
+    #[test]
+    fn a_phone_is_a_panel_by_its_driver_and_its_id() {
+        let config = read(
+            "[device]\ndriver = 'browser'\nphone = ' k3x9-Ab_ '\n[[panels]]\nmodel = \
+             'turing-3.5'\n[[panels]]\ndriver = 'browser'\nphone = 'other'\n",
+        )
+        .unwrap();
+        assert!(config.device.is_phone() && config.device.phone == "k3x9-Ab_");
+        // as bright as the phone itself is set, unless it is asked for
+        assert_eq!(config.device.brightness, 100);
+        assert_eq!(config.panels[0].device.brightness, 60);
+        assert!(config.panels[0].follow_brightness && !config.panels[1].follow_brightness);
+        assert_eq!(config.for_panel(1).unwrap().device.brightness, 100);
+        let asked = read(
+            "[[panels]]\ndriver = 'browser'\nphone = 'a'\nbrightness = 40\n\
+             follow_brightness = true\n",
+        )
+        .unwrap();
+        assert!(asked.panels[0].follow_brightness && asked.panels[0].device.brightness == 40);
+        // (one whose phone was removed is a panel that waits, not a mistake)
+        assert_eq!(
+            read("[device]\ndriver = 'browser'").unwrap().device.phone,
+            ""
+        );
+        // (nothing changes for the others)
+        let usb = read("").unwrap().device;
+        assert!(!usb.is_phone() && usb.brightness == 60 && usb.phone.is_empty());
+    }
+
+    #[test]
+    fn a_phone_s_id_is_one_and_no_phone_is_two_panels() {
+        let why = |text: &str| read(text).unwrap_err().msg;
+        for id in ["'../x'", "'a b'", "'ä'", &format!("'{}'", "x".repeat(65))] {
+            assert_eq!(
+                why(&format!("[device]\nphone = {id}")),
+                "device.phone: the id a phone was given when it was paired (letters, digits, \
+                 - and _)"
+            );
+        }
+        let twice = "[device]\ndriver = 'browser'\nphone = 'a'\n\
+                     [[panels]]\ndriver = 'browser'\nphone = 'a'\n";
+        assert_eq!(why(twice), "panels[0].phone: 'a' is another panel already");
+        // (another driver's table may keep the id: it is no phone)
+        assert!(read(&twice.replacen("browser", "auto", 1)).is_ok());
     }
 }

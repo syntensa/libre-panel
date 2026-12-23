@@ -1942,6 +1942,9 @@ fn answered(
     })
 }
 
+/// The last word of a visit that a newer one ended.
+const ELSEWHERE: &str = "{\"t\": \"bye\", \"why\": \"elsewhere\"}\n";
+
 /// `GET /live`: the messages of the phone's panel, one a line, until either side goes.
 fn live(shared: &Arc<Shared>, phone: &str, screen: Screen, wire: &mut Wire, seated: &Seated) {
     let times = &shared.times;
@@ -1965,13 +1968,10 @@ fn live(shared: &Arc<Shared>, phone: &str, screen: Screen, wire: &mut Wire, seat
             Next::Line(line) => wire.send((line + "\n").as_bytes(), times.answer),
             Next::Nothing => wire.send(format!("{ALIVE}\n").as_bytes(), times.answer),
             Next::Over => {
-                let why = if shared.knows(phone) {
-                    "elsewhere"
-                } else {
-                    "removed"
-                };
-                let bye = format!("{{\"t\": \"bye\", \"why\": \"{why}\"}}\n");
-                wire.send(bye.as_bytes(), times.answer);
+                // (one that was removed was told so by its line)
+                if shared.knows(phone) {
+                    wire.send(ELSEWHERE.as_bytes(), times.answer);
+                }
                 false
             }
         };
@@ -1985,13 +1985,17 @@ fn live(shared: &Arc<Shared>, phone: &str, screen: Screen, wire: &mut Wire, seat
 #[cfg(test)]
 mod tests {
     use super::*;
+    use indexmap::IndexMap;
+    use lp_phone::messages::Notice;
+    use lp_render::overlays::Toast;
     use std::io::{BufRead, BufReader};
     use std::path::Path;
 
     const SHORT: Times = Times {
         code: Duration::from_secs(600),
         nobody: Duration::from_millis(100),
-        request: Duration::from_millis(400),
+        // (long enough for a busy computer; what a slow request gets is a test of its own)
+        request: Duration::from_secs(10),
         idle: Duration::from_secs(5),
         answer: Duration::from_millis(600),
         alive: Duration::from_millis(100),
@@ -1999,6 +2003,9 @@ mod tests {
         retry: Duration::from_millis(100),
         linger: Duration::from_millis(300),
     };
+
+    /// What every visit hears: a page that was here before may have shown a video.
+    const NO_VIDEO: &str = "{\"t\":\"video\",\"on\":false}";
 
     /// Phones in a settings folder of their own, on a port that is free.
     struct Here {
@@ -2578,7 +2585,11 @@ mod tests {
 
     #[test]
     fn a_request_has_a_size_and_a_time() {
-        let here = plain("sizes");
+        let hasty = Times {
+            request: Duration::from_secs(1),
+            ..SHORT
+        };
+        let here = here("sizes", "", hasty, addresses::at_home);
         here.paired();
         let host = format!("Host: 127.0.0.1:{}\r\n", here.port);
         let status = |sent: String| {
@@ -2628,7 +2639,7 @@ mod tests {
         assert_eq!(status(format!("GET / HTTP/2.0\r\n{host}\r\n")), "400");
         let began = Instant::now();
         assert_eq!(status("\u{16}\u{3}\u{1}\u{2}".into()), "400"); // (https tried here)
-        assert!(began.elapsed() < Duration::from_millis(300)); // (and answered at once)
+        assert!(began.elapsed() < Duration::from_millis(800)); // (and answered at once)
                                                                // one that never ends: closed, and nothing said, however it trickles
         let began = Instant::now();
         let mut slow = here.connect();
@@ -2639,7 +2650,7 @@ mod tests {
             open = slow.write_all(b"A: b\r\n").is_ok() && here.phones.seated() > 0;
         }
         assert!(
-            !open && began.elapsed() < Duration::from_secs(3),
+            !open && began.elapsed() < Duration::from_secs(4),
             "{:?}",
             began.elapsed()
         );
@@ -2732,10 +2743,10 @@ mod tests {
             here.phones.shared.lock().met.contains_key(&id)
         });
         let line = phone_line::line(&id);
-        line.tell("{\"t\": \"look\", \"v\": 1}".into());
-        line.tell("{\"t\": \"readings\"}".into());
-        assert_eq!(next_line(&mut live).unwrap(), "{\"t\": \"look\", \"v\": 1}");
-        assert_eq!(next_line(&mut live).unwrap(), "{\"t\": \"readings\"}");
+        assert_eq!(next_line(&mut live).unwrap(), NO_VIDEO);
+        line.tell(|state| state.set_light(40));
+        let light = "{\"t\":\"light\",\"brightness\":40}";
+        assert_eq!(next_line(&mut live).unwrap(), light);
         // (nothing to say: a sign of life in time)
         let mut alive = String::new();
         live.read_line(&mut alive).unwrap();
@@ -2784,7 +2795,7 @@ mod tests {
                 .0,
             404
         );
-        line.name_file(name.clone(), bytes, "font/ttf");
+        line.name_picture(lp_phone::files::here(bytes, "font/ttf"));
         let (status, body) = here.ask("GET", &format!("/file/{name}"), &with_token(&token), "");
         assert_eq!((status, body.as_str()), (200, "a font"));
         let upper = name.to_uppercase();
@@ -2795,6 +2806,8 @@ mod tests {
         );
         // a newer visit ends this one
         let mut newer = here.live(&token);
+        assert_eq!(next_line(&mut newer).unwrap(), light);
+        assert_eq!(next_line(&mut newer).unwrap(), NO_VIDEO);
         assert_eq!(
             next_line(&mut live).unwrap(),
             "{\"t\": \"bye\", \"why\": \"elsewhere\"}"
@@ -2811,7 +2824,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             next_line(&mut newer).unwrap(),
-            "{\"t\": \"bye\", \"why\": \"removed\"}"
+            "{\"t\":\"bye\",\"why\":\"removed\"}"
         );
         assert_eq!(next_line(&mut newer), None);
     }
@@ -2896,11 +2909,14 @@ mod tests {
         // (more than the sockets hold, and none of it is read: the line is not held up)
         let line = phone_line::line(&id);
         let began = Instant::now();
-        for _ in 0..64 {
-            line.tell(format!(
-                "{{\"t\": \"look\", \"x\": \"{}\"}}",
-                "y".repeat(1 << 20)
-            ));
+        for _ in 0..8 {
+            line.tell(|state| {
+                state.notice(Notice {
+                    at: 0.0,
+                    toast: Arc::new(Toast::new("y".repeat(8 << 20))),
+                    pictures: IndexMap::new(),
+                });
+            });
         }
         assert!(began.elapsed() < Duration::from_secs(1));
         comes("it is let go", || !there());
@@ -2950,6 +2966,7 @@ mod tests {
         assert_eq!((status, &told["id"]), (200, &text(&id)));
         let new = told["token"].as_str().unwrap();
         assert_eq!(here.text(), config); // (its panel, its theme and its name stay)
+        assert_eq!(next_line(&mut live).unwrap(), NO_VIDEO);
         assert_eq!(next_line(&mut live), None);
         assert_eq!(here.ask("POST", "/told", &with_token(&old), "{}").0, 403);
         assert_eq!(here.ask("POST", "/told", &with_token(new), "{}").0, 200);

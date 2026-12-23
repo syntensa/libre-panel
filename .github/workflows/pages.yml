@@ -1,11 +1,11 @@
 name: Website
 
 # Publishes site/ (English, and German in site/de) with the pictures from docs/images and the
-# clips from docs/media that its pages name, and the earth's maps the live panel fetches for a
-# theme with a globe (data/assets/earth) to GitHub Pages once Pages is on (Settings → Pages →
-# Source: GitHub Actions); until then the build runs and the deploy is skipped. The clips are
-# made for each release (docs/RELEASING.md): without them the build fails and the site stays as
-# it was.
+# clips from docs/media that its pages name, the live panel's program (data/phone) and the
+# earth's maps it fetches for a theme with a globe (data/assets/earth) to GitHub Pages once Pages
+# is on (Settings → Pages → Source: GitHub Actions); until then the build runs and the deploy is
+# skipped. The clips are made for each release (docs/RELEASING.md): without them the build fails
+# and the site stays as it was.
 
 on:
   push:
@@ -15,6 +15,7 @@ on:
       - "docs/images/**"
       - "docs/media/**"
       - "data/assets/earth/**"
+      - "data/phone/panel.wasm.gz"
       - "tools/check_pages.py"
       - ".github/workflows/pages.yml"
   workflow_dispatch:

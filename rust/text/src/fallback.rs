@@ -105,7 +105,7 @@ fn be16s(t: &[u8], at: usize, count: usize) -> std::result::Result<Vec<u32>, Sho
         .collect())
 }
 
-fn read_exact_or_less(file: &mut File, n: usize) -> std::io::Result<Vec<u8>> {
+fn read_exact_or_less(file: &mut impl Read, n: usize) -> std::io::Result<Vec<u8>> {
     let mut out = Vec::new();
     file.take(n as u64).read_to_end(&mut out)?;
     Ok(out)
@@ -114,7 +114,14 @@ fn read_exact_or_less(file: &mut File, n: usize) -> std::io::Result<Vec<u8>> {
 /// _read_cmap: the `cmap` table of font `index` in a TrueType or OpenType file (or
 /// collection) and whether the font has outlines; None for any other file.
 fn read_cmap(path: &Path, index: i64) -> std::io::Result<Cmap> {
-    let mut file = File::open(path)?;
+    match lp_py::shelf::held(path) {
+        None => cmap_of(File::open(path)?, index),
+        Some(Some(bytes)) => cmap_of(std::io::Cursor::new(&bytes[..]), index),
+        Some(None) => Err(std::io::ErrorKind::NotFound.into()),
+    }
+}
+
+fn cmap_of(mut file: impl Read + Seek, index: i64) -> std::io::Result<Cmap> {
     let mut head = read_exact_or_less(&mut file, 12)?;
     let mut base = 0u64;
     if head.get(..4) == Some(b"ttcf") {
@@ -292,7 +299,11 @@ pub fn coverage(path: &Path, index: i64) -> Option<Arc<Coverage>> {
     {
         return found.clone();
     }
-    let found = match read_cmap(path, index) {
+    let read = read_cmap(path, index);
+    if read.is_err() && lp_py::shelf::holds(path) {
+        return None; // (not here yet: asked again)
+    }
+    let found = match read {
         Ok(Ok(Some((table, outlines)))) => match unicode_ranges(&table) {
             Ok(Some(ranges)) => Some(Arc::new(Coverage::new(ranges, outlines))),
             _ => None,
@@ -306,11 +317,37 @@ pub fn coverage(path: &Path, index: i64) -> Option<Arc<Coverage>> {
     found
 }
 
+/// Whether a font opens, by its file and index, as it was found (or told: `tell`).
+fn opened() -> &'static Mutex<HashMap<(PathBuf, i64), bool>> {
+    static CACHE: OnceLock<Mutex<HashMap<(PathBuf, i64), bool>>> = OnceLock::new();
+    CACHE.get_or_init(Default::default)
+}
+
+/// What a font covers as another process found it, the file itself not needed for it: the
+/// first and last code points of its ranges in turn.
+pub fn tell(path: &Path, index: i64, ranges: &[i64]) {
+    let ranges = ranges.chunks_exact(2).map(|r| (r[0], r[1])).collect();
+    let key = (path.to_path_buf(), index);
+    let mut kept = coverages().lock().unwrap_or_else(|e| e.into_inner());
+    kept.insert(key.clone(), Some(Arc::new(Coverage::new(ranges, true))));
+    drop(kept);
+    let mut kept = opened().lock().unwrap_or_else(|e| e.into_inner());
+    kept.insert(key, true);
+}
+
+/// What a font of the system's falls back with, to tell another process ([`tell`]): its ranges
+/// where it draws a letter at all (it has outlines, and FreeType opens it).
+pub fn told(path: &Path, index: i64) -> Option<Vec<i64>> {
+    let found = coverage(path, index).filter(|found| found.outlines)?;
+    let ends = found.ends.iter();
+    let ranges = found.starts.iter().zip(ends).flat_map(|(a, b)| [*a, *b]);
+    opens(path, index).then(|| ranges.collect())
+}
+
 /// _opens: whether FreeType makes a face of the font at a size asked for (a colour emoji
 /// font of bitmaps has one size only).
 fn opens(path: &Path, index: i64) -> bool {
-    static CACHE: OnceLock<Mutex<HashMap<(PathBuf, i64), bool>>> = OnceLock::new();
-    let cache = CACHE.get_or_init(Default::default);
+    let cache = opened();
     let key = (path.to_path_buf(), index);
     if let Some(&found) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
         return found;

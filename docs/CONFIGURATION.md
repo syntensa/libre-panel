@@ -133,7 +133,10 @@ fps = 10                       # 1-60; values glide between readings
 
 [device]
 model = "auto"                 # or an id from `libre-panel models`
-driver = "auto"                # panel if connected, else PNG; "turzx" or "virtual" to force
+driver = "auto"                # panel if connected, else PNG; "turzx" or "virtual" to force;
+                               # "browser" with phone = "<id>": a phone or tablet in your
+                               # home network, which Settings writes when you pair it; its
+                               # brightness is 100 unless you say so
 brightness = 60                # 0-100
 rotate = 0                     # the picture turned clockwise: 180 upside down, for a
                                # panel mounted the other way round (also in the tray menu
@@ -469,6 +472,9 @@ port = "COM6"                  # serial panels: which of two of the same kind it
 brightness = 40                # its own brightness, night and away settings
 # rotate = 90, orientation, motion, still, night, dark_on_quit, dark_on_sleep,
 # dark_when_away: as in [device]
+# driver = "browser"           # a phone or tablet, the one
+# phone = "<id>"               # paired as this id; follow_brightness is false for it unless
+                               # you say so: it is as bright as it is set in your hand
 # on = false                   # kept, but not shown
 ```
 

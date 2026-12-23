@@ -88,6 +88,12 @@ pub(crate) fn read_keys(text: &str) -> impl Iterator<Item = String> {
         .map(|e| e.pattern)
 }
 
+/// Every line of a list, those that leave readings out too (it looks at them for the reading
+/// they repeat).
+pub(crate) fn lines_of(text: &str) -> Vec<String> {
+    parse_items(text).into_iter().map(|e| e.pattern).collect()
+}
+
 /// What a list reads (for the sources that read on demand): its items' keys and patterns, and
 /// the readings its formats name, by their keys and beside its items' (`{.cpu}` beside
 /// `vm.*.status` reads `vm.*.cpu`).
@@ -193,7 +199,7 @@ fn natural(key: &str) -> Result<Vec<Part>> {
 
 /// _sibling: the key beside `key` named `name` ("disk.1.name" for "disk.1.load"); none for a
 /// key without a dot.
-fn sibling(key: &str, name: &str) -> String {
+pub(crate) fn sibling(key: &str, name: &str) -> String {
     match key.rsplit_once('.') {
         Some((head, _)) => format!("{head}.{name}"),
         None => String::new(),

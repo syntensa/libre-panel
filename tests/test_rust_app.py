@@ -2241,7 +2241,7 @@ def test_the_command_line_helps_and_refuses_as_cli_py_does(tmp_path: Path) -> No
         assert frame.size == (1920, 480)
     failed = _run(tmp_path, "run", "--once", "--demo")
     assert failed.returncode == 1
-    known = "unknown display driver 'nonsense' (available: auto, hongtai, turzx, virtual)"
+    known = "unknown display driver 'nonsense' (available: auto, browser, hongtai, turzx, virtual)"
     assert failed.stderr.strip().splitlines()[-1] == f"libre-panel: {known}"
 
 

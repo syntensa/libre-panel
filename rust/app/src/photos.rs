@@ -189,12 +189,14 @@ pub fn round_picture(
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| "round-report".into());
     let statuses = app.map(|app| app.panel.told(0)).unwrap_or_default();
-    let model = model_of(&config.device, statuses.first().and_then(Option::as_ref));
+    let told = statuses.first().and_then(Option::as_ref);
+    let model = model_of(&config.device, told);
+    let device = crate::phone_panel::as_held(&config.device, told.and_then(|told| told.size));
     // (its version for the way the panel's picture stands, as the panel's loop chooses it)
     let name = lp_theme::versions::theme_for(
         &name,
-        config.device.picture_way(model),
-        model.map(|model| config.device.picture_size(model)),
+        device.picture_way(model),
+        model.map(|model| device.picture_size(model)),
         places,
     );
     let theme = lp_theme::versions::find_theme(&name, places)

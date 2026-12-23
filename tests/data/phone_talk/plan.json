@@ -1,0 +1,103 @@
+{
+ "files": {
+  "262bd143292ce479ee0cd09a42b47ab173fca8e9c6eb5ed0b5c8a845bc371d17": "data/fonts/BarlowCondensed-Medium.ttf",
+  "7b619d14bc2327509a9ef32b0890f709626f7ecc9ff61191c2a4314c5499d2d9": "data/fonts/BarlowCondensed-SemiBold.ttf",
+  "82e65225d65333798da9a3e71ce19933b8ac6327870d4481457eca0f98f9a452": "data/themes/almanac-1280x720/assets/backdrop.png",
+  "84e6a4d61e7c3e21f3c50ea6a4f7e5303a3467864c038be6ea3759bab8d547f9": "data/fonts/Barlow-Bold.ttf",
+  "86577cb32f8abe3673db53ca0f4221e6856751a4f6730c867e00f720f8bb1fc5": "data/fonts/Barlow-SemiBold.ttf",
+  "95aa02c7c43096e0dd44d787ba6216864a67157e402adab59b35572e0c1577ea": "data/fonts/Barlow-Regular.ttf",
+  "f5e4746257c90e321e4aa70a661c018c3ad848aac285afeab9dc5130966756dc": "tests/data/phone_talk/files/f5e4746257c90e321e4aa70a661c018c3ad848aac285afeab9dc5130966756dc",
+  "f8906f762cb73dca441da034bc363b2d8e2e68bc10d5c05e58717646c20cc4b4": "data/fonts/Barlow-Medium.ttf"
+ },
+ "steps": [
+  {
+   "now": 0.0,
+   "lines": 4,
+   "frames": [
+    {
+     "now": 0.0,
+     "sha256": "d93c116790dc70b3eddaba72fae0b0ca29fd60100f00777d6011cd17d0acf925"
+    },
+    {
+     "now": 0.04,
+     "sha256": "a3aba816b4e0eabe901657f3fec6a47d45e1a413376d9516c730625215d47757"
+    },
+    {
+     "now": 0.5,
+     "sha256": "8dcae3509d05690af6987a7ac7f42a2af4a8269b80be66e5ba6e7c92797f587f"
+    }
+   ]
+  },
+  {
+   "now": 1.0,
+   "lines": 1,
+   "frames": [
+    {
+     "now": 1.0,
+     "sha256": "d87649414a3940cd7bc4abd0ec761a9b4920f7fb500d0fc68b90d6d3eb099c49"
+    },
+    {
+     "now": 1.4,
+     "sha256": "437cb3f83b670379fba8e106b1e65f30ba4f57d4cdf3f9d7c7c1b2cafb1c5147"
+    }
+   ]
+  },
+  {
+   "now": 2.0,
+   "lines": 1,
+   "frames": [
+    {
+     "now": 2.0,
+     "sha256": "e8d42f89172a33e126d745f2bee7d5751d6d227933dc3c6d66bf8e7ba03f5cf0"
+    },
+    {
+     "now": 2.4,
+     "sha256": "728b59386fc81903125dc6cc6faea1f21610b775270b89606bedeffa38e49f3f"
+    }
+   ]
+  },
+  {
+   "now": 2.5,
+   "lines": 1,
+   "frames": [
+    {
+     "now": 2.5,
+     "sha256": "88063c6d818e5edb0d18ec8b8e535d5d7186f1362592d3d17425f5f0f06aba85"
+    },
+    {
+     "now": 2.7,
+     "sha256": "ce1f7218812cf6f9231c1c119fe226c75c21606299cf546c747227875c3d4fc3",
+     "picture": "tests/data/phone_talk/frames/2.7.png"
+    },
+    {
+     "now": 2.9,
+     "sha256": "ba1f921eb0acdacb11e05bcbd0d98cf18c0e4c2ae2301ffc17894defadd477c0"
+    }
+   ]
+  },
+  {
+   "now": 4.0,
+   "lines": 3,
+   "frames": [
+    {
+     "now": 4.0,
+     "sha256": "5ca1bcfc3d894fdd6a14c8020844780cde5ae6b961b2af6667aacf51f93a854c"
+    },
+    {
+     "now": 4.2,
+     "sha256": "4c05c6a71940e43aa8d48d695f7eecc38aeffa38de66e39e4d9df24afab4f728"
+    },
+    {
+     "now": 4.4,
+     "sha256": "62201b34d65bdf1a0a7861aef875a444d7054002d22b75d70b23eeba8fc2f8a2",
+     "picture": "tests/data/phone_talk/frames/4.4.png"
+    },
+    {
+     "now": 5.0,
+     "sha256": "e7461de821bdd839e005a367e31c0d625e6010915212359cb0552c3c1b6a6276",
+     "picture": "tests/data/phone_talk/frames/5.png"
+    }
+   ]
+  }
+ ]
+}

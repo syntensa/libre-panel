@@ -34,6 +34,7 @@ lp-decode = { path = "../decode" }
 lp-sensors = { path = "../sensors" }
 lp-services = { path = "../services" }
 lp-usbtrace = { path = "../usbtrace" }
+lp-phone = { path = "../phone" }
 indexmap = "2"
 num-bigint = "0.4"
 sha2 = "0.10"

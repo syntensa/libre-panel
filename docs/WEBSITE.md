@@ -61,8 +61,8 @@ WebAssembly, and it draws the app's own themes into a canvas, frame by frame.
 
 | Piece | Where | What it does |
 |---|---|---|
-| The program | `rust/web` (`lp-web`) → `site/live/panel.wasm.gz` | `lp-theme`, `lp-render` and what they stand on, as they are, for `wasm32-wasip1`. A theme is found and laid out for a panel as the app's main loop does it; a switch plays one of the app's transitions; under the load the visitor sets, a processor past 95 °C lights the alarm's edge. |
-| FreeType and libjpeg-turbo | compiled into the program | The app loads them as libraries where it runs. For the browser their sources (FreeType 2.14.3 and libjpeg-turbo 3.2.0, the releases the downloads carry) are compiled with clang and linked in: FreeType's parts for the app's fonts, and of libjpeg-turbo what reads a picture of 8 bits a sample (`rust/web/jpeg` has its three configuration headers, and stand-ins for the parts for 12 and 16 bits). `rust/web/shims/libloading` stands in for the crate that would load them, through a `[patch]` of `rust/web`'s own workspace, so the app's build never sees any of this. Their licences are beside the program (`site/live/licenses`). |
+| The program | `rust/web` (`lp-web`) → `data/phone/panel.wasm.gz` (the website's build puts it in `site/live`: a phone that is a panel of the app runs the same program, and the app's downloads carry it, so it is kept there, once) | `lp-theme`, `lp-render` and what they stand on, as they are, for `wasm32-wasip1`. A theme is found and laid out for a panel as the app's main loop does it; a switch plays one of the app's transitions; under the load the visitor sets, a processor past 95 °C lights the alarm's edge. |
+| FreeType and libjpeg-turbo | compiled into the program | The app loads them as libraries where it runs. For the browser their sources (FreeType 2.14.3 and libjpeg-turbo 3.2.0, the releases the downloads carry) are compiled with clang and linked in: FreeType's parts for the app's fonts, and of libjpeg-turbo what reads a picture of 8 bits a sample (`rust/web/jpeg` has its three configuration headers, and stand-ins for the parts for 12 and 16 bits). `rust/web/shims/libloading` stands in for the crate that would load them, through a `[patch]` of `rust/web`'s own workspace, so the app's build never sees any of this. Their licences are beside the program (`data/phone/licenses`). |
 | The data | `site/live/panel.pack.gz` | What the program reads, kept in memory by the page: the app's themes with their versions for each panel size, the six fonts they are set in, the German words, the time zones of the four places a world clock shows by itself, and the demo's readings as the app itself tells them (a snapshot with its histories, four minutes second by second, the pictures of what plays); the turning fan's pictures at half their side. And a list of what comes later (`later.json`). |
 | What comes later | `site/live/assets/earth` on the website (the build takes it from `data/assets/earth`) | The earth's four maps, 1.2 MB: four fifths as much again as the data, for the one theme with a globe. The data lists them with their lengths and the themes that read them; the worker fetches them when such a theme is first shown (the page says so; the panel goes on with what it shows meanwhile), once. |
 | The catalog | `site/live/panels.json` | Every panel model with its size, USB ids and how far its driver is: the panel finder's list, and the count the page states. |
@@ -147,6 +147,7 @@ What the page says follows this: everything that speaks of a live panel has the 
 cargo build --release --manifest-path rust/Cargo.toml -p lp-check   # the demo's readings
 rustup target add wasm32-wasip1
 python tools/web_panel.py                    # all three files
+python tools/web_panel.py --only program     # data/phone/panel.wasm.gz, for the site and phones
 python tools/web_panel.py --only data        # the themes, fonts, readings and the catalog
 python tools/web_panel.py --only catalog     # panels.json alone
 ```
@@ -154,7 +155,7 @@ python tools/web_panel.py --only catalog     # panels.json alone
 It needs clang and llvm-ar with the wasm32 target. The sources of FreeType and libjpeg-turbo
 are fetched from their own sites and checked against the SHA-256 in the script; `--freetype
 DIR` and `--jpeg DIR` name folders that have them already. The licences of the two are
-written beside the program (`site/live/licenses`). The time zones in the data are this
+written beside the program (`data/phone/licenses`). The time zones in the data are this
 machine's (zoneinfo's folders, else the `tzdata` package). The files are kept in the repository, as the pictures and clips
 are, and made anew for a release (RELEASING.md); the website's workflow only puts the site
 together. `panels.json` is held against the catalog by `tests/test_pages.py`: after a model is

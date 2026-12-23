@@ -87,6 +87,9 @@ impl PanelModel {
 
     /// `Turing 2.1" round`: the name, the size as Python's `:g` writes it, the shape.
     pub fn label(&self) -> String {
+        if self.protocol == crate::phone::PROTOCOL {
+            return crate::phone::label(self);
+        }
         let shape = if self.shape == "round" { " round" } else { "" };
         format!(
             "{} {}\"{shape}",
@@ -153,9 +156,11 @@ impl PanelModel {
     }
 }
 
-/// find_model: the model of this id, if there is one.
+/// find_model: the model of this id, if there is one (a phone's too, which is in no list:
+/// phone.rs).
 pub fn find_model(id: &str) -> Option<&'static PanelModel> {
-    MODELS.iter().find(|m| m.id == id)
+    let known = MODELS.iter().find(|m| m.id == id);
+    known.or_else(|| crate::phone::found(id))
 }
 
 /// The protocols whose panels say which model of theirs they are when they are opened: what

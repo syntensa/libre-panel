@@ -14,6 +14,8 @@ async function programExports() {
   const heard = [];
   let top = 1024, saidAt = 0, saidLength = 0;
   let shown = null, wanted = null, frames = 0, size = [0, 0], drawn = true;
+  // (what makes the picture, as text: another text, another picture)
+  let picture = "", changed = false;
   const text = (ptr, length) => decoder.decode(new Uint8Array(memory.buffer, ptr, length));
   function say(value) {
     const bytes = encoder.encode(value);
@@ -67,7 +69,7 @@ async function programExports() {
       heard.push("file " + text(ptr, Math.min(length, 20)));
       files.add(name);
       settle();
-      say("");
+      say(JSON.stringify(missing()));
       return 0;
     },
     lp_frame(now) {
@@ -85,12 +87,21 @@ async function programExports() {
       if (shown.clear) pixels.fill(0);
       const bar = Math.floor((now * 100) % (width - 40)) + 10;
       for (let y = height >> 2; y < height >> 1; y++) pixels.fill(0xffd6e62e, y * width + bar, y * width + bar + 20);
+      const { colour, edge, clear } = shown;
+      const before = picture;
+      picture = JSON.stringify([size, colour, edge, clear, bar]);
+      changed = picture !== before;
       drawn = true;
       frames += 1;
       return at;
     },
     lp_width: () => size[0],
     lp_height: () => size[1],
+    lp_changed: () => Number(changed),
+    lp_over: () => (shown && shown.clear ? 1 : 0),
+    lp_fps(fps) {
+      heard.push("fps " + fps);
+    },
     lp_due: () => (shown && (shown.moves || !drawn) ? 0 : 60),
     lp_warnings() {
       say(JSON.stringify([...heard.splice(0), "frames " + frames]));

@@ -2175,7 +2175,12 @@ fn start_screen_state(state: &State, exchange: &mut Exchange, query: &str) {
         None => (String::new(), Vec::new(), 0), // (DeviceConfig(), FIRST)
     };
     let configured = crate::start_screen::model_of(&configured);
+    // (a phone has no start screen: the panel on the bus is another one)
+    let phone = place.as_ref().is_some_and(|(device, _)| device.is_phone());
     let model = configured.or_else(|| {
+        if phone {
+            return None;
+        }
         lp_devices::usb::present_model(&beside, skip)
             .and_then(|found| crate::start_screen::model_of(found.id))
     });
@@ -2581,23 +2586,25 @@ fn panel_frame(state: &State, number: i64) -> Option<(i64, i64)> {
         }
         config.for_panel(index)?
     };
-    let reported = if number <= 1 {
-        state
-            .controls
-            .upgrade()
-            .and_then(|app| app.panel.told(0).into_iter().next().flatten())
-            .map(|told| told.model)
-            .unwrap_or_default()
+    let phone = config.device.is_phone();
+    let told = if number <= 1 || phone {
+        // (a phone says what it is whichever panel it is)
+        let count = usize::try_from(number - 1).unwrap_or(0);
+        let app = state.controls.upgrade();
+        app.and_then(|app| app.panel.told(count).into_iter().nth(count).flatten())
     } else {
-        String::new()
+        None
     };
+    let reported = told.as_ref().map_or("", |told| told.model.as_str());
     // (the panel's own answer where it settles its model: lp_devices::models::set_or_said)
     let model = lp_devices::models::set_or_said(
         &config.device.model,
-        lp_devices::models::find_model(&reported),
+        lp_devices::models::find_model(reported),
     )?;
     // (as the picture stands: across the panel where rotate turns it a quarter)
-    Some(config.device.picture_size(model))
+    let size = told.and_then(|told| told.size);
+    let device = crate::phone_panel::as_held(&config.device, size);
+    Some(device.picture_size(model))
 }
 
 /// `GET /api/mirror`: what a panel can show as a monitor here (the monitors; with
@@ -2721,20 +2728,22 @@ fn player_panels(state: &State) -> Value {
     let Ok(config) = lp_config::load_config(&state.config_file, lp_config::platform()) else {
         return Value::List(vec![entry(1, String::new())]);
     };
-    let told = state
-        .controls
-        .upgrade()
-        .and_then(|app| app.panel.told(0).into_iter().next().flatten())
-        .map(|told| told.model)
+    let told = (state.controls.upgrade())
+        .map(|app| app.panel.told(config.panels.len()))
         .unwrap_or_default();
-    let model = lp_devices::models::set_or_said(
-        &config.device.model,
-        lp_devices::models::find_model(&told),
-    );
+    let says = |n: usize| {
+        let told = told.get(n).and_then(Option::as_ref);
+        lp_devices::models::find_model(told.map_or("", |told| told.model.as_str()))
+    };
+    let model = lp_devices::models::set_or_said(&config.device.model, says(0));
     let mut panels = vec![entry(1, model.map_or(String::new(), |m| m.label()))];
     for (n, panel) in config.panels.iter().enumerate() {
         if panel.on {
-            let beside = lp_devices::models::find_model(&panel.device.model);
+            // (a phone is of no model of the catalog: as it says it is)
+            let beside = match panel.device.is_phone() {
+                true => says(n + 1),
+                false => lp_devices::models::find_model(&panel.device.model),
+            };
             panels.push(entry(
                 n as i64 + 2,
                 beside.map_or(String::new(), |m| m.label()),
@@ -3165,6 +3174,9 @@ fn start_screen_action(state: &State, exchange: &mut Exchange) {
         };
         return exchange.error(&format!("panel {shown}: there is no such panel"), 400, "");
     };
+    if device.is_phone() {
+        return exchange.error(&lp_i18n::t("a phone has no start screen"), 400, "");
+    }
     // (drawn as the panel's picture stands, on the panel it is for, else the one on the bus,
     // and turned as rotate turns its frames)
     let way = || {

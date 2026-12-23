@@ -259,6 +259,14 @@ impl ToastLayer {
         layer
     }
 
+    /// What was drawn with files that were not there (letters of a font that came meanwhile)
+    /// is drawn again; what is on show stays, and where it is.
+    pub fn read_again(&mut self) {
+        // (all that is kept goes by it)
+        self.contexts += 1;
+        self.context.id = self.contexts;
+    }
+
     /// set_renderer: a new theme (and its renderer): its style, hold time and the kinds left
     /// out. The style goes on, with what it keeps per toast, while the theme names the same one
     /// with the same options at the same size. (A plugin's screen leaves out its own kinds too:
@@ -417,6 +425,12 @@ impl ToastLayer {
                 Some(Style::Plugin(style)) => style.lays(),
                 _ => true,
             }
+    }
+
+    /// Whether a plugin draws the messages (the theme's toast style is one's): where the
+    /// plugin host is, on this computer.
+    pub fn drawn_by_plugin(&self) -> bool {
+        matches!(self.style, Some(Style::Plugin(_)))
     }
 
     /// set_aside: a transition begins that the toast on show must not cover: it leaves now and

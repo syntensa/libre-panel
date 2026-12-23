@@ -207,6 +207,12 @@ impl Font {
         layout: Option<Layout>,
     ) -> Result<Font> {
         let path = path.as_ref();
+        // (one in memory: a phone's program was given it)
+        if let Some(held) = lp_py::shelf::held(path) {
+            let bytes = held.ok_or_else(|| Error::new(Kind::Os, "the font is not here"))?;
+            let source = Source::Read(path.to_path_buf(), bytes);
+            return Font::make(source, size, index, encoding, layout);
+        }
         // FreeType opens no file whose name is not ASCII on Windows: Pillow reads it first
         if cfg!(windows) && !path.to_str().is_some_and(|p| p.is_ascii()) {
             return Font::read(path, size, index, encoding, layout);
@@ -654,7 +660,8 @@ pub fn truetype(
 ) -> Result<Font> {
     let path = path.as_ref();
     let refused = match Font::open(path, size, index, encoding, layout) {
-        Err(e) if e.kind == Kind::Os => e,
+        // (one in memory is no system font of its name)
+        Err(e) if e.kind == Kind::Os && !lp_py::shelf::holds(path) => e,
         other => return other,
     };
     let text = path.to_string_lossy();
