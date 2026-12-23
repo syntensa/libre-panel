@@ -184,13 +184,19 @@ jobs:
       - name: Android ${{ matrix.api }} started
         env:
           IMAGE: ${{ matrix.image }}
+          # (one place for both: avdmanager would put the device where the emulator, on a runner
+          # with XDG_CONFIG_HOME, does not look)
+          ANDROID_AVD_HOME: ${{ runner.temp }}/avd
         run: |
+          mkdir -p "$ANDROID_AVD_HOME"
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           "$tools/sdkmanager" platform-tools emulator "$IMAGE" < /dev/null
           echo no | "$tools/avdmanager" create avd --name panel --package "$IMAGE" --device pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd panel -no-window -no-audio -no-boot-anim \
             -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 3072 -cores 4 \
             > emulator.log 2>&1 &
+          sleep 10
+          kill -0 $! || { cat emulator.log; exit 1; }
           timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
       - name: The app on it
