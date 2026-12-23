@@ -194,7 +194,7 @@ jobs:
           python-version: "3.12"
       - name: libx264 (Ubuntu)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libx264-dev
+        run: bash .github/apt.sh libx264-dev
       - name: MinGW and libx264 (MSYS2, Windows)
         if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
@@ -322,8 +322,7 @@ jobs:
       - name: GTK, WebKitGTK and AppIndicator for the crates and their tests (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev \
+          bash .github/apt.sh libgtk-3-dev libwebkit2gtk-4.1-dev \
             libayatana-appindicator3-1 xvfb stalonetray
       - name: The crates' form and lints
         shell: bash
@@ -384,8 +383,7 @@ jobs:
       - name: GTK and WebKitGTK for the window (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev
+          bash .github/apt.sh libgtk-3-dev libwebkit2gtk-4.1-dev
       # The dependencies as a run before compiled them (this step, its key's and the last two
       # of the job; to be left out, all four go): cargo's downloads and rust/target, keyed by
       # the job, the system, its image, the compiler and rust/Cargo.lock (not in rust-check,
@@ -427,8 +425,7 @@ jobs:
       - name: The engine for the program's panels (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libx264-dev
+          bash .github/apt.sh libx264-dev
           cargo build --release --manifest-path engine/Cargo.toml
       # (the FFmpeg the downloads carry, as the other jobs fetch it: the folder to try carries it)
       - name: The downloads a run before kept
@@ -712,8 +709,7 @@ jobs:
       - name: GTK, WebKitGTK, AppIndicator, libx264, FriBiDi and fonts (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev \
+          bash .github/apt.sh libgtk-3-dev libwebkit2gtk-4.1-dev \
             libayatana-appindicator3-1 xvfb stalonetray libx264-dev libfribidi0 fonts-dejavu-core \
             fonts-freefont-ttf fonts-tlwg-loma-otf fonts-unifont fonts-noto-color-emoji \
             fonts-wqy-zenhei fonts-inter fonts-ipafont-gothic xfonts-scalable
@@ -1103,8 +1099,7 @@ jobs:
           python-version: "3.12"
       - name: GTK, WebKitGTK, AppIndicator, libx264, Xvfb and a tray
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev \
+          bash .github/apt.sh libgtk-3-dev libwebkit2gtk-4.1-dev \
             libayatana-appindicator3-1 libx264-dev xvfb stalonetray
       # (the Pillow whose FreeType, HarfBuzz, libjpeg and libwebp go into the AppImage, the
       # archive and the wheel below: the one the comparisons draw and read with, so that a
