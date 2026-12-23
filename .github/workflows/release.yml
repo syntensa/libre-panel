@@ -178,6 +178,7 @@ jobs:
         run: |
           version="${TAG#v}"
           base="https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA"
+          raw="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA"
           minor=""
           release=""
           case "$version" in
@@ -216,9 +217,9 @@ jobs:
             before && /^<details>/ { folded = 1 }
             found && !folded { print }
             END { if (before) print "\n[All of it, in full](CHANGELOG.md)\n\n</details>" }
-          ' CHANGELOG.md | sed -E "s#\]\((docs/|[A-Z]+\.md)#](${base}/\1#g" > notes.md
+          ' CHANGELOG.md | sed -E "s#\]\((docs/|[A-Z]+\.md)#](${base}/\1#g; s#src=\"docs/#src=\"${raw}/docs/#g" > notes.md
           test -s notes.md
-          printf '\n**Which file?** Windows: `…-setup.exe`, Linux: `….AppImage`; see [Install](https://github.com/%s#install-and-first-start).\n' "$GITHUB_REPOSITORY" >> notes.md
+          printf '\n**Which file?** Windows: `…-setup.exe`, Linux: `….AppImage`; see [Install](https://github.com/%s#install).\n' "$GITHUB_REPOSITORY" >> notes.md
       - name: SHA-256 sums of the files
         # SHA256SUMS among the release's files, as sha256sum writes it: the app's "Update to"
         # checks its download against it (editor/updates.py), anyone can (sha256sum -c)

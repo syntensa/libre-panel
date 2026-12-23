@@ -383,6 +383,8 @@ CHANGELOG = """# Changelog
 
 The release, see [the guide](docs/GUIDE.md).
 
+<img src="docs/images/x.png" alt="1.2">
+
 ## 1.2.0rc3 — 2026-01-04
 
 The third candidate, see [the guide](docs/GUIDE.md).
@@ -445,7 +447,7 @@ def notes_of(version, folder):
     env = {**os.environ, "TAG": f"v{version}", "GITHUB_REPOSITORY": "own/app", "GITHUB_SHA": "abc"}
     subprocess.run(["bash", "-e", "-c", script], cwd=folder, env=env, check=True)
     notes = (folder / "notes.md").read_text(encoding="utf-8")
-    assert notes.rstrip().endswith("(https://github.com/own/app#install-and-first-start).")
+    assert notes.rstrip().endswith("(https://github.com/own/app#install).")
     return notes[: notes.index("\n**Which file?**")]
 
 
@@ -472,7 +474,8 @@ def test_the_notes_of_a_candidate_go_on_with_the_candidates_before_it(tmp_path):
     assert first.strip() == "The first candidate."
     release = notes_of("1.2.0", tmp_path)  # (the release says it all itself)
     assert release.strip() == (
-        "The release, see [the guide](https://github.com/own/app/blob/abc/docs/GUIDE.md)."
+        "The release, see [the guide](https://github.com/own/app/blob/abc/docs/GUIDE.md).\n\n"
+        '<img src="https://raw.githubusercontent.com/own/app/abc/docs/images/x.png" alt="1.2">'
     )
     assert (
         notes_of("1.1.2", tmp_path)
@@ -523,9 +526,13 @@ def test_the_changelog_is_short_where_nothing_is_unfolded():
     for section in sections:
         head, body = section.split("\n", 1)
         lines = [line for line in body.splitlines() if line.strip()]
-        assert 0 < len(lines) <= 40, (head, len(lines))
+        # (a new first number is an occasion: it says more, and has a picture)
+        most = 70 if re.match(r"## [1-9]\d*\.0\.0 ", head) else 40
+        assert 0 < len(lines) <= most, (head, len(lines))
     newest = sections[0].split("\n", 1)[1].strip().split("\n\n")[0]
+    # (plain text: the card shows it as it stands)
     assert not newest.startswith(("-", "*", "#")) and len(newest) <= 600, newest
+    assert not re.search(r"[<>\[\]`]", newest), newest
 
 
 def test_presentmon_is_a_box_of_the_setup_that_says_first_what_will_not_work_without_it():
