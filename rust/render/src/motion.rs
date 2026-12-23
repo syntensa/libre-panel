@@ -204,7 +204,9 @@ pub struct Motion {
 impl Motion {
     /// A frame at `now`: the histories take their points up to it (each sensor's value gliding
     /// towards its reading in `readings`); springs not drawn for KEEP_S go, the others forget
-    /// their pieces of more than a second before they were last drawn.
+    /// their pieces of more than a second before they were last drawn. After a while without a
+    /// frame (the panel showed the Player, a monitor) the histories begin anew, from the hub's:
+    /// what glided meanwhile nobody knows, and the graphs would have a hole there.
     pub fn begin(
         &mut self,
         readings: &dyn Fn(&str) -> Option<f64>,
@@ -214,6 +216,9 @@ impl Motion {
     ) {
         if Some(now) != self.now {
             (self.previous, self.now) = (self.now, Some(now));
+        }
+        if self.previous.is_some_and(|before| now - before > IDLE_S) {
+            self.histories.clear();
         }
         let last = grid(now);
         let keys: Vec<String> = self.histories.keys().cloned().collect();
@@ -524,6 +529,39 @@ fn replay(readings: &[Value], last_at: f64, interval: f64, glide: f64) -> Spring
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_graph_has_no_hole_where_nothing_was_drawn_for_a_while() {
+        let mut m = Motion::default();
+        let mut readings: Vec<Value> = Vec::new();
+        let mut frame = |m: &mut Motion, now: f64| {
+            // (a reading a second, whether something is drawn or not)
+            while readings.len() as f64 <= now {
+                readings.push(Value::Float(readings.len() as f64));
+            }
+            let last = readings.len() as f64 - 1.0;
+            m.begin(&|_| Some(last), now, 0.4, 0.0);
+            m.glide("cpu", Some(last), now, 0.4, 0.0);
+            let history = m.history("cpu", 100, now, &readings, last, 1.0, 0.4);
+            history.since(grid(now) - 99)
+        };
+        for n in 0..=200 {
+            frame(&mut m, 10.0 + n as f64 / RATE);
+        }
+        // four seconds of something else, then the theme again
+        let points = frame(&mut m, 22.0);
+        let points: Vec<f64> = points.into_iter().flatten().collect();
+        assert_eq!(points.len(), 100);
+        assert!(points.windows(2).all(|two| two[0] <= two[1] + 1e-9));
+        assert!(points[0] > 16.0 && points[99] > 20.9, "{points:?}");
+        // (and goes on from there, frame by frame)
+        let next = frame(&mut m, 22.04);
+        assert_eq!(next.iter().flatten().count(), 100);
+        assert_eq!(
+            next[..99],
+            points[1..].iter().map(|p| Some(*p)).collect::<Vec<_>>()
+        );
+    }
 
     #[test]
     fn a_new_reading_glides_and_stands_after_a_pause() {
