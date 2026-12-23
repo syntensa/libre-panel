@@ -219,7 +219,9 @@ jobs:
             END { if (before) print "\n[All of it, in full](CHANGELOG.md)\n\n</details>" }
           ' CHANGELOG.md | sed -E "s#\]\((docs/|[A-Z]+\.md)#](${base}/\1#g; s#src=\"docs/#src=\"${raw}/docs/#g" > notes.md
           test -s notes.md
-          printf '\n**Which file?** Windows: `…-setup.exe`, Linux: `….AppImage`; see [Install](https://github.com/%s#install).\n' "$GITHUB_REPOSITORY" >> notes.md
+          app=""
+          if ls artifacts/*.apk > /dev/null 2>&1; then app=', Android: `….apk`'; fi
+          printf '\n**Which file?** Windows: `…-setup.exe`, Linux: `….AppImage`%s; see [Install](https://github.com/%s#install).\n' "$app" "$GITHUB_REPOSITORY" >> notes.md
       - name: SHA-256 sums of the files
         # SHA256SUMS among the release's files, as sha256sum writes it: the app's "Update to"
         # checks its download against it (editor/updates.py), anyone can (sha256sum -c)

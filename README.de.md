@@ -81,6 +81,13 @@ Vollbild, quer oder hochkant. Installiert wird darauf nichts.
 </tr>
 </table>
 
+**Für Android gibt es auch eine App**, für das, was ein Browser nicht kann: das Panel als
+Bildschirmschoner, während das Gerät lädt, oder als Startbildschirm eines alten Handys; die
+Helligkeit des Geräts folgt der des Panels; und sie findet den PC unter einer neuen Adresse
+wieder. Sie ist die `.apk` des [Releases](https://github.com/syntensa/libre-panel/releases/latest),
+für Android 6 und neuer, und spricht nur mit deinem PC
+([Anleitung](docs/ANDROID.md#installing-it), englisch).
+
 Es ist aus, bis du das erste Gerät koppelst, und geht nur im Heimnetz, dort unverschlüsselt
 ([was genau](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel), englisch). Ausprobiert ist es
 bisher mit Browsern unter Linux und im Android-Emulator, noch nicht mit echten Handys und Tablets,
@@ -454,6 +461,11 @@ Windows oder Linux.
 </td>
 </tr>
 </table>
+
+**Für ein Handy oder Tablet mit Android** als Panel ist die App die `.apk` unter denselben
+[Dateien](https://github.com/syntensa/libre-panel/releases/latest)
+([wie](docs/ANDROID.md#installing-it), englisch). Es geht auch ohne sie:
+[im Browser des Geräts](#neu-in-10-dein-handy-ist-ein-panel).
 
 ### Erster Start
 

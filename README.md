@@ -80,6 +80,12 @@ upright. There is nothing to install on it.
 </tr>
 </table>
 
+**There is an app for Android, too**, for what a browser cannot do: the panel as the screensaver
+while the device charges, or as an old phone's home screen; the screen's own light follows the
+panel's; and it finds the PC again under a new address. It is the `.apk` of the
+[release](https://github.com/syntensa/libre-panel/releases/latest), for Android 6 and newer, and
+speaks to your PC and to nobody else ([guide](docs/ANDROID.md#installing-it)).
+
 It is off until you pair the first one, and only in your home network, through which it goes
 unencrypted ([what exactly](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel)). So far it was
 tried with browsers on Linux and in Android's emulator, not yet with real phones and tablets, over
@@ -439,6 +445,10 @@ Linux.
 </td>
 </tr>
 </table>
+
+**For an Android phone or tablet** as the panel, the app is the `.apk` among the same
+[files](https://github.com/syntensa/libre-panel/releases/latest) ([how](docs/ANDROID.md#installing-it)).
+It works without one, too: [in the device's browser](#new-in-10-your-phone-is-a-panel).
 
 ### First start
 

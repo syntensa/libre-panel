@@ -23,8 +23,10 @@ const AT_ONCE = 4;
 /** Whether the PC's own pictures (its screen, the Player) come as a stream (video.js). Else the PC
  * hears so and sends them as single pictures, which the program shows. */
 const STREAMS = true;
-/** The app's name on Android, for "Open in the app": "" until there is one. */
-const APP_ID = "";
+/** The app's name on Android, for "Open in the app" ("": there is none), and the page about it,
+ * where the same link leads on a device that has it not. */
+const APP_ID = "io.github.syntensa.librepanel";
+const APP_PAGE = "https://syntensa.github.io/libre-panel/";
 
 const $ = (id) => document.getElementById(id);
 const body = document.body;
@@ -617,13 +619,16 @@ function startPage(wrong = "") {
 }
 
 /** "Open in the app", on Android, while the device is not paired: with the PC's address and the
- * code, where there is one. (What follows the # is the link's own there, not the page's.) */
+ * code, where there is one. (What follows the # is the link's own there, not the page's: which
+ * app, and where the browser goes when there is none.) */
 function openInApp() {
   const offered = Boolean(APP_ID && !app && !token && /Android/.test(navigator.userAgent));
   $("in-app").hidden = !offered;
   if (!offered) return;
   const told = new URLSearchParams({ address: location.host, code: code.replace("-", "") });
-  $("in-app").href = `intent://pair?${told}#Intent;scheme=librepanel;package=${APP_ID};end`;
+  const about = encodeURIComponent(`${APP_PAGE}${language === "de" ? "de/" : ""}#android-app`);
+  $("in-app").href =
+    `intent://pair?${told}#Intent;scheme=librepanel;package=${APP_ID};S.browser_fallback_url=${about};end`;
   $("in-app").textContent = t("Open in the app");
 }
 

@@ -22,6 +22,10 @@ public final class Pc {
     static final int CONNECT_MS = 4000;
 
     static final int ANSWER_MS = 15000;
+
+    /** How long after a question that got lost it is asked once more. */
+    private static final int AGAIN_MS = 700;
+
     private static final int MOST = 64 * 1024;
     private static final SecureRandom CHANCE = new SecureRandom();
 
@@ -52,11 +56,28 @@ public final class Pc {
     /**
      * Lets this phone in with the code the PC shows. {@code name}: what Settings on the PC calls
      * it until somebody gives it another name.
+     *
+     * <p>One question may get lost: a phone's wireless network wakes up with the first thing it
+     * has to carry. So where it failed soon it is asked once more, before the person is told that
+     * nobody answers.
      */
     public static Known pair(InetSocketAddress pc, String code, String name)
             throws IOException, Refused {
         String told = "{\"code\": " + Flat.quoted(code) + ", \"name\": " + Flat.quoted(name) + "}";
-        Answer answer = ask(pc, "POST", "/pair", told, ANSWER_MS);
+        long began = System.nanoTime();
+        Answer answer;
+        try {
+            answer = ask(pc, "POST", "/pair", told, ANSWER_MS);
+        } catch (IOException error) {
+            if ((System.nanoTime() - began) / 1000000 > CONNECT_MS + 500) throw error;
+            try {
+                Thread.sleep(AGAIN_MS);
+            } catch (InterruptedException ended) {
+                Thread.currentThread().interrupt();
+                throw error;
+            }
+            answer = ask(pc, "POST", "/pair", told, ANSWER_MS);
+        }
         try {
             Map<String, String> said = Flat.read(answer.body);
             String id = said.get("id");

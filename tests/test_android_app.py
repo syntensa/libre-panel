@@ -368,6 +368,11 @@ def test_the_real_server_lets_the_app_in(app, own_files, isolated_home):
     with running_app() as (_, url):
         phones = phones_at(url)
         code = phones(action="pair")["pairing"]["code"]
+        # (the code is there a moment before its door is open: nobody types that quickly)
+        end = time.monotonic() + 20
+        while not phones()["running"]:
+            assert time.monotonic() < end, phones()
+            time.sleep(0.05)
         at = f"127.0.0.1:{port}"
         assert app("pair", at, "WRONG234", "x").startswith("refused Das ist nicht der Code.")
         said, phone, token = app("pair", at, f"{code[:4]}-{code[4:]}", "Mein Tablet").split(" ")
@@ -536,9 +541,14 @@ def test_the_page_and_the_app_agree():
     assert sorted(offered) == sorted(set(re.findall(r"\bapp\??\.(\w+)", page)))
     assert '"LibrePanelApp"' in view and "window.LibrePanelApp" in page
     name = ET.parse(APP / "AndroidManifest.xml").getroot().get("package")
-    assert re.search(r'^const APP_ID = "(.*)";$', page, re.M)[1] in ("", name)
+    assert re.search(r'^const APP_ID = "(.*)";$', page, re.M)[1] == name
     # (the link of "Open in the app": what the manifest lets in and the window reads)
     link = re.search(r"intent://(\w+)\?\$\{told\}#Intent;scheme=(\w+);", page)
+    # (and where it leads without the app: a part of the website, in both its languages)
+    about = re.search(r'^const APP_PAGE = "https://syntensa.github.io/libre-panel/";$', page, re.M)
+    assert about and '${language === "de" ? "de/" : ""}#android-app' in page
+    for site in ("index.html", "de/index.html"):
+        assert ' id="android-app"' in (ROOT / "site" / site).read_text(encoding="utf-8"), site
     data = ET.parse(APP / "AndroidManifest.xml").getroot().find(".//data")
     assert (data.get(ANDROID + "host"), data.get(ANDROID + "scheme")) == link.groups()
     assert "new URLSearchParams({ address: location.host, code:" in page

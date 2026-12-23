@@ -65,7 +65,10 @@ COMPOSED = ("hero.png", "gallery.png", "social-preview.png", "studio-adapts.png"
             "live-panels.png", "hero-phone.png", "hero-phone-de.png", "one.png")  # fmt: skip
 # Those with the app or the website in them (they need Playwright): a phone becomes a panel in
 # three steps, in each README's language, and a tablet is a monitor.
-SCENES = ("phone-steps.png", "phone-steps-de.png", "wireless-monitor.png")
+SCENES = (
+    "phone-steps.png", "phone-steps-de.png", "android-app.png", "android-app-de.png",
+    "wireless-monitor.png",
+)  # fmt: skip
 # Lumen v2 on every panel the website's live panel offers (the page's live-offer): the theme's
 # version for the panel or the theme itself, the model and its frames as it is mounted.
 LIVE_PANELS = {
@@ -1496,6 +1499,8 @@ def main() -> None:
         "one.png": lambda: media_light.one(),
         "phone-steps.png": lambda: media_scene.phone_steps("en"),
         "phone-steps-de.png": lambda: media_scene.phone_steps("de"),
+        "android-app.png": lambda: media_scene.android_app("en"),
+        "android-app-de.png": lambda: media_scene.android_app("de"),
         "wireless-monitor.png": lambda: media_scene.wireless_monitor(),
     }
     for name, make in made.items():

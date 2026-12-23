@@ -17,6 +17,10 @@ protocol a panel speaks. Coming from 0.9, your settings and themes carry over as
   upright. It draws them itself, so they glide as in video mode; the PC only sends the readings.
   Off until you pair one, and only in your home network
   ([guide](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel)).
+- **An app for Android**, for what a browser cannot do: the panel as the screensaver while the
+  device charges, or as an old phone's home screen. The screen's own light follows the panel's,
+  and it finds the PC again under a new address. It is the release's `.apk`, for Android 6 and
+  newer, and speaks to your PC and to nobody else ([guide](docs/ANDROID.md#installing-it)).
 - **A tablet as a wireless monitor**: *Screen* puts a monitor, a window or a second desktop on it,
   and the *Player* its videos, as a stream made for a short delay. It goes unencrypted through
   your network ([guide](docs/CONFIGURATION.md#the-phone-or-tablet-as-a-monitor)).
@@ -35,8 +39,8 @@ protocol a panel speaks. Coming from 0.9, your settings and themes carry over as
 - A graph has no hole any more after the *Player* or a monitor was on the panel.
 
 **Not tried yet:** real phones and tablets, a real Wi-Fi, and the phone's part on Windows. It was
-tried with browsers on Linux and in emulators of Android 13, 16 and 17. How it goes for you is
-welcome in [an issue](https://github.com/syntensa/libre-panel/issues).
+tried with browsers on Linux, and it and the app in emulators of Android 13, 16 and 17. How it
+goes for you is welcome in [an issue](https://github.com/syntensa/libre-panel/issues).
 
 **The way to 1.0**
 

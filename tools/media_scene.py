@@ -594,6 +594,44 @@ def phone_steps(language: str) -> Image.Image:
     return picture
 
 
+# -- the app for Android --------------------------------------------------------------------------
+
+# How it starts, on a phone of 1080 x 2400 (tests/test_android_device.py's pictures `start-...`,
+# without Android's own bars, at half the size).
+ANDROID_START = {
+    language: Path(__file__).resolve().parent / f"readme_android_{language}.png"
+    for language in ("en", "de")
+}
+
+
+def android_app(language: str) -> Image.Image:
+    """The app for Android: how it starts on a phone, and a tablet it has made a panel."""
+    w, h = 2000, 900
+    start = Image.open(ANDROID_START[language]).convert("RGB")
+    high, border = 740, 14
+    wide = round(high * start.width / start.height)
+    tablet, across = (1280, 800), 1184
+    gap = 96
+    left = (w - wide - gap - across - 4 * border) // 2 + border
+    phone_box = (left, (h - high) // 2, wide, high)
+    panel_box = (left + wide + 2 * border + gap, (h - high) // 2, across, high)
+    devices = (
+        media_light.Device("terra", "phone", start.size, phone_box, border, 48),
+        media_light.Device("lumen-v2", "phone", tablet, panel_box, border, 34),
+    )
+    lit = media_light.light((w, h), (0.0, 0.0, 300.0, 135.0), (20.0, 15.0, 260.0, 105.0),
+                            media_light.LIT_AT)  # fmt: skip
+    picture = images.background(w, h, glow=None)
+    picture = ImageChops.add(picture, media_light.dimmed(lit, 0.75))
+    mm = media_light.millimetres(devices)
+    shown = images.on_panel("lumen-v2", devices[1].named(mm), tablet, False, language)
+    for device, screen in zip(devices, (start, shown), strict=True):
+        frame = media_light.Frame(device)
+        frame.onto(picture)
+        frame.show(picture, screen)
+    return picture
+
+
 # -- a tablet as a wireless monitor --------------------------------------------------------------
 
 # The Screen page on Linux while a tablet is a monitor of its own, right of the main one.

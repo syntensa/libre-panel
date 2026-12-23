@@ -172,7 +172,8 @@ def nodes():
     for each in root.iter("node"):
         x0, y0, x1, y1 = map(int, re.findall(r"-?\d+", each.get("bounds")))
         name = each.get("resource-id").rpartition("/")[2]
-        found.append((each.get("text"), name, each.get("enabled") == "true",
+        words = each.get("text") or each.get("content-desc")
+        found.append((words, name, each.get("enabled") == "true",
                       ((x0 + x1) // 2, (y0 + y1) // 2), y0))  # fmt: skip
     return found
 
@@ -450,6 +451,30 @@ def test_a_link_fills_the_fields_and_one_tap_connects(fresh):
             assert out == 0
 
 
+def test_the_page_in_a_browser_leads_into_the_app(fresh):
+    """The QR code opens the page in Chrome, and *Open in the app* there the app, with the
+    address and the code."""
+    if "emulator" not in adb("get-serialno"):
+        pytest.skip("it would clear what Chrome keeps")
+    if "package:com.android.chrome" not in shell("pm list packages com.android.chrome"):
+        pytest.skip("this device has no Chrome")
+    shell("am force-stop com.android.chrome; pm clear com.android.chrome")
+    # (without what it asks when it is started for the first time)
+    shell("echo 'chrome --disable-fre --no-default-browser-check --no-first-run' "
+          "> /data/local/tmp/chrome-command-line")  # fmt: skip
+    shell("am set-debug-app --persistent com.android.chrome")
+    try:
+        with Pc() as pc:
+            there = f"http://{host(pc.port)}/#{pc.code}"
+            shell(f"am start -W -a {VIEW} -d '{there}' com.android.chrome")
+            x, y = node("Open in the app", timeout=90)[3]
+            shell(f"input tap {x} {y}")
+            assert node(name="address")[0] == host(pc.port)
+            assert node(name="code")[0] == pc.code.replace("-", "")
+    finally:
+        shell("am clear-debug-app; am force-stop com.android.chrome", check=False)
+
+
 def test_a_wrong_code_and_a_wrong_address_are_said(fresh):
     with Pc() as pc:
         connect(pc.port, "WRONG234")
@@ -541,7 +566,7 @@ def test_the_computers_own_pictures(fresh, way):
         # the panel's own theme again
         pc.tell("video", on=False)
         shows((20, 60, 120))
-        until(lambda: pc.videos_over == 1, "the stream goes on")
+        until(lambda: pc.videos_over == len(pc.wishes), "the stream goes on")
 
 
 def test_the_screen_stays_on_and_only_with_the_panel(fresh):
