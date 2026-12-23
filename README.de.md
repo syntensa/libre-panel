@@ -165,7 +165,7 @@ rot pulsiert, wie auf dem echten. Ohne Installation.
 <td width="50%" valign="top">
 <a href="https://syntensa.github.io/libre-panel/de/#phones"><img src="docs/images/tile-phones.png" width="100%" alt="Ein Tablet mit Lumen v2 und ein Handy mit Terra, der Erde, die sich dreht, beide als Panel des PCs"></a><br>
 <b>Handy oder Tablet</b><br>
-<sub>Ein altes wird zum Panel, in seinem Browser. Code scannen, nichts installieren.</sub>
+<sub>Ein altes wird zum Panel oder zum kabellosen Monitor, in seinem Browser: ohne Installation.</sub>
 </td>
 <td width="50%" valign="top">
 <a href="https://syntensa.github.io/libre-panel/de/#conversation"><img src="docs/images/tile-in-conversation.png" width="100%" alt="Tube Radio, ein Theme, das ein KI-Assistent aus einem Satz gemacht hat: eine bernsteinfarbene Skala für den Prozessor und eine beleuchtete Leiste mit Zeigern"></a><br>
@@ -296,9 +296,13 @@ Ein altes Handy oder ein Tablet zeigt die Bildschirme von Libre Panel in seinem 
 Vollbild, quer oder hochkant. *Einstellungen → Panel → Handy oder Tablet als Panel* zeigt einen
 Code zum Scannen; installiert wird darauf nichts. Das Gerät zeichnet die Bildschirme selbst,
 darum gleiten sie dort wie auf einem Panel im Videomodus, während der PC nur die Messwerte
-schickt. Es ist ein Panel wie jedes andere, mit eigenem Theme, dem Licht, den Hinweisen und
-deinem Monitor oder dem Player darauf. Aus, bis du das erste koppelst
+schickt. Es ist ein Panel wie jedes andere, mit eigenem Theme, dem Licht und den Hinweisen. Aus,
+bis du das erste koppelst
 ([so geht es](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel), englisch).
+
+Es ist auch ein **kabelloser Monitor**: *Bildschirm* bringt einen Monitor, ein Fenster oder einen
+zweiten Desktop darauf und der *Player* ein Video, als Videostrom mit kurzer Verzögerung
+([so geht es](docs/CONFIGURATION.md#the-phone-or-tablet-as-a-monitor), englisch).
 
 [Auf der Website](https://syntensa.github.io/libre-panel/de/#phones)
 

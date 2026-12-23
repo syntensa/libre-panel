@@ -10,9 +10,13 @@ import io
 import json
 import os
 import re
+import shutil
 import socket
+import subprocess
+import sys
 import time
 import tomllib
+from pathlib import Path
 
 import pytest
 
@@ -31,6 +35,7 @@ from test_app_browser import (  # noqa: E402, F401
     settings_config,
     waits_for,
 )
+from test_rust_app import _engine  # noqa: E402
 from test_rust_server import x11  # noqa: E402, F401
 
 UPRIGHT = {"width": 412, "height": 915}
@@ -888,6 +893,7 @@ def test_a_monitor_of_the_phones_own_has_as_many_pixels_as_its_screen(
         assert app.state()["size"] == [1508, 680]
         page.goto(re.sub(r"#.*", "#/screen", page.url))
         page.locator("[data-mirror-source=virtual]").click()
+        expect(page.locator("[data-mirror]")).to_contain_text("phone or tablet unencrypted")
         x11.write_text("", encoding="utf-8")
         page.locator("[data-mirror-start]").click()
         expect(page.locator("[data-mirror-showing]")).to_be_visible()
@@ -899,6 +905,104 @@ def test_a_monitor_of_the_phones_own_has_as_many_pixels_as_its_screen(
         waits_for(page, lambda: not app._asked("api/phones")["phones"][0]["connected"], 20)
         page.locator("[data-mirror-start]").click()
         expect(page.locator(".toast.error")).to_contain_text("the phone is not connected")
+
+
+DESKTOP = """<body style="margin: 0; background: rgb(30, 110, 210)">
+<div id="moves" style="width: 90px; height: 90px; background: rgb(230, 180, 30)"></div>
+<script>let n = 0;
+setInterval(() => (moves.style.marginLeft = (n++ * 7) % 500 + "px"), 33)</script>"""
+
+
+@pytest.fixture
+def desktop(tmp_path, monkeypatch):
+    """An X11 screen of 640 x 416 of its own: what is started from here on is on it."""
+    if sys.platform != "linux" or not shutil.which("Xvfb") or not shutil.which("ffmpeg"):
+        pytest.skip("needs Linux with Xvfb and ffmpeg")
+    ready, says = os.pipe()
+    command = ["Xvfb", "-displayfd", str(says), "-screen", "0", "640x416x24", "-nolisten", "tcp"]
+    with subprocess.Popen(command, pass_fds=[says], stderr=subprocess.DEVNULL) as screen:
+        os.close(says)
+        with os.fdopen(ready) as out:
+            display = f":{out.readline().strip()}"
+        # (what xrandr says of such a screen, for where it is not installed)
+        folder = tmp_path / "xrandr"
+        folder.mkdir()
+        program = folder / "xrandr"
+        program.write_text(
+            "#!/bin/sh\necho 'Monitors: 1'\necho ' 0: +*screen 640/169x416/110+0+0  screen'\n"
+        )
+        program.chmod(0o755)
+        monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
+        monkeypatch.setenv("DISPLAY", display)
+        monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+        monkeypatch.delenv("XDG_SESSION_TYPE", raising=False)
+        yield
+        screen.terminate()
+
+
+def programs_of(parent, word):
+    """The programs a process started that are still there, with ``word`` in their command."""
+    found = []
+    for folder in Path("/proc").iterdir():
+        with contextlib.suppress(OSError, ValueError):
+            if folder.name.isdigit():
+                of = int((folder / "stat").read_text().rsplit(")", 1)[1].split()[1])
+                command = (folder / "cmdline").read_bytes().replace(b"\0", b" ").decode()
+                if of == parent and word in command:
+                    found.append(command)
+    return found
+
+
+@pytest.mark.parametrize("trusted", [True, False], ids=["codecs", "pieces"])
+def test_a_tablet_is_a_monitor_of_the_computer(isolated_home, adapters, desktop, trusted):
+    """The desktop as the app captures it, the engine makes it a stream and the page plays it:
+    on a page the browser trusts, and on one with an address at home; the theme again at the
+    end, and nothing goes on that was started for it."""
+    if b"live" not in subprocess.run([_engine() or "true", "version"], capture_output=True).stdout:
+        pytest.skip("needs libre-panel-engine (cargo build --release in engine/)")
+    # (127.0.0.1 is trusted; any other name over http is not)
+    own = socket.gethostname().split(".")[0].lower()
+    host = "127.0.0.1" if trusted else f"{own}.lan"
+    blue, yellow = (30, 110, 210), (230, 180, 30)
+
+    def has(colour):
+        seen = Image.open(io.BytesIO(phone.screenshot())).convert("RGB")
+        return sum(
+            count
+            for count, each in seen.getcolors(seen.width * seen.height)
+            if all(abs(a - b) < 16 for a, b in zip(each, colour, strict=True))
+        )
+
+    with settings(isolated_home) as (app, port, page):
+        kind = page.context.browser.browser_type
+        rules = f"--host-resolver-rules=MAP {host} 127.0.0.1"
+        try:
+            tablet = kind.launch(channel="chrome", args=[rules])
+        except playwright.Error:
+            pytest.skip("needs a browser with H.264 (Google Chrome; Chromium has none)")
+        # (its window's own bars above the screen's edge)
+        window = kind.launch(
+            headless=False, args=["--window-size=640,560", "--window-position=0,-90"]
+        )
+        window.new_context(no_viewport=True).new_page().set_content(DESKTOP)
+        with a_phone({"width": 640, "height": 416}, browser=tablet) as phone:
+            page.locator("#phones").get_by_role("button", name="Show the code").click()
+            phone.goto(f"http://{host}:{port}/#{code_of(page)}")
+            phone.locator("#go").tap()
+            until(phone, lambda: phone.locator("#panel").is_visible(), "no picture", 20)
+            assert not has(blue)
+            show = {"action": "show", "source": {"kind": "monitor", "id": "screen"}}
+            app._asked("api/mirror", show)
+            until(phone, lambda: has(blue) > 640 * 416 * 2, "no desktop", 30)
+            assert has(yellow) > 5000
+            stream = phone.locator("#stream > *")
+            assert stream.evaluate("(e) => e.tagName") == ("CANVAS" if trusted else "VIDEO")
+            app._asked("api/mirror", {"action": "stop"})
+            until(phone, lambda: not has(blue), "the theme does not come back", 20)
+            until(phone, lambda: stream.count() == 0, "the stream is still there")
+            until(phone, lambda: not programs_of(app.process.pid, "encode"), "it goes on")
+        window.close()
+        tablet.close()
 
 
 def test_what_may_keep_a_phone_away_is_said_when_none_comes(isolated_home, adapters):

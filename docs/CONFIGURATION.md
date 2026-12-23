@@ -581,11 +581,12 @@ only from its home screen: *Share → Add to Home Screen*. Keep the device on it
 **What goes over your network, and what does not**
 
 - The device draws the panel itself. The PC sends it the theme, the readings that theme shows, the
-  notices, and fonts and pictures the theme needs; what a plugin, the *Player* or the *Screen*
-  draws goes as pictures. The device sends back the size of its screen, how many frames a second it
-  manages and what it could not draw.
-- It goes **unencrypted**, titles of music and covers too where the theme shows them: whoever can
-  listen in on your network can read it. Use it in a network of your own, not in one you share with
+  notices, and fonts and pictures the theme needs; what a plugin draws goes as pictures, the
+  *Player* and the *Screen* as a video stream. The device sends back the size of its screen, how
+  many frames a second it manages, what it could not draw and which picture of the stream it has
+  shown.
+- It goes **unencrypted**, titles of music and covers too where the theme shows them, and the whole
+  screen where you put it there: whoever can listen in on your network can read it. Use it in a network of your own, not in one you share with
   strangers, and **never forward the port in your router**.
 - Nothing goes to the internet for it, and Libre Panel answers no address outside a home network.
 - Every device in your network can open the page and see that Libre Panel is there. Without a code
@@ -599,6 +600,28 @@ Settings takes the device and its panel away at once.
 
 Phones are served by the Libre Panel that runs in the background (*Start*, the tray), not by
 `libre-panel run`.
+
+### The phone or tablet as a monitor
+
+*Screen → As a monitor* puts a monitor of the PC, a window or a monitor of its own on it, and the
+*Player* its videos and pictures, as on any panel. A monitor of its own extends the desktop to the
+device, with as many pixels as its screen has, as it is held (on Windows with the Virtual Display
+Driver, which the same page sets up). *The theme again* ends it.
+
+They come as a video stream, up to 1920 × 1200 and 60 pictures a second, which the device's browser
+plays. It is made for a short delay: the next picture is made only when nearly all before it were
+seen, so a slow network gets fewer pictures and not late ones. While nothing changes, nothing is
+sent, and what stays still becomes sharp. A device that cannot play it gets single pictures.
+
+- **How long it takes.** Measured from the change on the desktop to the browser's screen, both on
+  one Linux computer, without a real Wi-Fi: about 30 to 70 ms, on a network slowed to 5 Mbit/s up to
+  0.2 s for a video across the whole screen. For windows, chats, a film or a second desktop; not
+  for games.
+- **What it costs the PC.** A third to two thirds of a processor core at 60 pictures a second, a
+  still desktop a tenth to a fifth of one (x264, without a graphics card's help).
+- **No sound, and no touch**: the device only looks.
+- Not tried yet with real devices' decoders, and not on Windows. Tell us how it goes for you:
+  [an issue](https://github.com/syntensa/libre-panel/issues) with the device's name is a help.
 
 ## Transitions
 

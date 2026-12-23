@@ -165,7 +165,7 @@ install.
 <td width="50%" valign="top">
 <a href="https://syntensa.github.io/libre-panel/#phones"><img src="docs/images/tile-phones.png" width="100%" alt="A tablet with Lumen v2 and a phone with Terra, the turning earth, each a panel of the PC"></a><br>
 <b>Phone or tablet</b><br>
-<sub>An old one becomes a panel, in its browser. Scan the code: nothing to install.</sub>
+<sub>An old one becomes a panel or a wireless monitor, in its browser: nothing to install.</sub>
 </td>
 <td width="50%" valign="top">
 <a href="https://syntensa.github.io/libre-panel/#conversation"><img src="docs/images/tile-in-conversation.png" width="100%" alt="Tube Radio, a theme an AI assistant made of a sentence: an amber dial for the processor and a lit scale with needles"></a><br>
@@ -288,8 +288,12 @@ An old phone or a tablet shows Libre Panel's screens in its browser, full screen
 upright. *Settings → Panel → Phone or tablet as a panel* shows a code to scan; nothing is
 installed on it. The device draws the screens itself, so they glide there as on a panel in video
 mode while the PC only sends the readings. It is a panel like any other, with its own theme, the
-light, the messages and your monitor or the Player on it. Off until you pair the first one
+light and the messages. Off until you pair the first one
 ([how](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel)).
+
+It is a **wireless monitor** too: *Screen* puts a monitor, a window or a second desktop on it and the
+*Player* a video, as a stream made for a short delay
+([how](docs/CONFIGURATION.md#the-phone-or-tablet-as-a-monitor)).
 
 [On the website](https://syntensa.github.io/libre-panel/#phones)
 

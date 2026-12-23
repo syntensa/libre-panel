@@ -189,6 +189,9 @@ export function MonitorSection() {
           </div>
         </div>`
       : null}
+    ${panels.some((panel) => panel.phone && choice.panels.includes(panel.number))
+      ? html`<${Hint}>${t("The screen goes to the phone or tablet unencrypted: whoever can listen in on your network sees it. Use it in a network of your own only.")}<//>`
+      : null}
     <div class="mirror-actions">
       ${showing
         ? html`<span class="mirror-showing" data-mirror-showing>

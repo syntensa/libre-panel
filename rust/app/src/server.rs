@@ -2737,16 +2737,20 @@ const PLAYER_ACTIONS: [&str; 11] = [
     "folder",
 ];
 
-/// The panels to play on: `{number, name}`, 1 the first, then [[panels]] that are on.
+/// The panels to play on: `{number, name}`, 1 the first, then [[panels]] that are on; a phone or
+/// tablet with `phone`.
 fn player_panels(state: &State) -> Value {
-    let entry = |number: i64, name: String| {
+    let entry = |number: i64, name: String, phone: bool| {
         let mut told = lp_py::Dict::default();
         told.insert("number".into(), Value::int(number));
         told.insert("name".into(), Value::Str(name));
+        if phone {
+            told.insert("phone".into(), Value::Bool(true));
+        }
         Value::Dict(told)
     };
     let Ok(config) = lp_config::load_config(&state.config_file, lp_config::platform()) else {
-        return Value::List(vec![entry(1, String::new())]);
+        return Value::List(vec![entry(1, String::new(), false)]);
     };
     let told = (state.controls.upgrade())
         .map(|app| app.panel.told(config.panels.len()))
@@ -2756,7 +2760,8 @@ fn player_panels(state: &State) -> Value {
         lp_devices::models::find_model(told.map_or("", |told| told.model.as_str()))
     };
     let model = lp_devices::models::set_or_said(&config.device.model, says(0));
-    let mut panels = vec![entry(1, model.map_or(String::new(), |m| m.label()))];
+    let first = model.map_or(String::new(), |m| m.label());
+    let mut panels = vec![entry(1, first, config.device.is_phone())];
     for (n, panel) in config.panels.iter().enumerate() {
         if panel.on {
             // (a phone is of no model of the catalog: as it says it is)
@@ -2767,6 +2772,7 @@ fn player_panels(state: &State) -> Value {
             panels.push(entry(
                 n as i64 + 2,
                 beside.map_or(String::new(), |m| m.label()),
+                panel.device.is_phone(),
             ));
         }
     }
