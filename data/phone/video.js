@@ -18,6 +18,9 @@
 const PAUSES = [150, 500, 1500, 3000];
 /** A picture that came and is not on the screen after so long: this player holds it back. */
 const HELD_BACK = 700;
+/** The same for a film, whose player is helped along first (Pieces.missed), which on a slow
+ * device takes half a second. */
+const HELD_BACK_FILM = 2500;
 /** What is asked for: as it is best, then less, where this device's decoder fails at it. */
 const WISHES = [
   { fps: 60, most: 1920 },
@@ -282,8 +285,8 @@ function lay(element, place, size) {
 
 /** What both ways to show it have in common: its element, laid out anew as the screen turns. */
 class Shows {
-  constructor(place, drew, broke, element) {
-    Object.assign(this, { place, drew, broke, element, size: null, there: false, over: false, last: 0, late: 0 });
+  constructor(place, drew, broke, element, patience) {
+    Object.assign(this, { place, drew, broke, element, patience, size: null, there: false, over: false, last: 0, late: 0 });
     this.turned = new ResizeObserver(() => this.size && lay(element, place, this.size));
     this.turned.observe(place);
   }
@@ -292,7 +295,7 @@ class Shows {
    * no good for a screen (it would show the last letter typed with the next one). */
   came(picture) {
     this.newest = picture;
-    this.late ||= setTimeout(() => this.isLate(picture), HELD_BACK);
+    this.late ||= setTimeout(() => this.isLate(picture), this.patience);
   }
 
   isLate(picture) {
@@ -300,7 +303,7 @@ class Shows {
     if (this.over || this.last >= this.newest.number) return;
     if (this.last < picture.number && !document.hidden) return this.broke("it holds pictures back");
     const { newest } = this;
-    const wait = Math.max(newest.came + HELD_BACK - performance.now(), 50);
+    const wait = Math.max(newest.came + this.patience - performance.now(), 50);
     this.late = setTimeout(() => this.isLate(newest), wait);
   }
 
@@ -345,7 +348,7 @@ class Shows {
 /** Each picture through the browser's decoder onto a canvas, at once. */
 class Decoded extends Shows {
   constructor(place, drew, broke) {
-    super(place, drew, broke, document.createElement("canvas"));
+    super(place, drew, broke, document.createElement("canvas"), HELD_BACK);
     this.paint = this.element.getContext("2d", { alpha: false, desynchronized: true });
     this.under = new Map();
     this.evenly = new Evenly((frame, picture) => this.draw(frame, picture));
@@ -443,6 +446,10 @@ const TICKS = 90000;
 /** How long a picture lasts in the film, in ticks: as long as a screen shows one. Shorter ones
  * are passed over where several come close together, and that way the last of them too. */
 const LASTS = TICKS / 60;
+/** The longest it gets where that is too short for the device (Pieces.missed), in ticks. */
+const LASTS_LONG = TICKS / 10;
+/** So long after it was given a picture the player has to show it, in milliseconds. */
+const MISSED = 100;
 
 /** Each picture as a piece of an MP4 file into a <video>.
  *
@@ -454,6 +461,11 @@ const LASTS = TICKS / 60;
  * to catch up made it hold back the last picture of all now and then; going to the end at once
  * would have it decode everything since the last keyframe.)
  *
+ * On a slower device a picture's moment can be over before it is decoded: the player's clock goes
+ * on as soon as it has it, stops at the film's end, and the picture is passed over without having
+ * been shown (Android's emulators do so with every fourth). Then the player goes to that picture,
+ * and those after it last longer, so that it does not happen again: `missed`.
+ *
  * A player lets go of what it has shown only as far as the last keyframe: asked for more, it
  * throws away all of the film, and what comes after it too. So the PC, told that this is a film
  * (`way=file`), sends a keyframe once enough came after the last, and as it is shown all before
@@ -461,12 +473,13 @@ const LASTS = TICKS / 60;
 class Pieces extends Shows {
   constructor(place, drew, broke) {
     const video = document.createElement("video");
-    super(place, drew, broke, video);
+    super(place, drew, broke, video, HELD_BACK_FILM);
     Object.assign(video, { muted: true, playsInline: true, disableRemotePlayback: true, autoplay: true });
     video.style.objectFit = "fill";
     this.waiting = [];
     this.under = [];
     this.time = 0;
+    this.lasts = LASTS;
     this.pieces = 0;
     this.old = 0; // (what is before this time of the film is not needed any more)
     const Source = globalThis.ManagedMediaSource || globalThis.MediaSource;
@@ -506,9 +519,9 @@ class Pieces extends Shows {
           parts.push(beginning(picture.size, sps, pps));
         }
         const nals = found.filter((unit) => kind(unit) !== SPS && kind(unit) !== PPS);
-        parts.push(piece(++this.pieces, this.time, LASTS, picture.key, nals));
+        parts.push(piece(++this.pieces, this.time, this.lasts, picture.key, nals));
         this.under.push({ picture, time: this.time / TICKS });
-        this.time += LASTS;
+        this.time += this.lasts;
       }
       this.waiting.length = 0;
       this.buffer.appendBuffer(joined(parts));
@@ -520,11 +533,27 @@ class Pieces extends Shows {
   fed() {
     if (this.over) return;
     const { element: video, buffer, old } = this;
+    clearTimeout(this.waits);
+    this.waits = setTimeout(() => this.missed(), MISSED);
     if (this.waiting.length) return this.feed();
     if (video.paused) video.play().catch(() => {});
     if (!old || video.currentTime <= old) return;
     this.old = 0;
     buffer.remove(0, old);
+  }
+
+  /** The newest picture is not on the screen, though the player had it for a while. */
+  missed() {
+    const { element: video, under } = this;
+    if (this.over || !under.length || document.hidden) return;
+    const { time } = under[under.length - 1];
+    // (its first picture is on its way, or it is going to one already; or it is still playing)
+    if (!this.last || video.seeking || video.currentTime < time) {
+      this.waits = setTimeout(() => this.missed(), MISSED);
+      return;
+    }
+    this.lasts = Math.min(this.lasts * 3, LASTS_LONG);
+    video.currentTime = time + 0.001;
   }
 
   /** Hears of the pictures the player has shown. (It does not say it of every one, but always
@@ -540,7 +569,7 @@ class Pieces extends Shows {
     } else {
       // (a film that waits at its end shows its last picture, and says a time before it)
       const each = () => {
-        if (video.readyState >= 2) this.at(video.currentTime + (1.5 * LASTS) / TICKS);
+        if (video.readyState >= 2) this.at(video.currentTime + (1.5 * this.lasts) / TICKS);
         if (!this.over) requestAnimationFrame(each);
       };
       requestAnimationFrame(each);
@@ -562,6 +591,7 @@ class Pieces extends Shows {
   close() {
     if (this.over) return;
     super.close();
+    clearTimeout(this.waits);
     this.element.removeAttribute("src");
     this.element.load();
     URL.revokeObjectURL(this.address);
