@@ -143,6 +143,7 @@ function Pairing({ state }) {
 
 export function PhonesCard() {
   const state = useStore((s) => s.phones);
+  const broken = useStore((s) => Boolean(s.settingsError)); // (no panel is added to it meanwhile)
   const [busy, setBusy] = useState(false);
   const open = Boolean(state?.pairing);
   // (looked at each second while a code is open, so that the phone's arrival shows at once)
@@ -164,7 +165,7 @@ export function PhonesCard() {
     loadSettings();
     loadPanelInfo();
   }, [state]);
-  if (state === undefined) return null;
+  if (state === undefined || broken) return null;
   const title = t("Phone or tablet as a panel");
   const text = t("An old phone or a tablet shows Libre Panel's screens in its browser, full screen. There is nothing to install on it.");
   if (!state) {

@@ -2868,7 +2868,7 @@ def test_the_update_check_is_told_as_updates_py_tells_it(servers: Any) -> None:
         _release("v1.0.0"), _release("v0.8.0"), _release("v0.9.0", prerelease=True), [], {},
         # (releases just above and well above: what is seen differs whatever version runs, a
         # release as much as a release candidate, whose own pre-releases a release never sees)
-        _release("v0.9.1"), _release("v0.10.0"),
+        _release("v0.9.1"), _release("v0.100.0"),
         _release("v0.8.2", assets=[{"name": "../x", "browser_download_url": "https://x"},
                                    {"name": "SHA256SUMS", "browser_download_url": sums}]),
         "nothing",
