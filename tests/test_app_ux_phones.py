@@ -101,12 +101,20 @@ def shows(page, wanted, timeout=10):
 
 
 def heard(page, pc):
-    """What the stand-in program was told and given, as the page passed it on, and the frames it
-    drew. (The page says so with every word about itself: every ten seconds.)"""
+    """What the stand-in program was told and given, as the page passed it on, the frames it drew,
+    and the rates it was told. (The page says so with every word about itself: every ten
+    seconds.)"""
     said = [json.loads(body) for _, path, body in list(pc.asked) if path == "/told"]
     told = [word for each in said for word in each["warnings"]]
-    frames = [int(word.split()[1]) for word in told if word.startswith("frames ")]
-    return [word for word in told if not word.startswith("frames ")], frames
+    counts: dict[str, list[int]] = {"frames": [], "fps": []}
+    words = []
+    for word in told:
+        kind, _, number = word.partition(" ")
+        if kind in counts:
+            counts[kind].append(int(number))
+        else:
+            words.append(word)
+    return words, counts["frames"], counts["fps"]
 
 
 # -- getting in ---------------------------------------------------------------------------------
@@ -288,7 +296,7 @@ def test_messages_reach_the_program_in_their_order_and_nothing_else_does():
         for kind in ("readings", "notice", "light", "readings"):
             pc.tell(kind, text="ein Gruß, zwei\nZeilen", brightness=40)
         until(page, lambda: pc.told(), timeout=20)
-        said, _ = heard(page, pc)
+        said, *_ = heard(page, pc)
         assert said == ["start en", "look", "readings", "notice", "light 40", "readings"]
 
 
@@ -298,7 +306,7 @@ def test_nothing_is_drawn_while_nothing_moves():
         pc.look(colour=(5, 5, 5))
         shows(page, (5, 5, 5))
         until(page, lambda: len(heard(page, pc)[1]) >= 2, timeout=25)
-        _, frames = heard(page, pc)
+        _, frames, _ = heard(page, pc)
         assert frames == [1, 1]  # one frame, and none in the ten seconds after it
         pc.tell("readings", colour=[6, 6, 6])
         shows(page, (6, 6, 6))
@@ -337,6 +345,9 @@ def test_the_rate_is_what_the_phone_manages_with_half_its_time_left():
         page.wait_for_timeout(1500)
         assert counted(page) <= 12
         until(page, lambda: pc.told()["fps"] >= 15, timeout=30)
+        # (the program knows the rate: what glides is laid out for it)
+        rates = heard(page, pc)[2]
+        assert rates[:3] == [20, 30, 25] and 10 in rates and rates[-1] == pc.told()["fps"]
 
 
 def test_a_phone_that_is_turned_says_so_once_it_rests():
@@ -746,7 +757,7 @@ def test_a_phone_comes_in_and_goes_again(isolated_home, adapters):
     device = '[device]\ndriver = "virtual"\nbrightness = 40'
     with (
         settings(isolated_home, device) as (_, port, page),
-        a_phone(expected=["wasm", "403", "404"], browser=page.context.browser) as phone,
+        a_phone(expected=["403"], browser=page.context.browser) as phone,
     ):
         card = page.locator("#phones")
         expect(card).to_contain_text("unencrypted")
@@ -796,6 +807,63 @@ def test_a_phone_comes_in_and_goes_again(isolated_home, adapters):
         assert settings_config().device.driver == "virtual"
         assert settings_config().device.brightness == 40
         waits_for(page, lambda: not listens(port))
+
+
+def test_the_phone_draws_the_panel_the_app_tells_it(isolated_home, adapters):
+    """The app, its line and the program that draws on the phone, together: the theme fills the
+    screen, another one and a turned phone are followed, and so are a message and the light."""
+
+    def panel():
+        """The picture on the phone: its size, how many colours it has, and how light it is."""
+        size, colours, light = phone.evaluate(
+            """() => {
+              const canvas = document.getElementById("panel");
+              if (canvas.hidden) return [[0, 0], 0, 0];
+              const { width, height } = canvas;
+              const pixels = new Uint32Array(
+                canvas.getContext("2d").getImageData(0, 0, width, height).data.buffer);
+              let light = 0;
+              for (const pixel of pixels) light = Math.max(light, (pixel >> 8) & 255);
+              return [[width, height], new Set(pixels).size, light];
+            }"""
+        )
+        return tuple(size), colours, light
+
+    def shape():
+        (width, height), colours, _ = panel()
+        return colours > 500 and round(width / height, 2)
+
+    def theme(name):
+        config = isolated_home / "config.toml"
+        text = config.read_text(encoding="utf-8")
+        config.write_text(
+            re.sub(r'(?m)^theme = ".*"$', f'theme = "{name}"', text, count=1), "utf-8"
+        )
+
+    with (
+        settings(isolated_home) as (app, port, page),
+        a_phone(browser=page.context.browser) as phone,
+    ):
+        page.locator("#phones").get_by_role("button", name="Show the code").click()
+        phone.goto(f"http://127.0.0.1:{port}/#{code_of(page)}")
+        phone.locator("#go").tap()
+        until(phone, lambda: shape() == 0.45, "no picture", 20)
+        expect(phone.locator("#note")).to_be_hidden()
+        # another theme, by the upright version made for such a screen
+        theme("almanac")
+        until(phone, lambda: "theme almanac-vertical" in "".join(app.said), "no other theme", 20)
+        # turned: laid out for the screen as it lies now
+        phone.evaluate("document.exitFullscreen()")
+        phone.wait_for_function("!document.fullscreenElement")
+        phone.set_viewport_size(LYING)
+        until(phone, lambda: shape() == 2.22, "not turned", 20)
+        assert app.state()["size"][0] > app.state()["size"][1]
+        # a little light, and none
+        assert panel()[2] > 200
+        app._asked("api/settings", {"set": {"device.brightness": 30}})
+        until(phone, lambda: 40 < panel()[2] < 100, "not dimmed", 20)
+        app._asked("api/settings", {"set": {"device.brightness": 0}})
+        until(phone, lambda: panel()[1:] == (1, 0), "not dark", 20)
 
 
 def test_what_may_keep_a_phone_away_is_said_when_none_comes(isolated_home, adapters):

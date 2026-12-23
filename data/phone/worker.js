@@ -25,6 +25,8 @@ let last = -Infinity;
 let shown = null;
 /** the buffer of the last frame, back from the page */
 let spare = null;
+/** the files the page was asked for that neither came nor were given up */
+const asked = new Set();
 
 // -- how often ------------------------------------------------------------------------------------
 
@@ -109,15 +111,24 @@ function failed(error) {
 
 // -- what the page says ---------------------------------------------------------------------------------
 
+/** What the program misses, asked of the page: each file once. */
+function bring(missing) {
+  const needs = missing.filter((name) => !asked.has(name));
+  if (!needs.length) return;
+  needs.forEach((name) => asked.add(name));
+  postMessage({ needs });
+}
+
 function take(data) {
   if (data.line !== undefined) {
-    const needs = program.live(data.line, performance.now() / 1000);
-    if (needs.length) postMessage({ needs });
+    bring(program.live(data.line, performance.now() / 1000));
     plan();
   } else if (data.file) {
-    const needs = program.file(data.file, new Uint8Array(data.bytes));
-    if (needs.length) postMessage({ needs });
+    asked.delete(data.file);
+    bring(program.file(data.file, new Uint8Array(data.bytes)));
     plan();
+  } else if (data.missed) {
+    asked.delete(data.missed); // (asked for again with the next message, if it still counts)
   }
 }
 

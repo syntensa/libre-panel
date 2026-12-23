@@ -1144,9 +1144,10 @@ impl Drop for Seated {
 }
 
 impl Seated {
-    fn is(&self, phone: &str) {
+    /// Whose connection it is from now on; None: nobody's.
+    fn is(&self, phone: Option<&str>) {
         if let Some(seat) = self.gate.seats().get_mut(&self.number) {
-            seat.phone = Some(phone.to_string());
+            seat.phone = phone.map(String::from);
         }
     }
 
@@ -1862,6 +1863,9 @@ fn answered(
     if (method, path) == ("POST", "/pair") {
         let told = request.json().unwrap_or_default();
         let of = |key: &str| told.get(key).and_then(Value::as_str).unwrap_or("");
+        // (a phone that comes in again may ask on a connection it had before: those end now,
+        // and this one is to bring the answer)
+        seated.is(None);
         return Some(match shared.pair(of("code"), of("name")) {
             Ok(told) => Answer::json(200, &told),
             Err((status, reason, why)) => Answer::refused(status, reason, &why),
@@ -1871,7 +1875,7 @@ fn answered(
         let why = t("This phone is not paired, or was removed. Make a code on the PC.");
         return Some(Answer::refused(403, "token", &why));
     };
-    seated.is(&phone);
+    seated.is(Some(&phone));
     let line = || phone_line::line(&phone);
     Some(match (method, path) {
         ("GET", "/live") => {
@@ -2962,8 +2966,31 @@ mod tests {
             .unwrap();
         let pairing = told["pairing"].as_dict().unwrap().clone();
         assert_eq!(pairing["again"], text(&id));
-        let (status, told) = here.try_code(pairing["code"].as_str().unwrap());
-        assert_eq!((status, &told["id"]), (200, &text(&id)));
+        // (on a connection it had before, as browsers do: the others end, this one answers)
+        let mut kept = here.connect();
+        let ask = |path: &str, headers: &str, body: &str| {
+            let host = format!("Host: 127.0.0.1:{}\r\n{headers}", here.port);
+            let kind = format!(
+                "Content-Type: application/json\r\nContent-Length: {}",
+                body.len()
+            );
+            format!("POST {path} HTTP/1.1\r\n{host}{kind}\r\n\r\n{body}")
+        };
+        let told = ask("/told", &with_token(&old), "{}");
+        kept.write_all(told.as_bytes()).unwrap();
+        let mut some = [0u8; 2048];
+        let count = kept.read(&mut some).unwrap();
+        assert!(some[..count].starts_with(b"HTTP/1.1 200 "));
+        let code = pairing["code"].as_str().unwrap();
+        let body = format!("{{\"code\": \"{code}\", \"name\": \"x\"}}");
+        let last = ask("/pair", "Connection: close\r\n", &body);
+        kept.write_all(last.as_bytes()).unwrap();
+        let mut back = String::new();
+        kept.read_to_string(&mut back).unwrap();
+        assert!(back.starts_with("HTTP/1.1 200 "), "{back}");
+        let told = back.split_once("\r\n\r\n").unwrap().1;
+        let told = lp_py::json::loads(told).unwrap().as_dict().unwrap().clone();
+        assert_eq!(told["id"], text(&id));
         let new = told["token"].as_str().unwrap();
         assert_eq!(here.text(), config); // (its panel, its theme and its name stay)
         assert_eq!(next_line(&mut live).unwrap(), NO_VIDEO);

@@ -847,7 +847,7 @@ jobs:
           LP_GOLDEN: ${{ inputs.answers && 'record' || '' }}
           # (their cases as they were made, of what the Python app told then: tests/golden/given,
           # given/win32)
-        run: python -u -X faulthandler -m pytest -v -rfE --durations=20 tests/test_rust_app.py tests/test_rust_mcp.py tests/test_usb_capture.py tests/test_rust_mqtt_out.py tests/test_rust_plugins.py tests/test_community_theme.py tests/test_check_tools.py
+        run: python -u -X faulthandler -m pytest -v -rfE --durations=20 tests/test_rust_app.py tests/test_phone_panel.py tests/test_rust_mcp.py tests/test_usb_capture.py tests/test_rust_mqtt_out.py tests/test_rust_plugins.py tests/test_community_theme.py tests/test_check_tools.py
       - name: The stacks of a comparison that hung
         if: failure()
         shell: bash
