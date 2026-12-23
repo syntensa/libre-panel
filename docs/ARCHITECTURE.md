@@ -37,10 +37,11 @@ Windows, and the plugin host, in which Python plugins run.
 | `src/libre_panel` | The plugin host and the plugin API (Python): plugins run there, in a process of their own ([Plugins](PLUGINS.md)). The tests also ask some of its modules (`config`, `cards`, `devices/models`) what the Rust crates must match. |
 | `tests/` | pytest. The `test_rust_*.py` files run the crates through `lp-check`: those marked `snapshot` against the app's answers as last recorded in `tests/golden` (first the Python app's, since its removal the Rust app's; `golden.py`; `given/` what the cases were made of, `linux/` and `win32/` the answers by system), others against Pillow and Python's own library. A snapshot test passes while the app answers the same; a change meant to be seen is accepted by recording anew: `LP_GOLDEN=record` here, CI's run by hand with "answers" for both systems (`golden.py take`). |
 | `tools/` | Programs for the project, not the app: `check_pages.py` (the README's, the website's and the release notes' links and pictures), `web_panel.py`, `web_capture.py`, `readme_images.py` and `readme_media.py` (the pictures and clips), `design.py`, `themes_v2.py`, `community_theme.py`, `soak.py` and others. |
+| `android/` | The app for Android: a shell round the page phones get from the PC ([ANDROID.md](ANDROID.md)). |
 | `site/` | The website on GitHub Pages, English and German (`de/`), with `live/`, the live panel, and `capture/`, the page that reads a USB capture ([WEBSITE.md](WEBSITE.md)). |
 | `community/themes` | The community's themes: `index.json` and each theme's zip and picture, which the app lists and installs ([Community themes](THEMES.md#community-themes)). |
 | `packaging/` | The downloads: the Windows setup (`windows/`), the AppImage (`linux/`), the plugin host's build (`pyinstaller/`), the programs they carry and their licences ([RELEASING.md](RELEASING.md)). |
-| `.github/workflows` | CI (`ci.yml`), the website (`pages.yml`), the release (`release.yml`), the check of a shared theme (`community-theme.yml`). |
+| `.github/workflows` | CI (`ci.yml`), the website (`pages.yml`), the release (`release.yml`), the check of a shared theme (`community-theme.yml`), the app for Android (`android.yml`). |
 
 ## For someone new
 

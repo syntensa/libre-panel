@@ -6,6 +6,7 @@ is not on PyPI: pip and pipx install the release's wheel by its link.
 | Channel | For | Built by |
 |---|---|---|
 | GitHub Release downloads | everyone, no Python needed | `release.yml`: Windows setup + portable zip, Linux AppImage + tarball, the wheels for pip and pipx (Linux, Windows) |
+| The app for Android | phones and tablets that are a panel | `android.yml`, which `release.yml` calls: the APK among the downloads, where the repository has the maintainer's key ([ANDROID.md](ANDROID.md#for-the-maintainer-the-key)); the bundle for Google Play from a run by hand |
 | Distribution packages (winget, Flathub, AUR) | later | community / follow-up |
 
 ## One-time setup

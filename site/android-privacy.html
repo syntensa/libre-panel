@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy: Libre Panel for Android</title>
+<meta name="description" content="What the app Libre Panel for Android keeps, what it sends, and to whom: it collects nothing and speaks only to your own PC.">
+<link rel="canonical" href="https://syntensa.github.io/libre-panel/android-privacy.html">
+<link rel="alternate" hreflang="en" href="https://syntensa.github.io/libre-panel/android-privacy.html">
+<link rel="alternate" hreflang="de" href="https://syntensa.github.io/libre-panel/de/android-privacy.html">
+<meta name="theme-color" content="#070a0e">
+<link rel="icon" type="image/png" href="images/icon.png">
+<link rel="stylesheet" href="site.css">
+<style>
+.paper { max-width: 760px; margin: 0 auto; padding: 56px var(--gutter) 80px; }
+.paper .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-weight: 600; margin-bottom: 34px; }
+.paper .brand img { width: 30px; height: 30px; }
+.paper h1 { font-size: clamp(30px, 5vw, 42px); }
+.paper .lead { margin-top: 18px; font-size: 20px; color: var(--text); }
+.paper h2 { margin-top: 40px; font-size: 23px; }
+.paper p, .paper ul { margin-top: 12px; }
+.paper li { position: relative; padding-left: 20px; margin-top: 8px; }
+.paper li::before { content: ""; position: absolute; left: 2px; top: 0.7em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.paper .small { margin-top: 44px; color: var(--muted); font-size: 15px; }
+</style>
+</head>
+<body>
+<main class="paper">
+<a class="brand" href="./"><img src="images/icon.png" width="30" height="30" alt=""><span>Libre Panel</span></a>
+<h1>Privacy: Libre Panel for Android</h1>
+<p class="lead">The app collects nothing. It speaks to one computer alone, the PC in your home network that you connect it with. There is no account, no advertising, no analytics and no crash reporter.</p>
+<p><a href="de/android-privacy.html" hreflang="de" lang="de">Deutsch</a></p>
+<h2>What the app sends, and where</h2>
+<p>To your PC, over your home network, and only once you have connected the two with a code:</p>
+<ul>
+<li>the code you typed and the model name of the device, as the name your PC shows for it,</li>
+<li>the size of its screen, how many pictures a second it draws and what it could not draw,</li>
+<li>the key it got from your PC, with each request, so that the PC knows it.</li>
+</ul>
+<p>Your PC sends the app what the panel shows: a theme, readings of the PC, the titles and covers of music where the theme shows them, notices. Nothing of this leaves your home network, and none of it reaches us.</p>
+<p>It goes unencrypted, as addresses in a home network have no certificates. Whoever can listen in on your network can read it. So use the app in a network of your own, not in one you share with strangers. The app connects only to addresses of a home network and refuses all others.</p>
+<p>If your PC gets another address, the app asks the addresses of your home network one after the other whether your PC is there. It tells them a random number and the number under which your PC knows the device, nothing else. Where you type a name instead of an address, your network is asked for the address behind it.</p>
+<h2>What the app keeps on the device</h2>
+<ul>
+<li>your PC's address and the key that lets this device in,</li>
+<li>files of the panel (fonts, pictures), so that they need not be fetched again.</li>
+</ul>
+<p>Both stay in the app's private storage and go into no backup. <b>Connect with another PC</b> replaces them; uninstalling the app, or <b>Clear storage</b> in Android's settings, deletes them. Your PC forgets the device with <b>Remove</b> in Libre Panel's settings.</p>
+<h2>What the app may do</h2>
+<p>It has the permission for the network, and from Android 17 on it asks for the home network where Android wants that. It asks for no camera, no location, no contacts and no files.</p>
+<h2>The demonstration</h2>
+<p>It runs on the device from the app's own files, with made-up readings, and asks nothing of any network.</p>
+<h2>What others do</h2>
+<p>Pages in an app are drawn by Android System WebView, a part of Android that comes from Google. The app has switched off its usage statistics and its check of addresses. If you install the app from Google Play, <a href="https://policies.google.com/privacy">Google's privacy policy</a> applies to the store; where you have allowed Android to share usage and diagnostics, Google also shows us that the app crashed and on which model, without your name. The buttons <b>Website</b> and <b>Privacy</b> in the app open your browser at this website, which is on GitHub Pages: <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>.</p>
+<h2>Questions</h2>
+<p>Libre Panel is free software; <a href="https://github.com/syntensa/libre-panel/tree/main/android">the app's source</a> is open to everyone. Ask in the <a href="https://github.com/syntensa/libre-panel/issues">issues on GitHub</a>, or <a href="https://github.com/syntensa/libre-panel/security/advisories/new">in private</a> where it is about security.</p>
+<p class="small">Libre Panel contributors. Version of this page: December 2026. If it changes, its earlier versions stay in the project's history.</p>
+</main>
+</body>
+</html>

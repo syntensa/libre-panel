@@ -1,0 +1,21 @@
+Libre Panel zeigt, wie es deinem PC geht: Temperaturen, Last und Lüfter, die Uhrzeit, das Wetter, was gerade spielt. Mit dieser App wird ein altes Handy oder ein Tablet in deinem Heimnetz zu seinem Panel, neben einem USB-Panel oder statt eines solchen.
+
+Du brauchst Libre Panel auf deinem PC (Windows oder Linux). Es kostet nichts: https://syntensa.github.io/libre-panel/de/
+Ohne PC zeigt die „Vorführung ohne PC“, wie es aussieht.
+
+SO FÄNGT ES AN
+Am PC: Einstellungen, Panel, „Handy oder Tablet als Panel“, „Code anzeigen“. In der App tippst du die Adresse und den Code ein, die dort stehen, oder du scannst den QR-Code mit deiner Kamera und tippst auf „In der App öffnen“. Mehr ist es nicht: Das Gerät merkt es sich.
+
+WAS DU BEKOMMST
+• Jedes Theme von Libre Panel, passend für deinen Bildschirm, hochkant oder quer
+• Flüssige Bewegung: Das Gerät zeichnet das Panel selbst, dein PC schickt nur die Messwerte
+• Es wechselt mit dem, was du tust: Spielmodus, Bildschirme im Wechsel, Hinweise, nachts gedimmt
+• Der Bildschirm bleibt an, solange das Panel läuft
+• Als Bildschirmschoner: Android zeigt das Panel von selbst, während das Gerät lädt
+• Als Startbildschirm, für ein altes Handy, das nichts anderes mehr sein soll
+• Es kommt von selbst zurück, wenn das WLAN weg war, der PC geschlafen hat oder seine Adresse eine andere ist
+
+WAS SIE NICHT TUT
+Kein Konto, keine Werbung, keine Analyse, nichts in der Cloud. Die App spricht mit deinem PC in deinem Heimnetz und mit niemandem sonst. Was das Panel zeigt, geht in diesem Netz unverschlüsselt über die Leitung: Benutze sie in deinem eigenen Netz. Sie kann deinen PC nicht steuern, nur zeigen.
+
+Die App ist freie Software (GPL-3.0-or-later). Quelltext und Fragen: https://github.com/syntensa/libre-panel

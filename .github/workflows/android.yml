@@ -1,0 +1,269 @@
+name: Android
+
+# Libre Panel's app for Android (android/, docs/ANDROID.md): built, its classes tested, and tried in
+# emulators against a stand-in for the PC and against Libre Panel itself. Not part of ci.yml, as
+# most changes do not touch it: only when the app changes, the page it shows or the server that
+# page talks to; by hand; and for a release (release.yml), which also has it signed.
+
+on:
+  push:
+    branches-ignore: ["handoff/**"]
+    paths:
+      - "android/**"
+      - "data/phone/**"
+      - "rust/app/src/phones.rs"
+      - "site/live/**"
+      - "tests/phone_pc.py"
+      - "tests/phone_program.js"
+      - "tests/test_android_app.py"
+      - "tests/test_android_device.py"
+      - ".github/workflows/android.yml"
+  # by hand, "signed": the APK and the bundle for Google Play, signed, as files of the run
+  # (docs/ANDROID.md: what the maintainer uploads to the store)
+  workflow_dispatch:
+    inputs:
+      signed:
+        description: "Also make the signed APK and the bundle for Google Play"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      signed:
+        type: boolean
+        default: false
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'push' && format('android-{0}', github.ref) || format('android-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}
+
+env:
+  # (what android/build.py names: SDK)
+  PLATFORM: "platforms;android-36"
+  BUILD_TOOLS: "build-tools;36.0.0"
+
+jobs:
+  build:
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: The parts of the Android SDK the app is built with
+        # (the runner has most of them; a licence it has not accepted stops this, and is not
+        # accepted here)
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$PLATFORM" "$BUILD_TOOLS" < /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" \
+            "build-tools;37.0.0" < /dev/null || echo "::notice::no SDK for Android 17 here"
+      - name: The plain classes' tests
+        run: python android/build.py test
+      - name: The APK to try
+        run: python android/build.py apk
+      - name: The same, made for Android 17
+        # (what Google Play will ask for from 2027 on: the permission for the home network)
+        run: |
+          if [ -d "$ANDROID_HOME/platforms/android-37.0" ]; then
+            python android/build.py apk --target 37 --out android/build/37
+          fi
+      - name: The APK and the bundle as for a release, unsigned, twice the same
+        # (nothing of the time or the runner may be in them: F-Droid and anyone else can build
+        # them again and compare)
+        run: |
+          python android/build.py release --out one
+          python android/build.py release --out two
+          for file in one/*.apk one/*.aab; do cmp "$file" "two/${file#one/}"; done
+          sha256sum one/*.apk one/*.aab
+          ls -l one/*.apk one/*.aab
+      - run: pip install -e ".[dev]" playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: The page through the app's relay, its words, its manifest
+        run: python -m pytest -q -rs tests/test_android_app.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-to-try
+          path: |
+            android/build/*.apk
+            android/build/37/*.apk
+          retention-days: 7
+
+  libre-panel:
+    # Libre Panel itself, for the app to be let in by: with the dependencies as ci.yml's job
+    # rust-linux compiled them, where it kept them for this lock and compiler
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: GTK and WebKitGTK for the window
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev
+      - id: rust-key
+        run: |
+          compiler=$(rustc -V | cut -d' ' -f2,3 | tr -d '(' | tr ' ' '-')
+          echo "key=rust-deps-rust-linux-$RUNNER_OS-$ImageOS-$compiler" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            rust/target/
+          key: ${{ steps.rust-key.outputs.key }}-${{ hashFiles('rust/Cargo.lock') }}
+      - working-directory: rust
+        run: cargo build --release
+      - name: Its programs in one file (their rights stay)
+        run: |
+          cd rust/target/release
+          tar -cf ../../../programs.tar $(find . -maxdepth 1 -type f -executable)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-libre-panel
+          path: programs.tar
+          retention-days: 1
+
+  device:
+    needs: [build, libre-panel]
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # an Android whose WebView is too old for the page and is never renewed in an emulator:
+          # the app has to say so
+          - { api: "28", image: "system-images;android-28;google_apis;x86_64" }
+          - { api: "33", image: "system-images;android-33;google_apis;x86_64" }
+          - { api: "36", image: "system-images;android-36;google_apis;x86_64" }
+          # Android 17 with the app made for it: the question about the home network
+          - { api: "37", image: "system-images;android-37.0;google_apis;x86_64", target: "37", trial: true }
+    # (a system image that is not there, or not under a licence this runner has accepted, is no
+    # fault of the app's: said, and the others count)
+    continue-on-error: ${{ matrix.trial == true }}
+    name: device (Android API ${{ matrix.api }})
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      # (playwright: test_app_browser.py, which starts Libre Panel, asks for it; no browser)
+      - run: pip install -e ".[dev]" playwright
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-to-try
+          path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-libre-panel
+      - name: Libre Panel's programs where the tests look for them
+        run: |
+          mkdir -p rust/target/release
+          tar -xf programs.tar -C rust/target/release && rm programs.tar
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libgtk-3-0 libwebkit2gtk-4.1-0 \
+            libayatana-appindicator3-1
+      - name: The emulator may use the processor's own virtual machines
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android ${{ matrix.api }} started
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$tools/sdkmanager" platform-tools emulator "$IMAGE" < /dev/null
+          echo no | "$tools/avdmanager" create avd --name panel --package "$IMAGE" --device pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd panel -no-window -no-audio -no-boot-anim \
+            -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 3072 -cores 4 \
+            > emulator.log 2>&1 &
+          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+      - name: The app on it
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          LIBRE_PANEL_ANDROID_APK=$(ls apk/${TARGET:+$TARGET/}*.apk)
+          export LIBRE_PANEL_ANDROID_APK
+          python -m pytest -v -s -rs tests/test_android_device.py
+      - name: What the device said
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p said
+          adb="$ANDROID_HOME/platform-tools/adb"
+          timeout 60 "$adb" logcat -d > said/logcat.txt || true
+          timeout 60 "$adb" exec-out screencap -p > said/last.png || true
+          cp -r pictures said/ 2> /dev/null || true
+          tail -n 100 emulator.log > said/emulator.txt || true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: android-said-${{ matrix.api }}
+          path: said
+          retention-days: 7
+
+  signed:
+    # The APK for GitHub's release and the bundle for Google Play, signed with the maintainer's
+    # key where the repository has it as secrets; without them this says so and makes nothing.
+    # Only for the project itself: a pull request's run never comes here.
+    needs: [build, device]
+    if: ${{ inputs.signed && github.event_name != 'pull_request' }}
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - name: Is the key there?
+        id: key
+        run: |
+          if [ -n "$KEYSTORE" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "there=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No key for the Android app (secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD, docs/ANDROID.md): the release has no APK"
+          fi
+      - if: steps.key.outputs.there == 'true'
+        uses: actions/checkout@v5
+      - if: steps.key.outputs.there == 'true'
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - if: steps.key.outputs.there == 'true'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - if: steps.key.outputs.there == 'true'
+        name: Built and signed
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$PLATFORM" "$BUILD_TOOLS" < /dev/null
+          umask 077
+          export ANDROID_KEYSTORE="$RUNNER_TEMP/libre-panel.keystore"
+          trap 'rm -f "$ANDROID_KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > "$ANDROID_KEYSTORE"
+          unset KEYSTORE
+          python android/build.py release
+          "$ANDROID_HOME/build-tools/${BUILD_TOOLS#*;}/apksigner" verify --print-certs \
+            android/build/*.apk
+      - if: steps.key.outputs.there == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-signed
+          path: |
+            android/build/*.apk
+            android/build/*.aab
+          retention-days: 7

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Above the start: the mark of rust/render/src/branding.rs (mark_svg), in its measures -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="84dp"
+    android:height="84dp"
+    android:viewportWidth="84"
+    android:viewportHeight="84">
+    <path
+        android:pathData="M77.42,37.88A36.67,36.67 0 0 1 67.93,73.3"
+        android:strokeColor="#2a3440"
+        android:strokeLineCap="round"
+        android:strokeWidth="9.53" />
+    <path
+        android:pathData="M16.07,73.3A36.67,36.67 0 1 1 77.42,37.88"
+        android:strokeColor="#2ee6d6"
+        android:strokeLineCap="round"
+        android:strokeWidth="9.53" />
+    <path
+        android:fillColor="#e8eef4"
+        android:pathData="M26.23,46.64h2.93a2.93,2.93 0 0 1 2.93,2.93v9.53a2.93,2.93 0 0 1 -2.93,2.93h-2.93a2.93,2.93 0 0 1 -2.93,-2.93v-9.53a2.93,2.93 0 0 1 2.93,-2.93z" />
+    <path
+        android:fillColor="#e8eef4"
+        android:pathData="M40.53,37.84h2.93a2.93,2.93 0 0 1 2.93,2.93v18.33a2.93,2.93 0 0 1 -2.93,2.93h-2.93a2.93,2.93 0 0 1 -2.93,-2.93v-18.33a2.93,2.93 0 0 1 2.93,-2.93z" />
+    <path
+        android:fillColor="#2ee6d6"
+        android:pathData="M54.83,29.04h2.93a2.93,2.93 0 0 1 2.93,2.93v27.13a2.93,2.93 0 0 1 -2.93,2.93h-2.93a2.93,2.93 0 0 1 -2.93,-2.93v-27.13a2.93,2.93 0 0 1 2.93,-2.93z" />
+</vector>
