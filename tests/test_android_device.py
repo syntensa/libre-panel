@@ -463,6 +463,9 @@ def test_the_page_in_a_browser_leads_into_the_app(fresh):
     shell("echo 'chrome --disable-fre --no-default-browser-check --no-first-run' "
           "> /data/local/tmp/chrome-command-line")  # fmt: skip
     shell("am set-debug-app --persistent com.android.chrome")
+    # (and without its question about notifications, which lies over the page from Android 13 on)
+    asks = "android.permission.POST_NOTIFICATIONS"
+    shell(f"pm grant com.android.chrome {asks}", check=False)
     try:
         with Pc() as pc:
             there = f"http://{host(pc.port)}/#{pc.code}"
