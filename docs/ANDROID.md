@@ -166,16 +166,23 @@ nobody but you makes it, on your own computer, and it is never in the repository
 [adoptium.net](https://adoptium.net), with the choices as they are. Open a new terminal (Windows:
 *Terminal* or *PowerShell*) and type `keytool -help`: it lists commands beginning with `-certreq`.
 
-**2. The key.** Go to a folder of your own that no cloud copies, and type this in one line:
+**2. The key.** Make a folder of your own that no cloud copies and go into it (a terminal on Windows may
+begin in `C:\WINDOWS\system32`, where no file can be written):
 
 ```
-keytool -genkeypair -keystore libre-panel.keystore -storetype PKCS12 -alias libre-panel -keyalg RSA -keysize 4096 -validity 36500
+mkdir $HOME/libre-panel-key
+cd $HOME/libre-panel-key
+```
+
+Then type this in one line:
+
+```
+keytool -genkeypair -keystore libre-panel.keystore -storetype PKCS12 -alias libre-panel -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=Libre Panel"
 ```
 
 It asks for a password (nothing shows while you type; let a password manager make one of 20 letters and
-digits), then for it again. Then it asks who you are. That goes into the certificate, which everybody
-can read: answer *first and last name* with `Libre Panel`, press Enter at the others, and `yes` at the
-end (`ja` where it asks in German). It says *Generating 4,096 bit RSA key pair*, and the folder has `libre-panel.keystore`, about 4 KB.
+digits), then for it again, and says *Generating 4,096 bit RSA key pair*. `Libre Panel` goes into the
+certificate as its owner, which everybody can read. The folder now has `libre-panel.keystore`, about 4 KB.
 
 **3. What it is known by.**
 
