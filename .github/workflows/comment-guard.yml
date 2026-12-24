@@ -1,0 +1,32 @@
+# A comment by a stranger that tells readers to download a program and start it (bots answer
+# reports with such "fixes") is replaced by a warning: tools/comment_guard.py. Not looked at: the
+# project's own people, whoever has contributed, and the person whose issue it is, who may quote
+# what they were told. What the comment says is read from the event's file, never put into a command.
+name: Comment guard
+
+on:
+  issue_comment:
+    types: [created, edited]
+
+permissions: {}
+
+jobs:
+  look:
+    if: >-
+      github.event.comment.user.login != github.event.issue.user.login &&
+      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"]'), github.event.comment.author_association)
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/comment_guard.py
+          sparse-checkout-cone-mode: false
+      - run: python3 -I tools/comment_guard.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

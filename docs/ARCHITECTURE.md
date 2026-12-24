@@ -41,7 +41,7 @@ Windows, and the plugin host, in which Python plugins run.
 | `site/` | The website on GitHub Pages, English and German (`de/`), with `live/`, the live panel, and `capture/`, the page that reads a USB capture ([WEBSITE.md](WEBSITE.md)). |
 | `community/themes` | The community's themes: `index.json` and each theme's zip and picture, which the app lists and installs ([Community themes](THEMES.md#community-themes)). |
 | `packaging/` | The downloads: the Windows setup (`windows/`), the AppImage (`linux/`), the plugin host's build (`pyinstaller/`), the programs they carry and their licences ([RELEASING.md](RELEASING.md)). |
-| `.github/workflows` | CI (`ci.yml`), the website (`pages.yml`), the release (`release.yml`), the check of a shared theme (`community-theme.yml`), the app for Android (`android.yml`). |
+| `.github/workflows` | CI (`ci.yml`), the website (`pages.yml`), the release (`release.yml`), the check of a shared theme (`community-theme.yml`), the app for Android (`android.yml`); the guard that takes malware lures out of strangers' comments (`comment-guard.yml`, `tools/comment_guard.py`) |
 
 ## For someone new
 
