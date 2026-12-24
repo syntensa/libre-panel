@@ -2,6 +2,12 @@ name: Bug report
 description: Something does not work as expected
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: >-
+        **Beware of malware bots:** some answer reports with a "fix": a line to paste into PowerShell
+        (`iex`, `irm`) or an archive to download, often from an account that looks real. It comes by
+        e-mail too. Nobody from this project asks for that; please don't run it.
   - type: textarea
     id: what
     attributes:

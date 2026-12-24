@@ -566,6 +566,8 @@ themes (Linux, #21).
 - The display is looked for by its USB ids (`1d6b:0104` "Virtual Serial Port", or the
   placeholder `1234:5678` some units have) and taken only once it answered the display's own
   handshake. A port can be named instead (`port`).
+- The 5" (26070) shows up on Windows with the same `1234:5678` and a COM port (#99). Whether it
+  speaks the same is not known yet: tell us in #99 if you have one.
 - Waveshare's own program (or wsmonitor's) and Libre Panel cannot both have the display: quit
   the other one. wsmonitor's service starts at login: `systemctl --user disable --now
   wsmonitor.service` stops it for good. On Linux Libre Panel sees a program that has the port

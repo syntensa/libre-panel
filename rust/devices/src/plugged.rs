@@ -230,6 +230,15 @@ impl Device {
         models_for_usb(self.vid, self.pid, self.serial.as_deref())
     }
 
+    /// Whether it may be a Waveshare USB monitor, which draws the themes on its own card: no
+    /// panel of the catalogue, but a service sends it the readings (waveshare.rs). By ids that
+    /// other devices have too, so it is told as a guess.
+    fn may_be_waveshares(&self) -> bool {
+        let serial = |interface: &Interface| matches!(interface.class, [COMMUNICATIONS, 0x02, _]);
+        crate::waveshare::is_display(Some(self.vid), Some(self.pid), Some(&self.product))
+            && self.interfaces.iter().any(serial)
+    }
+
     /// Whether something in it could take a panel's pictures: a serial port, or an interface of
     /// the maker's own with an endpoint that takes data (or where the endpoints are not known).
     fn takes_pictures(&self) -> bool {
@@ -487,10 +496,19 @@ fn device_lines(number: usize, device: &Device, lines: &mut Vec<String>) {
         format!("  -> {}{shared}", names.join(" / "))
     } else if let Some(kind) = device.kind() {
         format!("  ({})", kind.words().0)
+    } else if device.may_be_waveshares() {
+        "  (perhaps a Waveshare USB monitor)".to_string()
     } else {
         "  (unknown to Libre Panel)".to_string()
     };
     lines.push(format!("{number}. {:04x}:{:04x}{known}", ids.0, ids.1));
+    if device.may_be_waveshares() {
+        lines.push(
+            "   if so, it shows the themes on its own card: Settings -> Game mode and more -> \
+             Waveshare USB monitor sends them the readings"
+                .to_string(),
+        );
+    }
     let name = |text: &str| name_of(text, device.serial.as_deref());
     lines.push(format!(
         "   product {}, maker {}",
@@ -1409,6 +1427,32 @@ mod tests {
         kind: 2,
         size: 512,
     };
+
+    #[test]
+    fn a_waveshare_usb_monitor_is_told_with_its_service() {
+        // (1234:5678 alone says nothing: the serial port must be there, #99)
+        let port = of([2, 2, 1], &[]);
+        let told = |device: Device| block(&[device], false).text;
+        let text = told(device(std::slice::from_ref(&port)));
+        assert!(
+            text.starts_with(
+                "1. 1234:5678  (perhaps a Waveshare USB monitor)\n   if so, it shows the themes \
+                 on its own card: Settings -> Game mode and more -> Waveshare USB monitor sends \
+                 them the readings\n   product none"
+            ),
+            "{text}"
+        );
+        let text = told(device(&[of([0xFF, 0, 0], &[OUT])]));
+        assert!(text.contains("1234:5678  (unknown to Libre Panel)"), "{text}");
+        let named = |product: &str| Device {
+            vid: 0x1D6B,
+            pid: 0x0104,
+            product: product.to_string(),
+            ..device(std::slice::from_ref(&port))
+        };
+        assert!(told(named("Virtual Serial Port")).contains("Waveshare"));
+        assert!(!told(named("Composite Gadget")).contains("Waveshare"));
+    }
 
     #[test]
     fn what_is_no_panel_is_told_by_its_class_and_its_use() {

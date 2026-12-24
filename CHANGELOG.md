@@ -2,6 +2,14 @@
 
 What each version brought, in short. Everything in detail unfolds under *In full*.
 
+## Unreleased
+
+An unknown panel's report knows Waveshare's USB monitors.
+
+**Fixed**
+- *My panel is not found* and `libre-panel devices --report` say where a device may be a Waveshare
+  USB monitor, and which service shows readings on it (#99).
+
 ## 1.0.0 — 2026-12-24
 
 Libre Panel is 1.0, and the phone in your drawer is a panel now. Scan one code, and an old phone
