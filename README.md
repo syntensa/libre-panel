@@ -87,9 +87,10 @@ panel's; and it finds the PC again under a new address. It is the `.apk` of the
 speaks to your PC and to nobody else ([guide](docs/ANDROID.md#installing-it)).
 
 It is off until you pair the first one, and only in your home network, through which it goes
-unencrypted ([what exactly](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel)). So far it was
-tried with browsers on Linux and in Android's emulator, not yet with real phones and tablets, over
-a real Wi-Fi or on Windows: [how it goes for you](https://github.com/syntensa/libre-panel/issues) is welcome.
+unencrypted ([what exactly](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel)). The app has
+run on a Pixel 11 Pro, over Wi-Fi and with a Windows PC. Not yet tried on real devices: their
+browsers, iPhones and iPads, and the wireless monitor. [How it goes for
+you](https://github.com/syntensa/libre-panel/issues) is welcome.
 
 **Also new:** your AI assistant [designs themes](#make-it-yours) of what you tell it, and a USB
 capture, [read in your browser](https://syntensa.github.io/libre-panel/capture/), says which
@@ -513,8 +514,8 @@ rights.
 ### With Python
 
 ```bash
-pipx install "libre-panel @ https://github.com/syntensa/libre-panel/releases/download/v0.9.12/libre_panel-0.9.12-py3-none-manylinux_2_35_x86_64.whl"    # Linux
-pipx install "libre-panel @ https://github.com/syntensa/libre-panel/releases/download/v0.9.12/libre_panel-0.9.12-py3-none-win_amd64.whl"    # Windows
+pipx install "libre-panel @ https://github.com/syntensa/libre-panel/releases/download/v1.0.0/libre_panel-1.0.0-py3-none-manylinux_2_35_x86_64.whl"    # Linux
+pipx install "libre-panel @ https://github.com/syntensa/libre-panel/releases/download/v1.0.0/libre_panel-1.0.0-py3-none-win_amd64.whl"    # Windows
 libre-panel tray                    # the background app with its tray icon; opens its window
 libre-panel autostart enable        # start it whenever you log in
 ```

@@ -38,9 +38,10 @@ protocol a panel speaks. Coming from 0.9, your settings and themes carry over as
 - In Design, readings that come only after the app was opened are found by the search (#95).
 - A graph has no hole any more after the *Player* or a monitor was on the panel.
 
-**Not tried yet:** real phones and tablets, a real Wi-Fi, and the phone's part on Windows. It was
-tried with browsers on Linux, and it and the app in emulators of Android 13, 16 and 17. How it
-goes for you is welcome in [an issue](https://github.com/syntensa/libre-panel/issues).
+**Tried so far:** the app on a Pixel 11 Pro, over Wi-Fi and with a Windows PC, and in emulators of
+Android 13, 16 and 17; the page in browsers on Linux. **Not yet on real devices:** their browsers,
+iPhones and iPads, and the wireless monitor. How it goes for you is welcome in
+[an issue](https://github.com/syntensa/libre-panel/issues).
 
 **The way to 1.0**
 

@@ -89,10 +89,10 @@ für Android 6 und neuer, und spricht nur mit deinem PC
 ([Anleitung](docs/ANDROID.md#installing-it), englisch).
 
 Es ist aus, bis du das erste Gerät koppelst, und geht nur im Heimnetz, dort unverschlüsselt
-([was genau](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel), englisch). Ausprobiert ist es
-bisher mit Browsern unter Linux und im Android-Emulator, noch nicht mit echten Handys und Tablets,
-über ein echtes WLAN oder unter Windows: [Wie es bei dir läuft](https://github.com/syntensa/libre-panel/issues), hilft
-dem Projekt weiter.
+([was genau](docs/CONFIGURATION.md#a-phone-or-tablet-as-a-panel), englisch). Die App lief auf
+einem Pixel 11 Pro, im WLAN und mit einem Windows-PC. Noch nicht auf echten Geräten ausprobiert:
+deren Browser, iPhones und iPads und der kabellose Monitor. [Wie es bei dir
+läuft](https://github.com/syntensa/libre-panel/issues), hilft dem Projekt weiter.
 
 **Auch neu:** Dein KI-Assistent [gestaltet Themes](#mach-es-zu-deinem) nach dem, was du ihm sagst, und
 ein USB-Mitschnitt, [gelesen in deinem Browser](https://syntensa.github.io/libre-panel/de/capture/),
@@ -531,8 +531,8 @@ selbst läuft ohne Administratorrechte.
 ### Mit Python
 
 ```bash
-pipx install "libre-panel @ https://github.com/syntensa/libre-panel/releases/download/v0.9.12/libre_panel-0.9.12-py3-none-manylinux_2_35_x86_64.whl"    # Linux
-pipx install "libre-panel @ https://github.com/syntensa/libre-panel/releases/download/v0.9.12/libre_panel-0.9.12-py3-none-win_amd64.whl"    # Windows
+pipx install "libre-panel @ https://github.com/syntensa/libre-panel/releases/download/v1.0.0/libre_panel-1.0.0-py3-none-manylinux_2_35_x86_64.whl"    # Linux
+pipx install "libre-panel @ https://github.com/syntensa/libre-panel/releases/download/v1.0.0/libre_panel-1.0.0-py3-none-win_amd64.whl"    # Windows
 libre-panel tray                    # die Hintergrund-App mit Tray-Symbol; öffnet ihr Fenster
 libre-panel autostart enable        # bei jeder Anmeldung starten
 ```
