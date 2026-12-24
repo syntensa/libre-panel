@@ -1,6 +1,0 @@
-# What GitHub's bar of languages counts (github-linguist). The tests are written in Python and
-# drive the programs, which are written in Rust: 2.7 MB of them, more than three times all the
-# other Python here, so that the bar called a quarter of Libre Panel Python. They are left out
-# of that count. Nothing else about them changes: they are searched, highlighted and compared
-# as before.
-tests/** -linguist-detectable

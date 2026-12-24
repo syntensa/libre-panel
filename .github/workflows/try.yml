@@ -1,0 +1,39 @@
+# An experiment: may a workflow's own token change a comment that a person wrote? It writes the
+# project's own comment back as it is.
+name: Try the comment guard
+on:
+  push:
+    branches: [android-try]
+permissions: {}
+jobs:
+  look:
+    permissions:
+      contents: read
+      issues: write
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/comment_guard.py
+          sparse-checkout-cone-mode: false
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ls -R tools
+          cat > try.py <<'PY'
+          import json, os, urllib.request
+          url = f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}/issues/comments/8045048217"
+          head = {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}", "Accept": "application/vnd.github+json"}
+          with urllib.request.urlopen(urllib.request.Request(url, headers=head)) as answer:
+              comment = json.load(answer)
+          assert comment["user"]["login"] == "syntensa"
+          data = json.dumps({"body": comment["body"]}).encode()
+          with urllib.request.urlopen(urllib.request.Request(url, data, head, method="PATCH")) as answer:
+              print(answer.status, json.load(answer)["body"] == comment["body"])
+          event = {"comment": {"id": 1, "body": "I ran libre-panel doctor in PowerShell"}}
+          json.dump(event, open("event.json", "w"))
+          PY
+          python3 -I try.py
+          GITHUB_EVENT_PATH=event.json python3 -I tools/comment_guard.py
