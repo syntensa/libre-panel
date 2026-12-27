@@ -426,7 +426,7 @@ fn device_table(device: &DeviceConfig) -> Dict {
         Some((x, y)) => Value::List(vec![Value::int(x), Value::int(y)]),
         None => Value::None,
     };
-    let Value::Dict(table) = dict([
+    let Value::Dict(mut table) = dict([
         ("model", text(&device.model)),
         ("driver", text(&device.driver)),
         ("brightness", Value::int(device.brightness)),
@@ -452,6 +452,10 @@ fn device_table(device: &DeviceConfig) -> Dict {
     ]) else {
         unreachable!()
     };
+    // Leave the settings response unchanged for panels without a binding.
+    if !device.usb_serial.is_empty() {
+        table.insert("usb_serial".into(), text(&device.usb_serial));
+    }
     table
 }
 
@@ -2230,6 +2234,7 @@ fn check_panels(value: &Value, config: &Config, drivers: &[String]) -> Answer<Ve
             default.insert("follow_brightness".into(), Value::Bool(false));
         }
         default.extend(device_table(&device));
+        default.insert("usb_serial".into(), text(""));
         let now = config
             .panels
             .get(n)
@@ -2263,6 +2268,20 @@ fn check_panels(value: &Value, config: &Config, drivers: &[String]) -> Answer<Ve
         tables.push(table_of(&kept).ok_or_else(wrong)?);
     }
     Ok(tables)
+}
+
+#[test]
+fn usb_serial_survives_panel_settings_edits() {
+    let config = Config::new(None, "win32");
+    let mut device = panel_device(0);
+    assert!(!device_table(&device).contains_key("usb_serial"));
+    device.model = "lianli-universal-8.8".into();
+    device.usb_serial = "Test-2".into();
+    let mut edited = device_table(&device);
+    edited.insert("brightness".into(), Value::int(80));
+    let panels = Value::List(vec![Value::Dict(edited)]);
+    let saved = check_panels(&panels, &config, &["turzx".into()]).unwrap();
+    assert_eq!(saved[0]["usb_serial"], Toml::Str("Test-2".into()));
 }
 
 fn pairs(name: &str, value: &Value) -> Answer<Table> {
@@ -2588,6 +2607,7 @@ fn rule(
         "transitions.random" => rule_random(name, value, transitions),
         "device.output" => plain_text(name, value, 260, true).map(Value::Str),
         "device.port" => a_text(name, value, 64),
+        "device.usb_serial" => a_text(name, value, 128),
         "device.phone" => match value.as_str() {
             Some(id) if id.is_empty() || c::is_phone_id(id) => Ok(value.clone()),
             _ => Err(bad(format!("{name}: the id of a paired phone"))),

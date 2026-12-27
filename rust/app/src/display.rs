@@ -108,7 +108,10 @@ fn other(
         }
         "usb-lianli" => {
             let mut driver = lp_devices::lianli::LianLi::new(model);
-            driver.open().map(|()| Box::new(driver) as Box<dyn Driver>)
+            let (serial, reserved) = device.usb_binding(model);
+            driver
+                .open_bound(serial, reserved)
+                .map(|()| Box::new(driver) as Box<dyn Driver>)
         }
         _ => {
             return serial(device, model, protocol, true).map(|opened| {

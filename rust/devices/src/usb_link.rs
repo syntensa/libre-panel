@@ -309,6 +309,70 @@ pub fn take_with(
     label: &str,
     hint: &dyn Fn(&UsbError) -> Option<String>,
 ) -> Result<(NusbIo, u16)> {
+    take_bound(vendor, products, label, hint, "", &[])
+}
+
+// Without a binding, avoid even querying serial descriptors. When reservations exist,
+// an unknown ID cannot safely be given to an unbound panel.
+fn by_serial<T>(
+    candidates: Vec<T>,
+    serial: &str,
+    reserved: &[String],
+    identify: impl Fn(&T) -> Option<String>,
+) -> Result<Vec<T>> {
+    if serial.is_empty() && reserved.is_empty() {
+        return Ok(candidates);
+    }
+    let matching: Vec<_> = candidates
+        .into_iter()
+        .filter(|item| {
+            let Some(id) = identify(item) else {
+                return false;
+            };
+            let id = id.trim();
+            if serial.is_empty() {
+                !id.is_empty() && !reserved.iter().any(|s| s.eq_ignore_ascii_case(id))
+            } else {
+                serial.eq_ignore_ascii_case(id)
+            }
+        })
+        .collect();
+    if !serial.is_empty() && matching.len() != 1 {
+        return Err(DeviceError(format!(
+            "expected one screen matching usb_serial, found {}",
+            matching.len()
+        )));
+    }
+    Ok(matching)
+}
+
+fn usb_serial(found: &Found) -> Option<String> {
+    if let Ok(Some(value)) = found.info.get_serial_number_string().wait() {
+        if !value.trim().is_empty() {
+            return Some(value);
+        }
+    }
+    // Windows exposes the USB serial as the last component of the instance ID.
+    // Exclude generated topology IDs (e.g. 7&...&0&2) and composite interfaces.
+    #[cfg(windows)]
+    {
+        let path = found.info.instance_id().to_string_lossy();
+        let (prefix, id) = path.rsplit_once('\\')?;
+        if !prefix.to_ascii_uppercase().contains("&MI_") && !id.contains('&') && !id.is_empty() {
+            return Some(id.to_owned());
+        }
+    }
+    None
+}
+
+pub(crate) fn take_bound(
+    vendor: u16,
+    products: &[u16],
+    label: &str,
+    hint: &dyn Fn(&UsbError) -> Option<String>,
+    serial: &str,
+    reserved: &[String],
+) -> Result<(NusbIo, u16)> {
     let refused = |e: &UsbError| {
         DeviceError(hint(e).unwrap_or_else(|| format!("cannot open the panel: {e}")))
     };
@@ -319,7 +383,7 @@ pub fn take_with(
     {
         return Err(refused(&UsbError::Busy));
     }
-    let found = find(vendor, products)?;
+    let found = by_serial(find(vendor, products)?, serial, reserved, usb_serial)?;
     if found.is_empty() {
         return Err(DeviceError(tf(
             "no {panel} on the USB bus",
@@ -779,6 +843,30 @@ impl Screen {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn usb_serial_selection() {
+        let reserved = vec!["One".to_owned(), "Two".to_owned()];
+        let pick = |devices: Vec<&'static str>, wanted: &str| {
+            by_serial(devices, wanted, &reserved, |s| {
+                (!s.is_empty()).then(|| s.to_string())
+            })
+        };
+        for order in [vec!["One", "Two"], vec!["Two", "One"]] {
+            assert_eq!(pick(order.clone(), "ONE").unwrap(), ["One"]);
+            assert_eq!(pick(order, "Two").unwrap(), ["Two"]);
+        }
+        assert!(pick(vec!["Two", ""], "One").is_err());
+        assert!(pick(vec!["Two", "two"], "Two").is_err());
+        assert_eq!(
+            pick(vec!["", "One", "Three", "Two"], "").unwrap(),
+            ["Three"]
+        );
+        assert_eq!(
+            by_serial(vec![1, 2], "", &[], |_| panic!()).unwrap(),
+            [1, 2]
+        );
+    }
 
     /// Opening a device another program has open is refused on Windows with "access denied"
     /// (error 5) or a sharing violation (32), which nusb counts as no kind of its own: a device

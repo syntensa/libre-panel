@@ -107,6 +107,7 @@ const OLD_DEFAULT_PROVIDERS: [&str; 1] = ["psutil"];
 /// of its id.
 pub const BROWSER: &str = lp_devices::phone::PROTOCOL;
 pub const PHONE_ID: usize = 64;
+const USB_SERIAL_MODEL: &str = "lianli-universal-8.8";
 const EARLIER_LINUX_PROVIDERS: [&str; 3] = ["load", "audio", "psutil"];
 
 /// What reading a config raises in Python: the exception's class (ConfigError for what is
@@ -224,6 +225,10 @@ pub struct DeviceConfig {
     pub away_brightness: i64,
     pub output: String,
     pub port: String,
+    /// A specific Lian Li Universal Screen 8.8". Empty keeps the usual first-free selection.
+    pub usb_serial: String,
+    /// All pinned screens, including disabled panels, excluded from automatic selection.
+    pub reserved_usb_serials: Vec<String>,
     /// With the driver "browser": which phone this panel is, by the id it was given when it
     /// was paired.
     pub phone: String,
@@ -257,6 +262,8 @@ impl Default for DeviceConfig {
             away_brightness: 0,
             output: "libre-panel-frame.png".into(),
             port: String::new(),
+            usb_serial: String::new(),
+            reserved_usb_serials: Vec::new(),
             phone: String::new(),
             at: None,
             video: VideoConfig::default(),
@@ -274,6 +281,15 @@ impl Default for DeviceConfig {
 /// other way's size, each theme in its version for that way) and turned into the panel's way
 /// as it goes.
 impl DeviceConfig {
+    /// Filter only the tested model, including when an unbound panel discovers it on auto.
+    pub fn usb_binding(&self, model: Option<&lp_devices::models::PanelModel>) -> (&str, &[String]) {
+        if model.is_some_and(|m| m.id == USB_SERIAL_MODEL) {
+            (&self.usb_serial, &self.reserved_usb_serials)
+        } else {
+            ("", &[])
+        }
+    }
+
     /// Whether this panel is a phone or tablet: its browser shows the frames.
     pub fn is_phone(&self) -> bool {
         self.driver == BROWSER
@@ -1391,6 +1407,18 @@ fn parse_device(dev: &Table, at: &str, driver: &str, output: &str) -> Result<Dev
     device.output = text(dev, "output", output, &format!("{at}.output"))?;
     let port = text(dev, "port", &device.port, &format!("{at}.port"))?;
     device.port = lp_py::strip(&port).to_string();
+    let serial = text(dev, "usb_serial", "", &format!("{at}.usb_serial"))?;
+    device.usb_serial = serial.trim().to_owned();
+    if !device.usb_serial.is_empty()
+        && (!matches!(device.driver.as_str(), "auto" | "turzx")
+            || device.model != USB_SERIAL_MODEL
+            || device.usb_serial.len() > 128
+            || device.usb_serial.chars().any(char::is_control))
+    {
+        return Err(config_error(format!(
+            "{at}.usb_serial: use model {USB_SERIAL_MODEL}, driver auto or turzx and a valid USB serial"
+        )));
+    }
     device.at = place_at(dev.get("at"), &format!("{at}.at"))?;
     Ok(device)
 }
@@ -1908,6 +1936,25 @@ pub fn parse_config(data: &Table, path: Option<&Path>, platform: &str) -> Result
 
     cfg.panels = panels(data.get("panels"))?;
     one_panel_a_phone(&cfg)?;
+    let mut reserved: Vec<String> = Vec::new();
+    for device in std::iter::once(&cfg.device).chain(cfg.panels.iter().map(|p| &p.device)) {
+        if !device.usb_serial.is_empty() {
+            if reserved
+                .iter()
+                .any(|s| s.eq_ignore_ascii_case(&device.usb_serial))
+            {
+                return Err(config_error(
+                    "usb_serial: two panels cannot use the same serial",
+                ));
+            }
+            reserved.push(device.usb_serial.clone());
+        }
+    }
+    for device in
+        std::iter::once(&mut cfg.device).chain(cfg.panels.iter_mut().map(|p| &mut p.device))
+    {
+        device.reserved_usb_serials.clone_from(&reserved);
+    }
     cfg.device.beside = cfg
         .panels
         .iter()
@@ -2051,6 +2098,43 @@ mod tests {
             why("[modes.game.themes]\n'Elden Ring' = 5"),
             "modes.game.themes.Elden Ring: expected a text, got a whole number"
         );
+    }
+
+    #[test]
+    fn usb_serial_config() {
+        let first = "[device]\nmodel='lianli-universal-8.8'\nusb_serial=' One '\n";
+        let second = "[[panels]]\nmodel='lianli-universal-8.8'\nusb_serial='Two'\n";
+        let cfg = read(&format!("{first}{second}")).unwrap();
+        assert_eq!(cfg.device.usb_serial, "One");
+        let next = cfg.for_panel(0).unwrap().device;
+        assert_eq!(next.usb_serial, "Two");
+        assert_eq!(next.reserved_usb_serials, ["One", "Two"]);
+        assert_eq!(cfg.device.reserved_usb_serials, next.reserved_usb_serials);
+        assert!(read(&format!("{first}{}", second.replace("Two", "ONE"))).is_err());
+        assert!(read("[device]\nusb_serial='One'").is_err());
+        assert!(read("[device]\nmodel='turing-3.5'\nusb_serial='One'").is_err());
+        let auto = read(second).unwrap();
+        assert!(auto.device.usb_serial.is_empty());
+        assert_eq!(auto.device.reserved_usb_serials, ["Two"]);
+        assert!(read("").unwrap().device.reserved_usb_serials.is_empty());
+    }
+
+    #[test]
+    fn usb_serial_is_limited_to_the_universal_screen_8_8() {
+        use lp_devices::models::find_model;
+        let cfg = read("[[panels]]\nmodel='lianli-universal-8.8'\nusb_serial='One'").unwrap();
+        let (_, reserved) = cfg.device.usb_binding(find_model(USB_SERIAL_MODEL));
+        assert_eq!(reserved, ["One"]);
+        for other in [
+            "lianli-universal-9.2",
+            "lianli-hydroshift2-lcd",
+            "lianli-hydroshift2-oled",
+        ] {
+            let model = find_model(other).unwrap();
+            assert!(read(&format!("[device]\nmodel='{other}'\nusb_serial='Two'")).is_err());
+            let (serial, reserved) = cfg.device.usb_binding(Some(model));
+            assert!(serial.is_empty() && reserved.is_empty());
+        }
     }
 
     #[test]

@@ -144,21 +144,33 @@ impl LianLi {
     /// for a moment after the PC woke, before it is back on the bus) is said by its name, not
     /// as a TURZX panel; one another program has open, as such (in_use_hint).
     pub fn open(&mut self) -> Result<()> {
+        self.open_bound("", &[])
+    }
+
+    /// Re-evaluate the serial on each open, including after hotplug and wake.
+    pub fn open_bound(&mut self, serial: &str, reserved: &[String]) -> Result<()> {
         let Some(model) = self.model.or_else(present_model) else {
             return Err(DeviceError(lp_i18n::t("no Lian Li screen on the USB bus")));
         };
         self.model = Some(model);
         let pid = model.usb_ids[0].1;
-        let (io, _) = usb_link::take_with(VENDOR_ID, &[pid], &model.label(), &in_use_hint)
-            .map_err(|e| {
-                if e.0.starts_with("another panel") {
-                    DeviceError(lp_i18n::t(
-                        "the panel is in use by another panel of Libre Panel",
-                    ))
-                } else {
-                    e
-                }
-            })?;
+        let (io, _) = usb_link::take_bound(
+            VENDOR_ID,
+            &[pid],
+            &model.label(),
+            &in_use_hint,
+            serial,
+            reserved,
+        )
+        .map_err(|e| {
+            if e.0.starts_with("another panel") {
+                DeviceError(lp_i18n::t(
+                    "the panel is in use by another panel of Libre Panel",
+                ))
+            } else {
+                e
+            }
+        })?;
         self.open_on(Box::new(io))
     }
 

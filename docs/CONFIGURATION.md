@@ -514,6 +514,40 @@ another looks for its own, so two panels set to `"auto"` find one each. A panel 
 otherwise), instead of drawing into a file meanwhile; with `driver = "virtual"` it draws into
 `libre-panel-frame-2.png` (the third into `-3`, and so on) or its own `output`.
 
+**Keeping two Lian Li Universal Screens 8.8" in the same order.** With two identical screens,
+the first one available can change after a restart or a reconnect. If each screen has its
+own USB serial number, set `usb_serial` and the exact `model` in the existing `[device]`
+and `[[panels]]` sections of `config.toml`. Keep the other settings in those sections.
+For example, with two Lian Li Universal Screens 8.8" (replace both example serials):
+
+```toml
+[device]
+model = "lianli-universal-8.8"
+usb_serial = "EXAMPLE001"
+
+[[panels]]
+model = "lianli-universal-8.8"
+usb_serial = "EXAMPLE002"
+```
+
+On Windows, with just one of those screens connected, run this in PowerShell and take
+the part after the last `\` of its instance ID. Repeat with the other screen. Use only
+unique serials. A generated path such as `7&1234&0&2` identifies a connection, not a screen.
+
+```powershell
+Get-PnpDevice -PresentOnly -InstanceId 'USB\VID_1CBE&PID_A088\*' | Select-Object -ExpandProperty InstanceId
+```
+
+Restart Libre Panel and check the numbers with *Settings → More panels → Which is which?*
+To reverse the assignments, exchange the two serials. The themes stay in place.
+
+Only `lianli-universal-8.8` supports this setting, with the `auto` or `turzx` driver. `port` is for serial
+ports such as COM6. Each `usb_serial` must be unique, ignoring ASCII case and surrounding
+whitespace. If the matching screen is missing or more than one matches, the panel waits.
+Even a disabled panel keeps its reservation. While any serial is reserved, unbound panels
+of this same model skip screens with reserved or unreadable serials. Remove all `usb_serial` entries
+to restore the normal first-free selection.
+
 The pages (game, music, idle clock), the screens in turn, the notices and the tray's brightness
 are the first panel's. Smooth motion is each panel's own: off on a panel beside the first
 until it is switched on there (`video = { mode = "auto", local_clip = "..." }` in its table),
