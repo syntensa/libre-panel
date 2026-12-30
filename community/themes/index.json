@@ -88,6 +88,17 @@
       "preview": "triple-monitor/preview.png",
       "zip": "triple-monitor/triple-monitor.zip",
       "sha256": "3ab6de2cd7ff436a662d8cce94f1ea00f7a8e3f9a3153ee997982639d20b4542"
+    },
+    {
+      "name": "Iron man 01",
+      "author": "CEPCQC",
+      "description": "empezado a experimentar con libre panel",
+      "sizes": [
+        "480x1920"
+      ],
+      "preview": "iron-man-01/preview.png",
+      "zip": "iron-man-01/iron-man-01.zip",
+      "sha256": "253fa240397a52b9ae0d205ec8055612944a8303651e4bcb821e64aaab65b234"
     }
   ]
 }
