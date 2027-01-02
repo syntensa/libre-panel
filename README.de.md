@@ -462,6 +462,9 @@ Windows oder Linux.
 </tr>
 </table>
 
+**Für Arch Linux** gibt es im AUR ein von der Community gepflegtes Paket,
+[libre-panel](https://aur.archlinux.org/packages/libre-panel).
+
 **Für ein Handy oder Tablet mit Android** als Panel ist die App die `.apk` unter denselben
 [Dateien](https://github.com/syntensa/libre-panel/releases/latest)
 ([wie](docs/ANDROID.md#installing-it), englisch). Es geht auch ohne sie:

@@ -447,6 +447,9 @@ Linux.
 </tr>
 </table>
 
+**For Arch Linux**, a community-maintained [libre-panel](https://aur.archlinux.org/packages/libre-panel)
+package is available in the AUR.
+
 **For an Android phone or tablet** as the panel, the app is the `.apk` among the same
 [files](https://github.com/syntensa/libre-panel/releases/latest) ([how](docs/ANDROID.md#installing-it)).
 It works without one, too: [in the device's browser](#new-in-10-your-phone-is-a-panel).
